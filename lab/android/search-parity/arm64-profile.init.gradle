@@ -1,0 +1,18 @@
+// The lab invokes this only for the release-like ARM64 instrumentation probe.
+gradle.beforeProject { project ->
+    project.pluginManager.withPlugin('com.android.application') {
+        project.androidComponents.finalizeDsl { android ->
+            android.testBuildType = 'profile'
+            android.defaultConfig.ndk.abiFilters.clear()
+            android.defaultConfig.ndk.abiFilters.add('arm64-v8a')
+            def profile = android.buildTypes.getByName('profile')
+            profile.applicationIdSuffix = '.lab.testbed.arm64'
+            profile.signingConfig = android.signingConfigs.getByName('eskerraLab')
+            profile.buildConfigField('String', 'SENTRY_DSN', '""')
+            profile.proguardFile(project.file('../lab/android/search-parity/arm64-target.pro'))
+            profile.testProguardFile(project.file('../lab/android/search-parity/arm64-profile.pro'))
+            project.sentry.includeProguardMapping.set(false)
+            project.sentry.autoUploadProguardMapping.set(false)
+        }
+    }
+}

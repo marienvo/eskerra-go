@@ -40,6 +40,7 @@ verified AVD. The command serializes lab operations across checkouts.
 | `input text TEXT`, `input keyevent KEYCODE` | Enter simple text (use `%s` for spaces) or press a key. |
 | `logs`, `crashes` | Read the current Android log buffers or just the crash buffer. |
 | `smoke`, `test [--class CLASS]` | Exercise foreground/background return or run the existing AndroidX runner on the lab. |
+| `test --arm64-profile --class CLASS` | Run the release-derived ARM64 search probe in its separate test package through the emulator's native bridge. |
 | `network offline\|online`, `notifications allow\|deny` | Simulate loss of connectivity or change the app's notification permission. |
 | `rotate`, `display WIDTHxHEIGHT\|status\|reset` | Exercise orientation and alternate screen bounds. |
 | `share-fixture` | Open a share intake draft with the checked-in synthetic Markdown. Save it through the UI. |

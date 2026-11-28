@@ -5,10 +5,15 @@ source_dir="$(cd "$(dirname "$0")" && pwd)"
 repo="$(cd "$source_dir/../../.." && pwd)"
 notebox="$(realpath "${1:-$repo/../notebox}")"
 ndk="$(realpath "${2:?Pass the Android NDK directory as the second argument}")"
-build_dir="$repo/build/search-parity/native"
+abi="${3:-x86_64}"
 toolchain="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
-clang="$toolchain/x86_64-linux-android26-clang"
-target=x86_64-linux-android
+case "$abi" in
+    x86_64) target=x86_64-linux-android ;;
+    arm64-v8a) target=aarch64-linux-android ;;
+    *) echo "Unsupported probe ABI: $abi" >&2; exit 1 ;;
+esac
+build_dir="$repo/build/search-parity/native/$abi"
+clang="$toolchain/${target}26-clang"
 mkdir -p "$build_dir"
 python3 - "$notebox" "$build_dir" <<'PY'
 import json
@@ -39,9 +44,10 @@ panic = "abort"
 PY
 cp "$source_dir/native/lib.rs" "$build_dir/lib.rs"
 
-export CARGO_TARGET_X86_64_LINUX_ANDROID_LINKER="$clang"
-export CC_x86_64_linux_android="$clang"
-export AR_x86_64_linux_android="$toolchain/llvm-ar"
+target_env="${target//-/_}"
+export "CARGO_TARGET_${target_env^^}_LINKER=$clang"
+export "CC_$target_env=$clang"
+export "AR_$target_env=$toolchain/llvm-ar"
 cargo build --offline --release --manifest-path "$build_dir/Cargo.toml" --target "$target"
 "$clang" -O2 -Wall -Wextra -shared "$source_dir/native/jni.c" \
     "$build_dir/target/$target/release/libsearch_parity_probe.a" \

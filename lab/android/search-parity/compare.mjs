@@ -2,7 +2,9 @@ import { readFile, readdir } from 'node:fs/promises'
 import { resolve, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
+const requireParity = process.argv.includes('--require-tantivy-parity')
 const [directory, notebox = '../notebox'] = process.argv.slice(2)
+  .filter(arg => arg !== '--require-tantivy-parity')
 if (!directory) throw new Error('Pass the report directory and optionally the Notebox checkout')
 const { compareVaultSearchNotes } = await import(pathToFileURL(resolve(
   notebox, 'packages/eskerra-core/src/vaultSearch/vaultSearchTypes.ts',
@@ -42,8 +44,7 @@ function compare(expected, actual) {
 }
 
 function sortAsDesktop(notes) {
-  // Absolute vault prefixes differ across machines but are common to all notes within a run.
-  return notes.map(note => ({ ...note, uri: note.relativePath })).sort(compareVaultSearchNotes)
+  return [...notes].sort(compareVaultSearchNotes)
 }
 
 function summarizeComparisons(comparisons) {
@@ -101,3 +102,15 @@ console.log(JSON.stringify({
   parity,
   performance: { fts5: performance(fts5), tantivy: performance(tantivy) },
 }, null, 2))
+
+if (requireParity) {
+  const failures = queries.filter(query => {
+    const result = parity[query]
+    return result.desktop.exactRuns !== desktop.length ||
+      result.tantivyNativeOrder.exactRuns !== tantivy.length
+  })
+  if (failures.length) {
+    console.error(`Search parity failed: ${failures.join(', ')}`)
+    process.exitCode = 1
+  }
+}
