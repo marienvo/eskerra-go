@@ -1,0 +1,51 @@
+{
+  "notes": {
+    "People/Family Lisanne.md": "# Family contact\n\nLisanne calls on Monday.\n\nLisanne sends a follow-up.\nLisanne meets the team.\nLisanne signs the minutes.\n",
+    "People/Call Lisa.md": "# Call Lisa\n\nLisa works in psychology.\n",
+    "People/Cart line update.md": "# Cart line update\n\nDetails here.\n",
+    "Projects/Quarterly report.md": "# Different heading\n\nBudget review starts Wednesday.\n\nThe budget is under review.\n",
+    "Projects/Agenda.md": "# Agenda\r\n\r\nBudget meeting.\r\n",
+    "Projects/Review.md": "# Agenda\n\nReview meeting.\n",
+    "Projects/Phrase.md": "The review of the budget starts Friday.\n",
+    "Research/Café.md": "# Log\n\nA café in Montréal.\n",
+    "Research/Cafe.md": "A cafe in Montreal.\n",
+    "Ties/a.md": "collationfixture\n",
+    "Ties/Z.md": "collationfixture\n",
+    "Ties/é.md": "collationfixture\n",
+    "Ties/e.md": "collationfixture\n",
+    "Ties/E.md": "collationfixture\n",
+    "Inbox/alternate.markdown": "alternatefixture\n",
+    "Inbox/uppercase.MD": "uppercasefixture\n",
+    "Inbox/conflict-sync-conflict.md": "excludedfixture\n",
+    ".git/hidden.md": "excludedfixture\n",
+    ".eskerra/hidden.md": "excludedfixture\n"
+  },
+  "oversizePath": "Inbox/oversizefixture.md",
+  "oversizeBytes": 524289,
+  "invalidUtf8Path": "Inbox/invalidfixture.md",
+  "bulk": {
+    "count": 225,
+    "line": "A synthetic record for recurring equipment checks and inventory planning.\n",
+    "repetitions": 24,
+    "firstLine": "bulkfixture\n"
+  },
+  "queries": {
+    "typo": "lisane",
+    "exact": "lisanne",
+    "h1": "different heading",
+    "path": "projects",
+    "multiword": "budget review",
+    "phrase": "\"budget review\"",
+    "boolean": "budget AND review",
+    "accent": "café",
+    "accentFolded": "cafe",
+    "ties": "collationfixture",
+    "cap": "bulkfixture",
+    "markdownExtension": "alternatefixture",
+    "uppercaseExtension": "uppercasefixture",
+    "oversize": "oversizefixture",
+    "invalidUtf8": "invalidfixture",
+    "excluded": "excludedfixture",
+    "missing": "zzzznomatchez"
+  }
+}
