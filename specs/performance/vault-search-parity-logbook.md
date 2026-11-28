@@ -80,3 +80,64 @@ and measure a release-like ARM64 build to judge the native size and broad-query
 cost on a representative phone.
 
 [Corpus and reproducer](../../lab/android/search-parity/README.md)
+
+## 2026-11-28 · H02 · Deterministic cutoff and ARM64 profile
+
+**Classification** Significant for result parity. Native ARM64 performance remains
+pending because the available emulator translates ARM64 instructions on an x86-64 host.
+
+**Change** Notebox commit `aff0663a` adds a raw relative-path fast field to schema
+generation 2. The collector orders by descending Tantivy score and ascending
+vault-relative path before applying the 200-candidate limit. The final ranking
+orders by descending score, best field, and ascending relative path in Unicode
+scalar order. The desktop comparator implements the same order. Android's
+Tantivy probe calls the shared collector directly.
+
+**Setup** Same API 36 Lab and 245-file corpus as H01. Five independently rebuilt
+desktop indexes and five fresh Android processes per engine for each build.
+Rust uses the release profile for both ABIs. The release-derived Android
+`profile` variant uses R8 and resource shrinking, with test-specific keep rules for
+the APIs called by the test APK. The lab verified `primaryCpuAbi=arm64-v8a`;
+the native library is AArch64 and the emulator executes it via
+`libndk_translation.so`. Warm timings include serialization of the results.
+As in H01, the Tantivy timer starts after the JNI library has been loaded.
+
+### Parity
+
+All **17/17** queries matched across every desktop rebuild, Android x86-64 run
+and Android ARM64 run, including the native Android result order. Both broad
+queries returned the same 200 paths on each platform. The collation case also
+matched with no additional Android sort. FTS5 matched **2/17** against the new
+desktop order on both variants.
+
+### Performance
+
+| Measurement | x86-64 debug FTS5 | x86-64 debug Tantivy | ARM64 profile FTS5 | ARM64 profile Tantivy |
+|---|---:|---:|---:|---:|
+| Full index median | 247.075 ms | 21.647 ms | 354.468 ms | 221.516 ms |
+| Warm query median | 0.556 ms | 0.148 ms | 0.697 ms | 0.421 ms |
+| Warm query p95 | 6.591 ms | 19.199 ms | 4.661 ms | 47.889 ms |
+| `bulkfixture` median | 6.800 ms | 16.815 ms | 4.878 ms | 45.154 ms |
+| `budget AND review` median | 0.769 ms | 19.467 ms | 0.836 ms | 51.164 ms |
+
+Each warm column has 595 observations. The broad fixture returns 100 results
+with FTS5 and 200 with Tantivy. The Boolean fixture returns two with FTS5
+and 200 with Tantivy.
+
+- x86-64 FTS5 builds took **239.134, 247.075, 249.904, 242.935, 250.537 ms**.
+  Peak RSS in KiB was **298536, 299040, 300048, 300316, 300324**.
+- x86-64 Tantivy builds took **24.528, 21.264, 21.647, 20.258, 22.252 ms**.
+  Peak RSS in KiB was **275268, 268940, 271296, 271128, 270956**.
+- ARM64 profile FTS5 builds took **377.352, 354.468, 356.830, 352.737, 348.558 ms**.
+  Peak RSS in KiB was **177552, 177268, 177008, 176964, 177000**.
+- ARM64 profile Tantivy builds took **218.819, 221.516, 241.512, 220.603, 225.171 ms**.
+  Peak RSS in KiB was **145728, 145532, 145664, 145284, 145552**.
+- The ARM64 profile test APK grew from **859,608 B** to **5,159,283 B** when the
+  stripped Tantivy library was included, a delta of **4,299,675 B (4.10 MiB)**.
+  The target APK stayed separate from the library during this probe.
+
+**Conclusion** The stable path key removes the two cutoff mismatches and aligns
+the UI with the native result order. The translated profile run confirms ARM64
+build and functional parity. Its broad-query p95 and additional APK size deserve
+measurement on native ARM64 hardware before adopting the engine. This probe
+changes the test harness only, so the shipped Android app continues to use FTS5.
