@@ -109,22 +109,14 @@ Build the debug APK:
 ./scripts/gradle.sh :app:assembleDebug
 ```
 
-Build, install on a connected phone or emulator, and launch the app in one
-step:
+For Android development and device testing, use the [Android Lab](lab/android/README.md).
+Its dedicated emulator, signing key, and app data persist across sessions.
 
 ```bash
-./scripts/install-debug.sh
+./lab/android/lab start
+./lab/android/lab update
+./lab/android/lab launch
 ```
-
-Or with Gradle only (installs but does not launch):
-
-```bash
-./scripts/gradle.sh :app:installDebug
-```
-
-Prerequisites for device install: USB debugging enabled on the phone (or an
-emulator running), `adb` on your PATH, and exactly one authorized device
-connected. You can also install/run from Android Studio.
 
 If the Gradle wrapper JAR is missing in a fresh local checkout, regenerate it
 once with Gradle 8.9+ running on JDK 17:
@@ -146,7 +138,7 @@ Fast JVM tests:
 Device/emulator instrumentation tests:
 
 ```bash
-./scripts/gradle.sh :app:connectedDebugAndroidTest
+./lab/android/lab test
 ```
 
 The instrumentation tests cover Android runtime behavior such as app-private
