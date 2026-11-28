@@ -52,7 +52,7 @@ class JGitWorkspaceRepositoryAndroidTest {
     fun fullCycle_initWriteCommitPushFetch_onFilesDir() {
         // Local bare repo acts as the remote; no network, no credentials.
         val bare = File(root, "remote.git").also { it.mkdirs() }
-        Git.init().setBare(true).setDirectory(bare).call().close()
+        Git.init().setBare(true).setInitialBranch("main").setDirectory(bare).call().close()
         val remoteUri = bare.toURI().toString()
 
         // Initialize a fresh repo in app-private storage (the init path).
