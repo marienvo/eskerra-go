@@ -41,6 +41,8 @@ val sentryDsn = providers.environmentVariable("SENTRY_DSN")
 val sentryAuthToken = providers.environmentVariable("SENTRY_AUTH_TOKEN")
     .orElse(providers.gradleProperty("sentry.auth.token"))
     .orElse("")
+val labKeystore = providers.gradleProperty("eskerraLabKeystore")
+val labTest = providers.gradleProperty("eskerraLabTest").isPresent
 val shouldUploadSentryMappings = sentryAuthToken.get().isNotBlank()
 
 android {
@@ -58,7 +60,24 @@ android {
         buildConfigField("String", "SENTRY_DSN", stringBuildConfigField(sentryDsn.get()))
     }
 
+    if (labKeystore.isPresent) {
+        signingConfigs.create("eskerraLab") {
+            storeFile = file(labKeystore.get())
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
+        if (labKeystore.isPresent) {
+            debug {
+                applicationIdSuffix = if (labTest) ".lab.testbed" else ".lab"
+                signingConfig = signingConfigs.getByName("eskerraLab")
+                buildConfigField("String", "SENTRY_DSN", "\"\"")
+            }
+        }
+
         release {
             isMinifyEnabled = true
             isShrinkResources = true

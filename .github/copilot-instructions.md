@@ -1,5 +1,7 @@
 # Repository instructions
 
+Follow [AGENTS.md](../AGENTS.md), including its Android Lab device-testing policy.
+
 When creating a PR, inspect the complete diff and apply the release-label policy in
 `specs/rules/release-versioning.md`. Use no version label for the default minor bump, add
 `version:hotfix` for an urgent patch, or add `version:none` only when the whole diff cannot affect

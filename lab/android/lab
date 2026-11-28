@@ -1,0 +1,347 @@
+#!/usr/bin/env python3
+"""Eskerra Go's dedicated Android emulator command line."""
+import argparse
+import fcntl
+import os
+from pathlib import Path
+import re
+import shlex
+import socket
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+
+from identity import owned_listener, require, transport_id
+
+ROOT = Path(__file__).resolve().parents[2]
+STATE = (Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "eskerra-go/android-lab").resolve()
+AVD = "Eskerra_Lab"
+DISK = STATE / "avd" / f"{AVD}.avd"
+AVD_HOME = STATE / "android/avd"
+POINTER = AVD_HOME / f"{AVD}.ini"
+PID = STATE / "emulator.pid"
+KEY = STATE / "lab.keystore"
+ADB_KEY = STATE / "android/adbkey"
+ADB_PORT = 15537
+PORT = 5580
+SERIAL = f"emulator-{PORT}"
+PACKAGE = "com.eskerra.go.lab"
+TEST_PACKAGE = f"{PACKAGE}.testbed"
+IMAGE = "system-images;android-36;google_apis_playstore;x86_64"
+ENV = os.environ.copy()
+for variable in ("ADB_SERVER_SOCKET", "ANDROID_ADB_SERVER_ADDRESS", "ANDROID_ADB_SERVER_PORT",
+                 "ANDROID_SERIAL", "ANDROID_SDK_HOME", "ANDROID_EMULATOR_HOME", "ANDROID_USER_HOME",
+                 "ANDROID_AVD_HOME"):
+    ENV.pop(variable, None)
+ENV.update(ANDROID_USER_HOME=str(STATE / "android"), ANDROID_EMULATOR_HOME=str(STATE / "android"),
+           ANDROID_AVD_HOME=str(AVD_HOME))
+
+
+def sdk_path():
+    local = ROOT / "local.properties"
+    if local.is_file():
+        for line in local.read_text().splitlines():
+            if line.startswith("sdk.dir="):
+                return Path(line.removeprefix("sdk.dir=")).expanduser().resolve()
+    return Path(os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT")
+                or Path.home() / "Android/Sdk").expanduser().resolve()
+
+
+SDK = sdk_path()
+ENV.update(ANDROID_HOME=str(SDK), ANDROID_SDK_ROOT=str(SDK),
+           ANDROID_ADB_SERVER_PORT=str(ADB_PORT), ADB_USB="0", ADB_MDNS="0", ADB_MDNS_AUTO_CONNECT="",
+           ADB_LOCAL_TRANSPORT_MAX_PORT="5554", ADB_VENDOR_KEYS=str(ADB_KEY))
+ADB = SDK / "platform-tools/adb"
+EMU = SDK / "emulator/emulator"
+TOOLS = SDK / "cmdline-tools/latest/bin"
+APK = ROOT / "app/build/outputs/apk/debug/app-debug.apk"
+TEST_APK = ROOT / "app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
+
+
+def run(*args, capture=False, timeout=60, **kwargs):
+    return subprocess.run(args, cwd=ROOT, env=ENV, check=True, timeout=timeout,
+                          capture_output=capture, **kwargs).stdout
+
+
+def output(*args, **kwargs):
+    return run(*args, capture=True, **kwargs).decode(errors="replace").strip()
+
+
+def host_owned():
+    return PID.is_file() and owned_listener(int(PID.read_text()), PORT, DISK)
+
+
+def verify_console():
+    require(host_owned(), f"No lab-owned emulator console on port {PORT}")
+    name = output(ADB, "-s", SERIAL, "emu", "avd", "name", timeout=10)
+    require(name.splitlines() == [AVD, "OK"] and host_owned(), f"Unexpected emulator identity: {name}")
+
+
+def verify_adb_server():
+    status = output(ADB, "server-status", timeout=10).splitlines()
+    require("usb_backend: USB_DISABLED" in status and "mdns_enabled: false" in status,
+            "Lab ADB server must have USB and mDNS disabled")
+
+
+def device():
+    verify_console()
+    verify_adb_server()
+    listing = output(ADB, "devices", "-l", timeout=10)
+    transport = transport_id(listing, SERIAL)
+    require(host_owned(), "Lab console changed during ADB selection")
+    return (ADB, "-t", transport)
+
+
+def console(*args):
+    verify_console()
+    result = output(ADB, "-s", SERIAL, "emu", *args, timeout=90)
+    require(result.splitlines()[-1:] == ["OK"], result or "Empty emulator console reply")
+    return result
+
+
+def shell(*args, timeout=60):
+    return output(*device(), "shell", shlex.join(args), timeout=timeout)
+
+
+def wait_boot(seconds=180, process=None):
+    deadline = time.monotonic() + seconds
+    reason = "Android is booting"
+    while time.monotonic() < deadline:
+        if process is not None:
+            require(process.poll() is None, f"Emulator exited ({process.returncode}). See {STATE / 'emulator.log'}")
+        try:
+            if shell("getprop", "sys.boot_completed") == "1" and shell("pm", "path", "android"):
+                return
+        except (RuntimeError, subprocess.SubprocessError) as error:
+            reason = str(error)
+        time.sleep(2)
+    raise RuntimeError(f"Boot timed out ({reason}). See {STATE / 'emulator.log'}")
+
+
+def doctor():
+    for binary in (ADB, EMU, TOOLS / "avdmanager", TOOLS / "sdkmanager", SDK / "build-tools/35.0.0/aapt"):
+        require(os.access(binary, os.X_OK), f"Missing SDK tool: {binary}")
+    require(os.uname().machine == "x86_64", "Lab image requires an x86_64 Linux host")
+    require(os.access("/dev/kvm", os.R_OK | os.W_OK), "/dev/kvm must be accessible on the host")
+    run(EMU, "-accel-check")
+    run(ROOT / "scripts/gradle.sh", "--version")
+    print(f"SDK: {SDK}\nLab state: {STATE}\nImage installed: {(SDK / IMAGE.replace(';', '/')).is_dir()}")
+    if host_owned():
+        print(f"Verified lab: {device()[-1]} (ADB transport ID)")
+
+
+def setup():
+    image = SDK / IMAGE.replace(";", "/")
+    require(image.is_dir(), f"Install the lab image first: {TOOLS / 'sdkmanager'} '{IMAGE}'")
+    if DISK.exists():
+        require(DISK.is_dir() and not DISK.is_symlink(), f"Invalid lab AVD directory: {DISK}")
+        require(f"path={DISK}" in POINTER.read_text().splitlines(), "AVD pointer does not match the lab disk")
+        require(KEY.is_file() and ADB_KEY.is_file() and ADB_KEY.with_suffix(".pub").is_file(),
+                "Lab keys are missing. Restore the original keys before starting the existing AVD.")
+        return
+
+    require(not POINTER.exists(), "Unexpected existing AVD pointer")
+    if not KEY.exists():
+        temporary = STATE / "lab.keystore.pending"
+        require(not temporary.exists(), f"Inspect the incomplete signing key at {temporary}")
+        run("keytool", "-genkeypair", "-keystore", temporary, "-storepass", "android",
+            "-keypass", "android", "-alias", "androiddebugkey", "-dname", "CN=Eskerra Go Lab",
+            "-keyalg", "RSA", "-keysize", "2048", "-validity", "10000")
+        temporary.rename(KEY)
+    if not ADB_KEY.exists():
+        ADB_KEY.parent.mkdir(parents=True, exist_ok=True)
+        run(ADB, "keygen", ADB_KEY)
+    require(ADB_KEY.with_suffix(".pub").is_file(), "Lab ADB public key is missing")
+    run(TOOLS / "avdmanager", "create", "avd", "-n", AVD, "-k", IMAGE, "-d", "pixel_6",
+        "-p", DISK, input=b"no\n")
+    require(f"path={DISK}" in POINTER.read_text().splitlines(), "AVD pointer does not match the lab disk")
+
+
+def start(visible=False, wipe=False):
+    if host_owned():
+        require(not wipe, "Stop the lab before resetting it")
+        running_headless = b"-no-window" in (Path(f"/proc/{int(PID.read_text())}/cmdline").read_bytes().split(b"\0"))
+        require(running_headless != visible, "Stop the lab before switching between headless and visible modes")
+        wait_boot()
+        return
+    require(os.access("/dev/kvm", os.R_OK | os.W_OK), "/dev/kvm must be accessible on the host")
+    for port in (PORT, PORT + 1):
+        with socket.socket() as probe:
+            require(probe.connect_ex(("127.0.0.1", port)) != 0, f"Lab port {port} is already in use")
+    setup()
+    run(ADB, "start-server")
+    verify_adb_server()
+    listing = output(ADB, "devices", "-l", timeout=10)
+    serials = {line.split()[0] for line in listing.splitlines()[1:] if line.strip()}
+    require(serials <= {SERIAL}, "Unexpected devices on the dedicated lab ADB server")
+    args = [EMU, "-avd", AVD, "-datadir", DISK, "-port", str(PORT), "-accel", "on",
+            "-gpu", "host", "-feature", "-Vulkan", "-no-audio", "-no-snapshot-load", "-no-snapshot-save",
+            "-adb-path", ADB]
+    if not visible:
+        args.append("-no-window")
+    if wipe:
+        args.append("-wipe-data")
+    with (STATE / "emulator.log").open("wb") as log:
+        process = subprocess.Popen(args, env=ENV, stdin=subprocess.DEVNULL,
+                                   stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+    PID.write_text(str(process.pid))
+    wait_boot(process=process)
+
+
+def build(tests=False):
+    require(KEY.is_file(), "Run setup before building")
+    args = ["-PeskerraLabTest", ":app:assembleDebugAndroidTest"] if tests else []
+    run(ROOT / "scripts/gradle.sh", f"-PeskerraLabKeystore={KEY}", ":app:assembleDebug", *args, timeout=900)
+
+
+def install(apk=APK, package=PACKAGE):
+    require(apk.is_file(), f"Missing APK: {apk}. Run build or update.")
+    aapt = SDK / "build-tools/35.0.0/aapt"
+    metadata = output(aapt, "dump", "badging", apk)
+    require(metadata.startswith(f"package: name='{package}' "), f"Unexpected package in {apk}")
+    run(*device(), "install", "-r", apk, timeout=180)
+
+
+def launch():
+    result = shell("am", "start", "-W", "-n", f"{PACKAGE}/com.eskerra.go.MainActivity")
+    require("Status: ok" in result, result)
+    print(result)
+
+
+def hierarchy():
+    path = "/data/local/tmp/eskerra-lab.xml"
+    shell("rm", "-f", path)
+    shell("uiautomator", "dump", path)
+    xml = shell("cat", path)
+    require(ET.fromstring(xml).tag == "hierarchy", "Invalid UI hierarchy")
+    return xml
+
+
+def tap_text(text):
+    nodes = ET.fromstring(hierarchy()).iter("node")
+    matches = {node.get("bounds") for node in nodes if text in (node.get("text"), node.get("content-desc"))}
+    require(len(matches) == 1, f"Expected one visible match for {text!r}, got {len(matches)}")
+    left, top, right, bottom = map(int, re.findall(r"\d+", matches.pop()))
+    shell("input", "tap", str((left + right) // 2), str((top + bottom) // 2))
+
+
+def smoke():
+    launch()
+    before = hierarchy()
+    require(PACKAGE in before, "The lab app is not visible")
+    shell("input", "keyevent", "KEYCODE_HOME")
+    require(PACKAGE not in hierarchy(), "Home did not leave the app")
+    launch()
+    require(PACKAGE in hierarchy(), "The app did not return to the foreground")
+
+
+def instrumentation(test_class):
+    device()
+    build(tests=True)
+    install(APK, TEST_PACKAGE)
+    install(TEST_APK, f"{TEST_PACKAGE}.test")
+    if test_class:
+        require(re.fullmatch(r"[a-zA-Z0-9_.$#]+", test_class), "Invalid instrumentation class")
+    args = ["-e", "class", test_class] if test_class else []
+    result = shell("am", "instrument", "-w", "-r", *args, f"{TEST_PACKAGE}.test/androidx.test.runner.AndroidJUnitRunner", timeout=900)
+    print(result)
+    require(re.search(r"(?m)^OK \([1-9]\d* tests?\)", result), "Instrumentation did not pass")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    for name in ("doctor", "setup", "wait", "stop", "build", "install", "update", "launch",
+                 "restart", "ui", "smoke", "logs", "crashes", "snapshots", "rotate", "share-fixture"):
+        commands.add_parser(name)
+    commands.add_parser("start").add_argument("--visible", action="store_true")
+    commands.add_parser("reset").add_argument("--confirm", required=True, choices=[AVD])
+    commands.add_parser("screenshot").add_argument("file", type=Path)
+    commands.add_parser("test").add_argument("--class", dest="test_class")
+    commands.add_parser("tap-text").add_argument("text")
+    commands.add_parser("input").add_argument("args", nargs="+")
+    commands.add_parser("network").add_argument("mode", choices=["offline", "online"])
+    commands.add_parser("display").add_argument("size")
+    commands.add_parser("notifications").add_argument("mode", choices=["allow", "deny"])
+    for name in ("save", "restore"):
+        command = commands.add_parser(name)
+        command.add_argument("name")
+        if name == "restore":
+            command.add_argument("--confirm", required=True, choices=[AVD])
+    args = parser.parse_args()
+    os.umask(0o077)
+    STATE.mkdir(parents=True, exist_ok=True)
+    with (STATE / "lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        command = args.command
+        actions = {"doctor": doctor, "setup": setup, "wait": wait_boot, "build": build,
+                   "install": install, "launch": launch, "smoke": smoke,
+                   "ui": lambda: print(hierarchy()), "rotate": lambda: console("rotate"),
+                   "snapshots": lambda: print(console("avd", "snapshot", "list"))}
+        if command in actions:
+            actions[command]()
+        elif command == "start":
+            start(args.visible)
+        elif command == "reset":
+            start(wipe=True)
+        elif command == "stop":
+            if host_owned():
+                console("kill")
+                for _ in range(60):
+                    if not host_owned():
+                        break
+                    time.sleep(0.5)
+                require(not host_owned(), "Emulator is still stopping")
+            else:
+                with socket.socket() as probe:
+                    require(probe.connect_ex(("127.0.0.1", PORT)) != 0, "Unexpected emulator on lab port")
+        elif command == "update":
+            device()
+            build()
+            install()
+        elif command == "restart":
+            shell("am", "force-stop", PACKAGE)
+            launch()
+        elif command == "screenshot":
+            png = run(*device(), "exec-out", "screencap", "-p", capture=True)
+            require(png.startswith(b"\x89PNG\r\n\x1a\n"), "Invalid screenshot")
+            args.file.write_bytes(png)
+        elif command in ("logs", "crashes"):
+            buffer = "crash" if command == "crashes" else "main,system,crash"
+            run(*device(), "logcat", "-d", "-b", buffer, "-v", "threadtime")
+        elif command == "test":
+            instrumentation(args.test_class)
+        elif command == "network":
+            shell("cmd", "connectivity", "airplane-mode", "enable" if args.mode == "offline" else "disable")
+            shell("svc", "wifi", "disable" if args.mode == "offline" else "enable")
+        elif command == "display":
+            require(args.size in ("status", "reset") or re.fullmatch(r"[1-9]\d{2,3}x[1-9]\d{2,3}", args.size),
+                    "Expected WIDTHxHEIGHT, status, or reset")
+            print(shell("wm", "size", *([] if args.size == "status" else [args.size])))
+        elif command == "notifications":
+            shell("pm", "grant" if args.mode == "allow" else "revoke", PACKAGE, "android.permission.POST_NOTIFICATIONS")
+        elif command == "share-fixture":
+            fixture = (Path(__file__).parent / "fixtures/inbox.md").read_text().strip()
+            print(shell("am", "start", "-W", "-a", "android.intent.action.SEND", "-t", "text/plain",
+                        "--es", "android.intent.extra.TEXT", fixture, "-n", f"{PACKAGE}/com.eskerra.go.MainActivity"))
+        elif command == "tap-text":
+            tap_text(args.text)
+        elif command == "input":
+            require(args.args[0] in ("tap", "swipe", "keyevent", "text"), "Unsupported input action")
+            require(all(re.fullmatch(r"[a-zA-Z0-9_.%+-]+", item) for item in args.args), "Unsafe input argument")
+            shell("input", *args.args)
+        elif command in ("save", "restore"):
+            require(re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_-]{0,63}", args.name), "Invalid snapshot name")
+            print(console("avd", "snapshot", "save" if command == "save" else "load", args.name))
+            if command == "restore":
+                wait_boot()
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, RuntimeError, ET.ParseError, subprocess.SubprocessError) as error:
+        if isinstance(error, subprocess.CalledProcessError) and error.stderr:
+            print(error.stderr.decode(errors="replace"), file=sys.stderr)
+        sys.exit(f"android lab: {error}")

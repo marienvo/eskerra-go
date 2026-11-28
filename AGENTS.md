@@ -156,12 +156,16 @@ After a deliberate module split, refresh caps with `./scripts/update-module-budg
 
 Do not rely on CI to catch ktlint or Android lint violations.
 
-### Other commands
+### Android development and device testing
 
-```bash
-./scripts/gradle.sh :app:assembleDebug
-./scripts/install-debug.sh   # build, install on device/emulator, and launch
-./scripts/gradle.sh :app:connectedDebugAndroidTest
-```
+Use [the Android Lab](lab/android/README.md) by default. Start with
+`./lab/android/lab doctor`, then `start`, `update`, and `launch` on the same CLI.
+Use its UI, screenshot, log, smoke, and instrumentation commands to verify behavior.
+Every device action must pass the lab verifier. Generic install scripts, Gradle
+connected-device tasks, and unscoped ADB can reach other devices. A physical device
+requires explicit user authorization.
 
-Use `assembleDebug` only when building the APK is the goal. `installDebug` (or the script above) requires a connected device or emulator. `connectedDebugAndroidTest` requires a device or emulator and is not part of the standard quality gate.
+Keep the lab signing key and app data across sessions. Use only synthetic data.
+Save a snapshot before a destructive experiment and restore one only when the
+scenario requires reverting disk and app state. The lab runbook covers conflicts,
+reset, and when host access is needed.
