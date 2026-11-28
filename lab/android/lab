@@ -176,12 +176,12 @@ def start(visible=False, wipe=False):
     serials = {line.split()[0] for line in listing.splitlines()[1:] if line.strip()}
     require(serials <= {SERIAL}, "Unexpected devices on the dedicated lab ADB server")
     args = [EMU, "-avd", AVD, "-datadir", DISK, "-port", str(PORT), "-accel", "on",
-            "-gpu", "host", "-feature", "-Vulkan", "-no-audio", "-no-snapshot-load", "-no-snapshot-save",
+            "-gpu", "host", "-feature", "-Vulkan", "-no-audio",
             "-adb-path", ADB]
     if not visible:
         args.append("-no-window")
     if wipe:
-        args.append("-wipe-data")
+        args.extend(["-wipe-data", "-no-snapshot-load"])
     with (STATE / "emulator.log").open("wb") as log:
         process = subprocess.Popen(args, env=ENV, stdin=subprocess.DEVNULL,
                                    stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
@@ -342,6 +342,8 @@ if __name__ == "__main__":
     try:
         main()
     except (OSError, ValueError, RuntimeError, ET.ParseError, subprocess.SubprocessError) as error:
-        if isinstance(error, subprocess.CalledProcessError) and error.stderr:
-            print(error.stderr.decode(errors="replace"), file=sys.stderr)
+        if isinstance(error, subprocess.CalledProcessError):
+            for stream in (error.stdout, error.stderr):
+                if stream:
+                    print(stream.decode(errors="replace").rstrip(), file=sys.stderr)
         sys.exit(f"android lab: {error}")

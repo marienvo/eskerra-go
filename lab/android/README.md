@@ -13,7 +13,8 @@ packages using Android Studio or `sdkmanager`. This lab uses the Android Emulato
 platform-tools, command-line tools, Build Tools 35.0.0, the app's compile SDK, and
 `system-images;android-36;google_apis_playstore;x86_64`. API 36 exercises modern
 permission and lifecycle behavior on a Pixel 6 profile (1080 × 2400, 420 dpi).
-The preinstalled Play Store image can be used with no account.
+The preinstalled Play Store image can be used with no account. The lab uses
+the host GPU for graphics and requires KVM for CPU virtualization.
 
 ```bash
 ./lab/android/lab doctor
@@ -43,7 +44,7 @@ verified AVD. The command serializes lab operations across checkouts.
 | `rotate`, `display WIDTHxHEIGHT\|status\|reset` | Exercise orientation and alternate screen bounds. |
 | `share-fixture` | Open a share intake draft with the checked-in synthetic Markdown. Save it through the UI. |
 | `snapshots`, `save NAME`, `restore NAME --confirm Eskerra_Lab` | List, save, or revert emulator state. |
-| `reset --confirm Eskerra_Lab` | With the lab stopped, explicitly boot it with Android userdata wiped. Save any needed work first. |
+| `reset --confirm Eskerra_Lab` | With the lab stopped, explicitly boot it with Android userdata wiped. Back up the stopped AVD directory first if you need to preserve its snapshots. |
 
 Create and use `lab/android/artifacts/` for screenshots, hierarchies, and logs. Run
 `python3 -m unittest discover -s lab/android -v` for the host-side safety tests.
@@ -68,7 +69,8 @@ and notification settings after each experiment as needed.
 The CLI verifies the Linux QEMU process that owns the loopback console, its
 persistent lab disk, the exact emulator serial and AVD name, and an online ADB
 transport ID. A dedicated loopback ADB server and lab ADB key isolate discovery
-and authentication from the workstation’s ordinary ADB server. All app and input operations target that transport. A port
+and authentication from the workstation’s ordinary ADB server. The lab checks
+that its server has USB and mDNS disabled. All app and input operations target that transport. A port
 collision, unknown device, or unavailable lab stops the command. Never use
 unscoped ADB or Gradle connected-device tasks for lab work. The lab does not
 require USB debugging on a phone.
@@ -90,8 +92,8 @@ Routine install, update, launch, and test never clear or uninstall the app.
 
 Keep the baseline, signing key, and ADB key in the private lab directory. Named snapshots
 include disk and memory and can be invalidated by SDK, image, or AVD changes.
-Save current work under a separate name before restoring. Cold boots retain
-userdata and leave named snapshots alone. Investigate boot issues using
+Save current work under a separate name before restoring. Normal starts resume the last Quick Boot state when compatible. Named snapshots
+are loaded only by an explicit restore. Investigate boot issues using
 `emulator.log` in the lab state directory. If an unknown emulator occupies the
 lab port, ask its owner to free it. If KVM or user-directory access is blocked
 by the agent sandbox, request host execution under the same workstation user.
