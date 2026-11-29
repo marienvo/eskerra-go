@@ -7,6 +7,7 @@ import com.eskerra.go.core.model.NoteSummary
 import com.eskerra.go.core.model.WorkspaceConfig
 import com.eskerra.go.core.notifications.DatedNoteNotificationCandidates
 import com.eskerra.go.core.notifications.InboxNotificationCandidates
+import com.eskerra.go.core.notifications.NoteNotificationPreview
 import com.eskerra.go.core.notifications.NotificationEvent
 import com.eskerra.go.core.notifications.ReminderCandidates
 import com.eskerra.go.core.repository.NoteContentRepository
@@ -46,17 +47,21 @@ class RefreshNotificationSnapshot(
             val content = mutableMapOf<NoteId, String>()
             val events = mutableListOf<NotificationEvent>()
             val inbox = mutableListOf<NoteSummary>()
+            val inboxPreviews = mutableMapOf<NoteId, String>()
             for (note in registry.notes) {
                 val markdown = notes.load(config, filesDir, note.id).getOrThrow().markdown
                 if (note.id in datedIds) content[note.id] = markdown
                 if (note.isInbox) {
                     val deadline = InboxSnoozeFrontmatter.read(markdown)?.toEpochMilli() ?: 0L
                     inbox += note.copy(snoozedUntilEpochMillis = deadline)
+                    NoteNotificationPreview.fromMarkdown(markdown)?.let {
+                        inboxPreviews[note.id] = it
+                    }
                 }
                 val digest = MessageDigest.getInstance("SHA-256")
                     .digest(markdown.toByteArray(Charsets.UTF_8))
                     .joinToString("") { "%02x".format(it) }
-                val signature = "v2:${localZone.id}:$digest"
+                val signature = "v3:${localZone.id}:$digest"
                 val cached = store.cachedReminders(workspace, note.id.value, signature)
                 if (cached == null) {
                     val reminders = ReminderCandidates.scan(note.id.value, markdown, localZone)
@@ -66,7 +71,7 @@ class RefreshNotificationSnapshot(
                     events.addAll(cached)
                 }
             }
-            events += InboxNotificationCandidates.fromRegistry(NoteRegistry(inbox))
+            events += InboxNotificationCandidates.fromRegistry(NoteRegistry(inbox), inboxPreviews)
             events += DatedNoteNotificationCandidates.select(registry, markers, today, content)
             store.replaceSnapshot(workspace, events, at)
         }.onFailure { if (it is CancellationException) throw it }

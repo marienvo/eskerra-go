@@ -7,6 +7,7 @@ import com.eskerra.go.core.model.NoteRegistry
 import com.eskerra.go.core.model.NoteSummary
 import com.eskerra.go.core.model.WorkspaceConfig
 import com.eskerra.go.core.notifications.NotificationEvent
+import com.eskerra.go.core.notifications.NotificationEventType
 import com.eskerra.go.core.repository.NoteContentRepository
 import com.eskerra.go.core.repository.NoteflowRepository
 import java.io.File
@@ -61,7 +62,7 @@ class RefreshNotificationSnapshotTest {
     @Test
     fun changedContentWithSameMetadataRefreshesSnoozeAndReminders() = runTest {
         val store = FakeStore()
-        var body = "---\nsnoozed_until: \"2026-11-02T08:00:00Z\"\n---\n@2026-11-02_0900"
+        var body = "---\nsnoozed_until: \"2026-11-02T08:00:00Z\"\n---\n- Call @2026-11-02_0900"
         val notes = object : NoteContentRepository {
             override suspend fun load(
                 config: WorkspaceConfig,
@@ -83,6 +84,12 @@ class RefreshNotificationSnapshotTest {
             )
         assertTrue(refresh.refresh(config, File("."), registry).isSuccess)
         val before = store.published.last()
+        assertEquals(
+            listOf("Call @2026-11-02_0900", "Call @2026-11-02_0900"),
+            before.filter {
+                it.type == NotificationEventType.INBOX || it.type == NotificationEventType.SNOOZE
+            }.map { it.message }
+        )
         body = body.replace("08:00", "09:00").replace("_0900", "_1000")
         assertTrue(refresh.refresh(config, File("."), registry).isSuccess)
         val after = store.published.last()

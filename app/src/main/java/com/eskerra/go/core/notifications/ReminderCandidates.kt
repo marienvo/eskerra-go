@@ -13,7 +13,13 @@ object ReminderCandidates {
             """(?:_[0-9]{4}(?:-[0-9]{4})?)?)"""
     )
 
-    private data class Candidate(val start: String, val anchor: String, val due: Long)
+    private data class Candidate(
+        val start: String,
+        val anchor: String,
+        val due: Long,
+        val line: IntRange,
+        val tokenRange: IntRange
+    )
 
     fun scan(noteId: String, markdown: String, zone: ZoneId): List<NotificationEvent> {
         val candidates = token.findAll(markdown).mapNotNull { match ->
@@ -35,11 +41,19 @@ object ReminderCandidates {
             val due = LocalDate.of(parsed.year, parsed.month, parsed.day)
                 .atTime(LocalTime.of(parsed.hour ?: 9, parsed.minute ?: 0))
                 .atZone(zone).toInstant().toEpochMilli()
-            Candidate(start, sha256(masked), due)
+            Candidate(start, sha256(masked), due, lineStart until lineEnd, group.range)
         }.toList()
         val counts = candidates.groupingBy { it.start }.eachCount()
         val anchors = candidates.groupingBy { it.start to it.anchor }.eachCount()
         val noteHash = sha256(markdown)
+        val messages = candidates.groupBy { it.line }.mapValues { (line, onLine) ->
+            val display = StringBuilder(markdown.substring(line.first, line.last + 1))
+            for (candidate in onLine.asReversed()) {
+                val range = candidate.tokenRange
+                display.delete(range.first - line.first, range.last + 1 - line.first)
+            }
+            stripNotificationLineMarkers(display.toString()).replace(whitespace, " ").trim()
+        }
         val ordinals = mutableMapOf<Pair<String, String>, Int>()
         return candidates.map { candidate ->
             val group = candidate.start to candidate.anchor
@@ -49,10 +63,18 @@ object ReminderCandidates {
             val duplicateCount = counts.getValue(candidate.start)
             val suffix = if (anchors.getValue(group) > 1) noteHash else "stable"
             val key = "reminder:$groupId:${candidate.anchor}:$duplicateCount:$ordinal:$suffix"
-            NotificationEvent(key, noteId, NotificationEventType.REMINDER, candidate.due)
+            NotificationEvent(
+                key,
+                noteId,
+                NotificationEventType.REMINDER,
+                candidate.due,
+                messages.getValue(candidate.line)
+            )
         }
     }
 
     private fun sha256(value: String): String = MessageDigest.getInstance("SHA-256")
         .digest(value.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+
+    private val whitespace = Regex("""[\s\p{Z}]+""")
 }

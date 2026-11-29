@@ -25,7 +25,24 @@ class DatedNoteNotificationTextTest {
             "---\nnotification: [broken\n---\n# Work"
         )
         cases.forEach { markdown ->
-            assertEquals("2026-11-22", DatedNoteNotificationText.resolve(noteId, markdown))
+            assertEquals("Work", DatedNoteNotificationText.resolve(noteId, markdown))
         }
+    }
+
+    @Test
+    fun fallsBackToTheDateWhenTheBodyHasNoPreview() {
+        val markdown = "---\nnotification: false\n---\n\n---\n~~~\nExcluded\n~~~\n"
+        assertEquals("2026-11-22", DatedNoteNotificationText.resolve(noteId, markdown))
+    }
+
+    @Test
+    fun keepsUpToFourContentLinesAndBoundsLongText() {
+        val markdown = "---\ntitle: Hidden\n---\n# One\n\n- Two\n> Three\nFour\nFive"
+        assertEquals("One\nTwo\nThree\nFour", DatedNoteNotificationText.resolve(noteId, markdown))
+        val longLine = "📓".repeat(501)
+        assertEquals(
+            "📓".repeat(499) + "…",
+            DatedNoteNotificationText.resolve(noteId, longLine)
+        )
     }
 }

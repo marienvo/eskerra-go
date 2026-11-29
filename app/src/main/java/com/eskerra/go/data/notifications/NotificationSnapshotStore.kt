@@ -108,7 +108,8 @@ class NotificationSnapshotStore(context: Context) :
                 item.getString("key"),
                 noteId,
                 NotificationEventType.REMINDER,
-                item.getLong("due")
+                item.getLong("due"),
+                item.optString("message").takeIf { item.has("message") && !item.isNull("message") }
             )
         }
     }
@@ -121,7 +122,12 @@ class NotificationSnapshotStore(context: Context) :
     ) {
         val json = JSONArray()
         for (event in events) {
-            json.put(JSONObject().put("key", event.key).put("due", event.dueAtEpochMillis))
+            json.put(
+                JSONObject()
+                    .put("key", event.key)
+                    .put("due", event.dueAtEpochMillis)
+                    .put("message", event.message)
+            )
         }
         val values = ContentValues().apply {
             put("workspace", workspace)

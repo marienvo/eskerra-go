@@ -16,6 +16,27 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class NotificationSnapshotStoreTest {
     @Test
+    fun reminderCacheRoundTripsTextAndRefreshEnrichesTheSamePendingEvent() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val workspace = "test-${UUID.randomUUID()}"
+        val markdown = "Bel de tandarts @2026-11-02\n@2026-11-03"
+        val events = ReminderCandidates.scan("a.md", markdown, ZoneId.of("UTC"))
+        NotificationSnapshotStore(context).use { store ->
+            store.replaceSnapshot(workspace, events.map { it.copy(message = null) }, 100)
+            store.cacheReminders(workspace, "a.md", "v3", events)
+            assertEquals(events, store.cachedReminders(workspace, "a.md", "v3"))
+            store.replaceSnapshot(workspace, events, 200)
+            assertEquals(events.toSet(), store.pending(workspace).toSet())
+            val first = events.first()
+            store.replaceSnapshot(workspace, events, first.dueAtEpochMillis)
+            assertEquals(events.toSet(), store.pending(workspace).toSet())
+            store.acknowledge(workspace, first.key, first.dueAtEpochMillis)
+            store.replaceSnapshot(workspace, events, first.dueAtEpochMillis + 1)
+            assertEquals(listOf(events.last()), store.pending(workspace))
+        }
+    }
+
+    @Test
     fun baselineLocalChangesAndPruningSurviveReopening() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val workspace = "test-${UUID.randomUUID()}"
