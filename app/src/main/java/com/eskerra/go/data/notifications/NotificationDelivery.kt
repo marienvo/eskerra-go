@@ -10,6 +10,8 @@ import androidx.core.app.NotificationManagerCompat
 import com.eskerra.go.MainActivity
 import com.eskerra.go.R
 import com.eskerra.go.core.notifications.NotificationEvent
+import com.eskerra.go.core.notifications.NotificationEventType
+import java.time.ZoneId
 
 fun interface NotificationEventDelivery {
     fun deliver(events: List<NotificationEvent>): Boolean
@@ -22,8 +24,8 @@ class NotificationDelivery(private val context: Context) : NotificationEventDeli
         if (!manager.areNotificationsEnabled()) return false
         createChannel()
         val dated = events.singleOrNull()?.let {
-            it.type == com.eskerra.go.core.notifications.NotificationEventType.DATED_NOTE ||
-                it.type == com.eskerra.go.core.notifications.NotificationEventType.DATED_REMINDER
+            it.type == NotificationEventType.DATED_NOTE ||
+                it.type == NotificationEventType.DATED_REMINDER
         } == true
         val notificationId = if (dated) {
             runCatching { DatedNotificationIdStore(context).idFor(events.single().noteId) }
@@ -42,23 +44,20 @@ class NotificationDelivery(private val context: Context) : NotificationEventDeli
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val title = if (events.size == 1) title(events.single()) else "${events.size} notifications"
-        val text = if (events.size == 1) {
-            events.single().message ?: label(events.single().noteId)
-        } else {
-            "Choose a note to open"
-        }
+        val copy = NotificationCopyFormatter.format(events, ZoneId.systemDefault())
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(title)
-            .setContentText(text)
+            .setContentTitle(copy.title)
+            .setContentText(copy.text)
             .setContentIntent(contentIntent)
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-        if (events.size > 1) {
+        if (copy.lines.isNotEmpty()) {
             val style = NotificationCompat.InboxStyle()
-            events.forEach { event -> style.addLine(label(event.noteId)) }
+            copy.lines.forEach { style.addLine(it) }
             builder.setStyle(style)
+        } else if (copy.expandedText != null) {
+            builder.setStyle(NotificationCompat.BigTextStyle().bigText(copy.expandedText))
         }
         return try {
             manager.notify(notificationId, builder.build())
@@ -76,19 +75,6 @@ class NotificationDelivery(private val context: Context) : NotificationEventDeli
         )
         context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     }
-
-    private fun title(event: NotificationEvent) = when (event.type) {
-        com.eskerra.go.core.notifications.NotificationEventType.INBOX -> "New inbox item"
-        com.eskerra.go.core.notifications.NotificationEventType.SNOOZE -> "Snooze ended"
-        com.eskerra.go.core.notifications.NotificationEventType.DATED_NOTE,
-        com.eskerra.go.core.notifications.NotificationEventType.FUTURE_DATED_NOTE ->
-            "New dated note"
-        com.eskerra.go.core.notifications.NotificationEventType.DATED_REMINDER ->
-            "Dated note reminder"
-        com.eskerra.go.core.notifications.NotificationEventType.REMINDER -> "Reminder"
-    }
-
-    private fun label(noteId: String) = noteId.substringAfterLast('/').removeSuffix(".md")
 
     companion object {
         const val EXTRA_NOTE_IDS = "com.eskerra.go.extra.NOTIFICATION_NOTE_IDS"
