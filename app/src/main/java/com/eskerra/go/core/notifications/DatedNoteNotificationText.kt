@@ -21,6 +21,8 @@ object DatedNoteNotificationText {
                 markdown.substring(start, end)
             ) as? Map<*, *> ?: return@runCatching null
             (frontmatter["notification"] as? String)?.takeIf { it.isNotBlank() }
-        }.getOrNull() ?: fallback
+        }.getOrNull()?.let(NoteNotificationPreview::limit)
+            ?: NoteNotificationPreview.fromMarkdown(markdown)
+            ?: fallback
     }
 }

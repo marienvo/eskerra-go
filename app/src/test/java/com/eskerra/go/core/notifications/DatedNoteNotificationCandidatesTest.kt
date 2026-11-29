@@ -61,7 +61,7 @@ class DatedNoteNotificationCandidatesTest {
     }
 
     @Test
-    fun carriesFrontmatterMessageAndFilenameFallback() {
+    fun carriesFrontmatterMessageAndBodyFallback() {
         val first = NoteId("Flow/Work/2026-11-01.md")
         val second = NoteId("Flow/Home/2026-11-01.md")
         val registry = NoteRegistry.fromNotes(
@@ -77,7 +77,7 @@ class DatedNoteNotificationCandidatesTest {
             )
         )
         assertEquals(
-            mapOf(first.value to "Focus today", second.value to "2026-11-01"),
+            mapOf(first.value to "Focus today", second.value to "Home"),
             actual.associate { it.noteId to it.message }
         )
     }
