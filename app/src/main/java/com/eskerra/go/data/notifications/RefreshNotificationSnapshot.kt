@@ -56,7 +56,7 @@ class RefreshNotificationSnapshot(
                 val digest = MessageDigest.getInstance("SHA-256")
                     .digest(markdown.toByteArray(Charsets.UTF_8))
                     .joinToString("") { "%02x".format(it) }
-                val signature = "v2:${localZone.id}:$digest"
+                val signature = "v3:${localZone.id}:$digest"
                 val cached = store.cachedReminders(workspace, note.id.value, signature)
                 if (cached == null) {
                     val reminders = ReminderCandidates.scan(note.id.value, markdown, localZone)

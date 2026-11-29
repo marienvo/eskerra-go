@@ -7,6 +7,21 @@ import org.junit.Test
 
 class ReminderCandidatesTest {
     @Test
+    fun usesTheCleanedSourceLineForEveryTokenOnIt() {
+        val events = ReminderCandidates.scan(
+            "a.md",
+            "Other text\r\n> # 1. Bel @2026-11-01_0930   de tandarts @2026-11-01_1200-1300\r\n" +
+                "@2026-11-02",
+            ZoneId.of("Europe/Amsterdam")
+        )
+        assertEquals(listOf("Bel de tandarts", "Bel de tandarts", ""), events.map { it.message })
+        assertEquals(
+            Instant.parse("2026-11-01T08:30:00Z").toEpochMilli(),
+            events.first().dueAtEpochMillis
+        )
+    }
+
+    @Test
     fun parsesDesktopShapesAndIgnoresStruckAndInvalidTokens() {
         val markdown = "@2026-11-01 @2026-11-01_1200-1300 @~~2026-11-01~~ @2026-11-01_9999"
         val actual = ReminderCandidates.scan("Inbox/a.md", markdown, ZoneId.of("UTC"))
