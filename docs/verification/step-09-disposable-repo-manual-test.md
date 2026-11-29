@@ -12,7 +12,7 @@ Never paste a real token into issues, screenshots, or this document.
 
 ## Prerequisites
 
-- [ ] Install a debug build on a device or emulator (`./scripts/install-debug.sh` or Android Studio).
+- [ ] Install a debug build on a phone with `./scripts/install-debug.sh`, or run `./lab/android/lab update` and `./lab/android/lab launch` for emulator testing.
 - [ ] Confirm Java 17 unit tests and lint pass locally before manual testing.
 - [ ] Create private repo `https://github.com/<owner>/<repo>.git` (or GitLab equivalent) with:
   - [ ] `Inbox/seed.md`

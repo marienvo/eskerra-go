@@ -1,0 +1,11 @@
+# Keep the APIs the separately compiled test APK calls in the target APK.
+-keep,allowoptimization class androidx.tracing.Trace { *; }
+-keep,allowoptimization class kotlin.** { *; }
+-keep,allowoptimization class kotlinx.coroutines.** { *; }
+-keep,includedescriptorclasses,allowoptimization class com.eskerra.go.core.model.WorkspaceConfig { *; }
+-keep,includedescriptorclasses,allowoptimization class com.eskerra.go.core.repository.SearchOutcome { *; }
+-keep,includedescriptorclasses,allowoptimization class com.eskerra.go.core.search.VaultSearch* { *; }
+-keep,includedescriptorclasses,allowoptimization class com.eskerra.go.core.usecase.MaintainVaultSearchIndex { *; }
+-keep,includedescriptorclasses,allowoptimization class com.eskerra.go.core.usecase.SearchVault { *; }
+-keep,includedescriptorclasses,allowoptimization class com.eskerra.go.data.search.SqliteVaultSearchRepository { *; }
+-keep,includedescriptorclasses,allowoptimization class com.eskerra.go.data.search.VaultSearchPathHasher { *; }

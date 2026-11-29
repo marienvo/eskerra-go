@@ -28,6 +28,7 @@ PORT = 5580
 SERIAL = f"emulator-{PORT}"
 PACKAGE = "com.eskerra.go.lab"
 TEST_PACKAGE = f"{PACKAGE}.testbed"
+ARM64_TEST_PACKAGE = f"{TEST_PACKAGE}.arm64"
 IMAGE = "system-images;android-36;google_apis_playstore;x86_64"
 ENV = os.environ.copy()
 for variable in ("ADB_SERVER_SOCKET", "ANDROID_ADB_SERVER_ADDRESS", "ANDROID_ADB_SERVER_PORT",
@@ -236,15 +237,30 @@ def smoke():
     require(PACKAGE in hierarchy(), "The app did not return to the foreground")
 
 
-def instrumentation(test_class):
+def instrumentation(test_class, arm64_profile=False):
     device()
-    build(tests=True)
-    install(APK, TEST_PACKAGE)
-    install(TEST_APK, f"{TEST_PACKAGE}.test")
+    package = TEST_PACKAGE
+    if arm64_profile:
+        require(KEY.is_file(), "Run setup before building")
+        init = ROOT / "lab/android/search-parity/arm64-profile.init.gradle"
+        run(ROOT / "scripts/gradle.sh", "-I", init, f"-PeskerraLabKeystore={KEY}",
+            ":app:assembleProfile", ":app:assembleProfileAndroidTest", timeout=900)
+        package = ARM64_TEST_PACKAGE
+        install(ROOT / "app/build/outputs/apk/profile/app-profile.apk", package)
+        install(ROOT / "app/build/outputs/apk/androidTest/profile/app-profile-androidTest.apk",
+                f"{package}.test")
+        metadata = shell("dumpsys", "package", package)
+        require(re.search(r"(?m)^\s*primaryCpuAbi=arm64-v8a\s*$", metadata),
+                "Profile testbed did not select the ARM64 ABI")
+    else:
+        build(tests=True)
+        install(APK, package)
+        install(TEST_APK, f"{package}.test")
     if test_class:
         require(re.fullmatch(r"[a-zA-Z0-9_.$#]+", test_class), "Invalid instrumentation class")
     args = ["-e", "class", test_class] if test_class else []
-    result = shell("am", "instrument", "-w", "-r", *args, f"{TEST_PACKAGE}.test/androidx.test.runner.AndroidJUnitRunner", timeout=900)
+    result = shell("am", "instrument", "-w", "-r", *args,
+                   f"{package}.test/androidx.test.runner.AndroidJUnitRunner", timeout=900)
     print(result)
     require(re.search(r"(?m)^OK \([1-9]\d* tests?\)", result), "Instrumentation did not pass")
 
@@ -258,7 +274,9 @@ def main():
     commands.add_parser("start").add_argument("--visible", action="store_true")
     commands.add_parser("reset").add_argument("--confirm", required=True, choices=[AVD])
     commands.add_parser("screenshot").add_argument("file", type=Path)
-    commands.add_parser("test").add_argument("--class", dest="test_class")
+    test = commands.add_parser("test")
+    test.add_argument("--class", dest="test_class")
+    test.add_argument("--arm64-profile", action="store_true")
     commands.add_parser("tap-text").add_argument("text")
     commands.add_parser("input").add_argument("args", nargs="+")
     commands.add_parser("network").add_argument("mode", choices=["offline", "online"])
@@ -311,7 +329,7 @@ def main():
             buffer = "crash" if command == "crashes" else "main,system,crash"
             run(*device(), "logcat", "-d", "-b", buffer, "-v", "threadtime")
         elif command == "test":
-            instrumentation(args.test_class)
+            instrumentation(args.test_class, args.arm64_profile)
         elif command == "network":
             shell("cmd", "connectivity", "airplane-mode", "enable" if args.mode == "offline" else "disable")
             shell("svc", "wifi", "disable" if args.mode == "offline" else "enable")
