@@ -89,6 +89,7 @@ internal fun CalloutCardContent(
                     typography = typography,
                     annotator = annotator,
                     components = components,
+                    animations = stillMarkdown(),
                     modifier = Modifier.fillMaxWidth()
                 )
             }
