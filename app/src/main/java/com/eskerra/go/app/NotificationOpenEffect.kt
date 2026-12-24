@@ -2,25 +2,20 @@ package com.eskerra.go.app
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 
 @Composable
 internal fun NotificationOpenEffect(
-    request: NotificationOpenRequest,
+    state: NotificationOpenState,
     launchSettled: Boolean,
     navigate: (String) -> Unit
 ) {
-    var handledRequestId by remember { mutableStateOf<Long?>(null) }
+    val request = state.request
     LaunchedEffect(request, launchSettled) {
-        // Home must report the initial inbox state before a notification can leave it.
-        val destination = request.destination(launchSettled, handledRequestId)
-            ?: return@LaunchedEffect
+        // The first screen must be up before a notification can leave it.
+        val destination = request.destination(launchSettled) ?: return@LaunchedEffect
         withFrameNanos { }
         navigate(destination)
-        handledRequestId = request.requestId
+        state.markHandled(request.requestId)
     }
 }

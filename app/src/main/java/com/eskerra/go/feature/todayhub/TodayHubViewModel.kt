@@ -10,6 +10,7 @@ import com.eskerra.go.core.model.NoteRegistry
 import com.eskerra.go.core.model.WorkspaceConfig
 import com.eskerra.go.core.repository.ActiveTodayHubStore
 import com.eskerra.go.core.repository.TodayHubSnapshotStore
+import com.eskerra.go.core.todayhub.NoteflowDatedNotes
 import com.eskerra.go.core.todayhub.TodayHubData
 import com.eskerra.go.core.todayhub.TodayHubFrontmatter
 import com.eskerra.go.core.todayhub.TodayHubLabels
@@ -22,6 +23,7 @@ import com.eskerra.go.core.usecase.LoadTodayHubRow
 import java.io.File
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -49,10 +51,15 @@ class TodayHubViewModel(
     private val _uiState = MutableStateFlow<TodayHubUiState>(TodayHubUiState.Loading)
     val uiState: StateFlow<TodayHubUiState> = _uiState.asStateFlow()
 
+    private val headerState = WorkspaceHeaderState(config.name)
+    val header: StateFlow<WorkspaceHeader?> = headerState.flow
+
+    private var requestedHubId: NoteId? = null
     private var loaded: Loaded? = null
     private var loadJob: Job? = null
     private var rowJob: Job? = null
     private var loadedDay: LocalDate? = null
+    private var rowShown = false
     private var pendingNotificationHub: NoteId? = null
     private var deferredRefreshStarted = false
 
@@ -86,17 +93,26 @@ class TodayHubViewModel(
     fun selectHubFromNotification(noteId: NoteId) {
         if (deferredRefreshStarted) return selectHub(noteId)
         pendingNotificationHub = noteId
+        headerState.show(loaded?.data?.hubs.orEmpty(), noteId)
+    }
+
+    /** Switches to the hub owning a dated note as it opens, so header and note change together. */
+    fun onNotificationNote(noteId: NoteId) {
+        val markers = loaded?.data?.hubs.orEmpty().map { it.noteId }
+        NoteflowDatedNotes.owningMarker(markers, noteId)?.let(::selectHubFromNotification)
     }
 
     fun refreshOnDayChange() {
         if (loadedDay != null && loadedDay != today()) retry()
     }
 
-    fun retry() =
-        load(preferredHubId = loaded?.data?.activeHubId, restoreFromStore = loaded == null)
+    fun retry() = load(
+        preferredHubId = requestedHubId ?: loaded?.data?.activeHubId,
+        restoreFromStore = loaded == null
+    )
 
     fun selectHub(noteId: NoteId) {
-        if (noteId == loaded?.data?.activeHubId) return
+        if (noteId == (requestedHubId ?: loaded?.data?.activeHubId)) return
         load(preferredHubId = noteId, restoreFromStore = false)
     }
 
@@ -138,6 +154,8 @@ class TodayHubViewModel(
     ) {
         loadJob?.cancel()
         rowJob?.cancel()
+        requestedHubId = preferredHubId
+        headerState.show(loaded?.data?.hubs.orEmpty(), preferredHubId)
         loadJob = viewModelScope.launch {
             if (restoreSnapshotFirst) {
                 restoreSnapshot()
@@ -150,17 +168,31 @@ class TodayHubViewModel(
             val preferred = preferredHubId
                 ?: if (restoreFromStore) activeTodayHubStore.read()?.let { NoteId(it) } else null
 
-            loadTodayHub(config, filesDir, preferred).fold(
+            val result = loadTodayHub(config, filesDir, preferred)
+            ensureActive() // A superseded load must not clear the newer request.
+            requestedHubId = null
+            result.fold(
                 onSuccess = { data ->
                     if (data == null) {
                         loaded = null
                         _uiState.value = TodayHubUiState.Empty
+                        headerState.showWorkspace()
                     } else {
                         onHubLoaded(data)
                     }
                 },
-                onFailure = { error -> _uiState.value = TodayHubUiState.Error(messageFor(error)) }
+                onFailure = ::onLoadFailed
             )
+        }
+    }
+
+    /** A failed reload keeps what is on screen; only an empty screen shows the error. */
+    private fun onLoadFailed(error: Throwable) {
+        val content = _uiState.value as? TodayHubUiState.Content
+        if (content == null) {
+            _uiState.value = TodayHubUiState.Error(messageFor(error))
+        } else {
+            headerState.show(content.hubs, content.activeHubId)
         }
     }
 
@@ -209,7 +241,11 @@ class TodayHubViewModel(
                 },
                 onFailure = { error ->
                     if (loaded?.selectedStem == stem) {
-                        _uiState.value = TodayHubUiState.Error(messageFor(error))
+                        if (rowShown) {
+                            emitContent(rowLoading = false, row = currentRow())
+                        } else {
+                            _uiState.value = TodayHubUiState.Error(messageFor(error))
+                        }
                     }
                 }
             )
@@ -220,9 +256,12 @@ class TodayHubViewModel(
 
     private fun emitContent(rowLoading: Boolean, row: TodayHubRow?) {
         val content = buildContent(rowLoading = rowLoading, row = row) ?: return
+        if (row != null) rowShown = true
         if (_uiState.value != content) {
             _uiState.value = content
         }
+        val shown = requestedHubId ?: pendingNotificationHub ?: content.activeHubId
+        headerState.show(content.hubs, shown)
     }
 
     private fun buildContent(rowLoading: Boolean, row: TodayHubRow?): TodayHubUiState.Content? {

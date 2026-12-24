@@ -3,28 +3,27 @@ package com.eskerra.go.app
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.withFrameNanos
-import com.eskerra.go.feature.inbox.InboxUiState
 import com.eskerra.go.feature.todayhub.TodayHubUiState
 import kotlinx.coroutines.delay
 
 internal const val MIN_SPLASH_HOLD_MS = 150L
 
 /**
- * True when the gate, inbox, and Today Hub are all ready to reveal the UI.
+ * True when the gate, the first screen, and Today Hub are all ready to reveal the UI.
  *
- * For [AppGateState.Ready], both [inboxUiState] and [todayHubUiState] must be non-null and
- * non-Loading so the splash is held until the first meaningful frame of the home screen.
+ * For [AppGateState.Ready], [startSurfaceReady] says the screen the app opened on has its content.
+ * That is Home on a cold start, but a note, editor or other route when Android restores the back
+ * stack. [todayHubUiState] must be non-null and non-Loading.
  */
 internal fun isLaunchSettled(
     gateState: AppGateState,
-    inboxUiState: InboxUiState?,
+    startSurfaceReady: Boolean,
     todayHubUiState: TodayHubUiState?
 ): Boolean = when (gateState) {
     AppGateState.Loading -> false
     is AppGateState.NeedsSetup -> true
     is AppGateState.Ready ->
-        inboxUiState != null &&
-            inboxUiState !is InboxUiState.Loading &&
+        startSurfaceReady &&
             todayHubUiState != null &&
             todayHubUiState !is TodayHubUiState.Loading
 }
@@ -37,14 +36,14 @@ internal fun isLaunchSettled(
 @Composable
 internal fun AppLaunchSettledEffect(
     gateState: AppGateState,
-    inboxUiState: InboxUiState?,
+    startSurfaceReady: Boolean,
     todayHubUiState: TodayHubUiState?,
     onLaunchSettled: () -> Unit,
     minSplashHoldMs: Long = MIN_SPLASH_HOLD_MS
 ) {
     val launchSettled = isLaunchSettled(
         gateState,
-        inboxUiState,
+        startSurfaceReady,
         todayHubUiState
     )
     LaunchedEffect(gateState, launchSettled) {
@@ -58,3 +57,23 @@ internal fun AppLaunchSettledEffect(
         onLaunchSettled()
     }
 }
+
+/** Reports the first screen as ready once [ready]. */
+@Composable
+internal fun StartSurfaceReadyEffect(ready: Boolean, onReady: () -> Unit) {
+    LaunchedEffect(ready) {
+        if (ready) onReady()
+    }
+}
+
+/** Routes without content to wait for are ready as soon as they are composed. */
+@Composable
+internal fun OtherRouteReadyEffect(route: String?, onReady: () -> Unit) {
+    StartSurfaceReadyEffect(isReadyOnComposition(route), onReady)
+}
+
+/** Home, reader and editor report their own readiness. */
+internal fun isReadyOnComposition(route: String?): Boolean = route != null &&
+    route != AppRoute.INBOX &&
+    route != AppRoute.NOTE_PATTERN &&
+    route != AppRoute.EDITOR_PATTERN

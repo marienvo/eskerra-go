@@ -1,10 +1,7 @@
 package com.eskerra.go.app
 
-import com.eskerra.go.core.model.NoteId
-import com.eskerra.go.core.model.NoteSummary
 import com.eskerra.go.core.model.WorkspaceConfig
 import com.eskerra.go.data.workspace.WorkspacePaths
-import com.eskerra.go.feature.inbox.InboxUiState
 import com.eskerra.go.feature.todayhub.TodayHubUiState
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -23,7 +20,7 @@ class AppLaunchSettledTest {
     @Test
     fun notSettled_whileGateLoading() {
         assertFalse(
-            isLaunchSettled(AppGateState.Loading, inboxUiState = null, todayHubUiState = null)
+            isLaunchSettled(AppGateState.Loading, startSurfaceReady = false, todayHubUiState = null)
         )
     }
 
@@ -32,18 +29,18 @@ class AppLaunchSettledTest {
         assertTrue(
             isLaunchSettled(
                 AppGateState.NeedsSetup(recoveryMessage = null),
-                inboxUiState = null,
+                startSurfaceReady = false,
                 todayHubUiState = null
             )
         )
     }
 
     @Test
-    fun notSettled_whenReadyAndInboxLoading() {
+    fun notSettled_whenReadyAndFirstScreenNotReady() {
         assertFalse(
             isLaunchSettled(
                 AppGateState.Ready(config),
-                inboxUiState = InboxUiState.Loading,
+                startSurfaceReady = false,
                 todayHubUiState = TodayHubUiState.Empty
             )
         )
@@ -54,7 +51,7 @@ class AppLaunchSettledTest {
         assertFalse(
             isLaunchSettled(
                 AppGateState.Ready(config),
-                inboxUiState = InboxUiState.Empty,
+                startSurfaceReady = true,
                 todayHubUiState = TodayHubUiState.Loading
             )
         )
@@ -65,7 +62,7 @@ class AppLaunchSettledTest {
         assertFalse(
             isLaunchSettled(
                 AppGateState.Ready(config),
-                inboxUiState = InboxUiState.Empty,
+                startSurfaceReady = true,
                 todayHubUiState = null
             )
         )
@@ -76,38 +73,20 @@ class AppLaunchSettledTest {
         assertTrue(
             isLaunchSettled(
                 AppGateState.Ready(config),
-                inboxUiState = InboxUiState.Empty,
+                startSurfaceReady = true,
                 todayHubUiState = TodayHubUiState.Empty
             )
         )
     }
 
     @Test
-    fun settled_whenReadyAndInboxContent() {
-        val note = NoteSummary(
-            id = NoteId("Inbox/hello.md"),
-            title = "Hello",
-            snippet = "",
-            isInbox = true
-        )
-        assertTrue(
-            isLaunchSettled(
-                AppGateState.Ready(config),
-                inboxUiState = InboxUiState.Content(listOf(note), isRefreshing = true),
-                todayHubUiState = TodayHubUiState.Empty
-            )
-        )
-    }
-
-    @Test
-    fun settled_whenReadyAndInboxEmpty() {
-        assertTrue(
-            isLaunchSettled(
-                AppGateState.Ready(config),
-                inboxUiState = InboxUiState.Empty,
-                todayHubUiState = TodayHubUiState.Empty
-            )
-        )
+    fun routesWithoutContentToAwaitAreReadyOnComposition() {
+        assertTrue(isReadyOnComposition(AppRoute.SYNC))
+        assertTrue(isReadyOnComposition(AppRoute.NOTIFICATION_LIST))
+        assertFalse(isReadyOnComposition(AppRoute.INBOX))
+        assertFalse(isReadyOnComposition(AppRoute.NOTE_PATTERN))
+        assertFalse(isReadyOnComposition(AppRoute.EDITOR_PATTERN))
+        assertFalse(isReadyOnComposition(null))
     }
 
     @Test
@@ -115,7 +94,7 @@ class AppLaunchSettledTest {
         assertTrue(
             isLaunchSettled(
                 AppGateState.Ready(config),
-                inboxUiState = InboxUiState.Empty,
+                startSurfaceReady = true,
                 todayHubUiState = TodayHubUiState.Error("vault scan failed")
             )
         )

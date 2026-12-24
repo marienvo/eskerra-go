@@ -4,6 +4,7 @@ import com.eskerra.go.core.model.NoteContentError
 import com.eskerra.go.core.model.NoteContentException
 import com.eskerra.go.core.model.NoteId
 import com.eskerra.go.core.model.NoteIndexError
+import com.eskerra.go.core.model.NoteRegistry
 import com.eskerra.go.core.model.NoteSummary
 import com.eskerra.go.core.model.WorkspaceConfig
 import com.eskerra.go.data.notes.FakeNoteContentRepository
@@ -146,6 +147,26 @@ class LoadNoteForReadingTest {
         assertTrue(result.isFailure)
         val error = (result.exceptionOrNull() as NoteContentException).error
         assertTrue(error is NoteContentError.NotFound)
+    }
+
+    @Test
+    fun staleCachedRegistry_isRefreshedBeforeReportingNotFound() = runTest {
+        val filesDir = temp.newFolder("files")
+        val oldId = NoteId("Inbox/Old.md")
+        val newId = NoteId("Inbox/New.md")
+        val fakeRepo = FakeNoteRegistryRepository.withInboxNotes(summary(oldId, "Old"))
+        val cache = NoteRegistryCache(fakeRepo)
+        cache.refresh(config, filesDir).getOrThrow()
+        fakeRepo.setResult(
+            Result.success(
+                NoteRegistry.fromNotes(listOf(summary(oldId, "Old"), summary(newId, "New")))
+            )
+        )
+        val useCase = LoadNoteForReading(cache, FakeNoteContentRepository.withContent(newId, "# N"))
+
+        val result = useCase(config, filesDir, newId)
+
+        assertEquals(newId, result.getOrThrow().note.id)
     }
 
     private fun summary(id: NoteId, title: String): NoteSummary =

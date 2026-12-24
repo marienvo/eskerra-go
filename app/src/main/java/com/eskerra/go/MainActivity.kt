@@ -20,7 +20,7 @@ import coil.ImageLoader
 import coil.disk.DiskCache
 import coil.memory.MemoryCache
 import com.eskerra.go.app.AppRoot
-import com.eskerra.go.app.NotificationOpenRequest
+import com.eskerra.go.app.NotificationOpenState
 import com.eskerra.go.app.ShareIntake
 import com.eskerra.go.core.usecase.ClearRemoteSyncSettings
 import com.eskerra.go.core.usecase.CreateInboxNote
@@ -56,7 +56,6 @@ import com.eskerra.go.data.notes.FileInboxSnapshotStore
 import com.eskerra.go.data.notes.FileInboxSnoozeRepository
 import com.eskerra.go.data.notes.FileNoteWriteRepository
 import com.eskerra.go.data.notes.ParsedMarkdownCache
-import com.eskerra.go.data.notifications.NotificationDelivery
 import com.eskerra.go.data.notifications.PostSyncNotificationRefresh
 import com.eskerra.go.data.perf.ColdStartTrace
 import com.eskerra.go.data.perf.NoteNavTrace
@@ -79,7 +78,7 @@ class MainActivity : ComponentActivity() {
     private val shareConsumer = ShareIntentConsumer { message ->
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     }
-    private var notificationOpenRequest by mutableStateOf(NotificationOpenRequest(emptyList()))
+    private lateinit var notificationOpen: NotificationOpenState
     private var notificationsEnabled by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -96,10 +95,7 @@ class MainActivity : ComponentActivity() {
         )
         val syncRuntime = (applicationContext as SyncRuntimeProvider).syncRuntime
         notificationsEnabled = PostSyncNotificationRefresh.enabled(this)
-        notificationOpenRequest = NotificationOpenRequest.next(
-            intent.getStringArrayListExtra(NotificationDelivery.EXTRA_NOTE_IDS).orEmpty(),
-            notificationOpenRequest
-        )
+        notificationOpen = NotificationOpenState.create(savedInstanceState, intent)
         val workspaceStore = syncRuntime.workspaceStore
         val bootCacheStore = syncRuntime.bootCacheStore
         val credentialStore = syncRuntime.credentialStore
@@ -284,7 +280,7 @@ class MainActivity : ComponentActivity() {
                     ),
                     onShareHandled = shareConsumer::handled
                 ),
-                notificationOpenRequest = notificationOpenRequest,
+                notificationOpen = notificationOpen,
                 notificationsEnabled = notificationsEnabled,
                 onNotificationsEnabledChange = { value ->
                     lifecycleScope.launch {
@@ -319,11 +315,13 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        notificationOpenRequest = NotificationOpenRequest.next(
-            intent.getStringArrayListExtra(NotificationDelivery.EXTRA_NOTE_IDS).orEmpty(),
-            notificationOpenRequest
-        )
+        notificationOpen.receive(intent)
         shareConsumer.consume(intent)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        notificationOpen.save(outState)
     }
 
     private fun installImageLoader(okHttpClient: OkHttpClient) {

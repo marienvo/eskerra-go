@@ -73,6 +73,20 @@ class FileTodayHubSnapshotStoreTest {
     }
 
     @Test
+    fun read_survivesNewCommitInWorkspace() = runTest {
+        val filesDir = temp.newFolder("files")
+        val git = File(filesDir, "${config.relativePath}/.git/refs/heads").apply { mkdirs() }
+        val ref = File(git, config.branch)
+        ref.writeText("1111111111111111111111111111111111111111")
+        val store = FileTodayHubSnapshotStore()
+        store.save(config, filesDir, snapshot)
+
+        ref.writeText("2222222222222222222222222222222222222222")
+
+        assertEquals(snapshot, store.read(config, filesDir))
+    }
+
+    @Test
     fun read_returnsNullForFingerprintMismatch() = runTest {
         val filesDir = temp.newFolder("files")
         val store = FileTodayHubSnapshotStore()

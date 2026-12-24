@@ -30,15 +30,18 @@ import java.io.File
  */
 @Composable
 fun TodayHubHeader(
-    state: TodayHubUiState,
-    onSelectHub: (NoteId) -> Unit,
+    header: WorkspaceHeader?,
+    onSelectHub: ((NoteId) -> Unit)?,
     modifier: Modifier = Modifier
 ) {
-    val content = state as? TodayHubUiState.Content
-
+    val hubId = header?.hubId
     HubHeader(
-        folderLabel = content?.folderLabel.orEmpty(),
-        onClick = { content?.activeHubId?.let(onSelectHub) },
+        folderLabel = header?.label.orEmpty(),
+        onClick = if (hubId != null && onSelectHub != null) {
+            { onSelectHub(hubId) }
+        } else {
+            null
+        },
         modifier = modifier
     )
 }
@@ -185,7 +188,7 @@ private fun InlineStatusMessage(
 }
 
 @Composable
-private fun HubHeader(folderLabel: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun HubHeader(folderLabel: String, onClick: (() -> Unit)?, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.Center,
@@ -194,7 +197,7 @@ private fun HubHeader(folderLabel: String, onClick: () -> Unit, modifier: Modifi
         Row(
             modifier = Modifier
                 .weight(1f)
-                .clickable(onClick = onClick),
+                .clickable(enabled = onClick != null) { onClick?.invoke() },
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {

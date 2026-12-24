@@ -50,8 +50,8 @@ import com.eskerra.go.core.datetime.RelativeCalendarLabel
 import com.eskerra.go.core.inbox.InboxTileColor
 import com.eskerra.go.core.model.NoteId
 import com.eskerra.go.core.model.NoteSummary
-import com.eskerra.go.feature.todayhub.TodayHubHeader
 import com.eskerra.go.feature.todayhub.TodayHubUiState
+import com.eskerra.go.feature.todayhub.WorkspaceHeaderBar
 import com.eskerra.go.ui.DatedFolderLinks
 import com.eskerra.go.ui.markdown.VaultMarkdownTokens
 import com.eskerra.go.ui.theme.EskerraChromeTokens
@@ -87,7 +87,6 @@ fun InboxScreen(
     onClearSelection: () -> Unit,
     onDeleteSelected: () -> Unit,
     onSnoozeSelected: (LocalDate) -> Unit = {},
-    onSelectHub: (NoteId) -> Unit,
     scrollToTopSignal: Int = 0,
     modifier: Modifier = Modifier,
     todayHubBody: (@Composable () -> Unit)? = null
@@ -151,13 +150,7 @@ fun InboxScreen(
                         onSnoozeSelected = onSnoozeSelected
                     )
                 } else {
-                    TodayHubHeader(
-                        state = todayHubState,
-                        onSelectHub = onSelectHub,
-                        modifier = Modifier
-                            .height(InboxTopBarHeight)
-                            .padding(horizontal = 72.dp)
-                    )
+                    WorkspaceHeaderBar()
                 }
             }
 
