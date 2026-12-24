@@ -23,10 +23,13 @@ import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -35,9 +38,12 @@ class InboxViewModel(
     private val filesDir: File,
     private val loadInboxSummaries: LoadInboxSummariesCached,
     private val deleteInboxNotes: DeleteInboxNotes,
-    private val activeTodayHubStore: ActiveTodayHubStore? = null,
-    private val onInboxMutated: (List<String>) -> Unit = {}
+    private val activeTodayHubStore: ActiveTodayHubStore? = null
 ) : ViewModel() {
+
+    /** Paths per delete or snooze. Unlimited: every batch must reach the sync and search index. */
+    private val mutationChannel = Channel<List<String>>(Channel.UNLIMITED)
+    val mutations: Flow<List<String>> = mutationChannel.receiveAsFlow()
 
     private val _uiState = MutableStateFlow<InboxUiState>(InboxUiState.Loading)
     val uiState: StateFlow<InboxUiState> = _uiState.asStateFlow()
@@ -190,7 +196,7 @@ class InboxViewModel(
                         InboxSnooze.until(date, ZoneId.systemDefault())
                     )
                     if (outcome.succeeded.isNotEmpty()) {
-                        onInboxMutated(outcome.succeeded.map { it.value })
+                        mutationChannel.trySend(outcome.succeeded.map { it.value })
                     }
                     outcome
                 }
@@ -226,7 +232,7 @@ class InboxViewModel(
                 onSuccess = {
                     _selectedNoteIds.value = emptySet()
                     _isDeleting.value = false
-                    onInboxMutated(resolvedIds.map { it.value })
+                    mutationChannel.trySend(resolvedIds.map { it.value })
                     refresh(showFullScreenLoading = false)
                 },
                 onFailure = { error ->
@@ -322,8 +328,7 @@ class InboxViewModel(
             filesDir: File,
             loadInboxSummaries: LoadInboxSummariesCached,
             deleteInboxNotes: DeleteInboxNotes,
-            activeTodayHubStore: ActiveTodayHubStore? = null,
-            onInboxMutated: (List<String>) -> Unit = {}
+            activeTodayHubStore: ActiveTodayHubStore? = null
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T = InboxViewModel(
@@ -331,8 +336,7 @@ class InboxViewModel(
                 filesDir,
                 loadInboxSummaries,
                 deleteInboxNotes,
-                activeTodayHubStore,
-                onInboxMutated
+                activeTodayHubStore
             ) as T
         }
     }
