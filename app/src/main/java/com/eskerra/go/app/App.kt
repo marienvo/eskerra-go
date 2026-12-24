@@ -58,10 +58,9 @@ import com.eskerra.go.core.usecase.TouchVaultSearchPaths
 import com.eskerra.go.core.usecase.UpdateSyncToken
 import com.eskerra.go.core.usecase.WarmNote
 import com.eskerra.go.data.workspace.WorkspacePaths
-import com.eskerra.go.feature.inbox.InboxUiState
-import com.eskerra.go.feature.note.LocalNoteWorkspaceHeader
-import com.eskerra.go.feature.note.NoteWorkspaceHeader
 import com.eskerra.go.feature.sync.AppSyncViewModel
+import com.eskerra.go.feature.todayhub.LocalNoteWorkspaceHeader
+import com.eskerra.go.feature.todayhub.NoteWorkspaceHeader
 import com.eskerra.go.feature.todayhub.TodayHubUiState
 import com.eskerra.go.feature.todayhub.TodayHubViewModel
 import java.io.File
@@ -112,12 +111,12 @@ fun App(
     repairVaultSearchIndex: RepairVaultSearchIndex,
     touchVaultSearchPaths: TouchVaultSearchPaths,
     shareIntake: ShareIntake,
-    notificationOpenRequest: NotificationOpenRequest,
+    notificationOpen: NotificationOpenState,
     notificationsEnabled: Boolean,
     onNotificationsEnabledChange: (Boolean) -> Unit,
     readConfig: suspend () -> WorkspaceConfig? = { null },
     onConfigUpdated: (WorkspaceConfig) -> Unit,
-    onInboxUiStateChanged: (InboxUiState) -> Unit = {},
+    onStartSurfaceReady: () -> Unit = {},
     onTodayHubUiStateChanged: (TodayHubUiState) -> Unit = {}
 ) {
     var currentConfig by remember(config) { mutableStateOf(config) }
@@ -170,6 +169,7 @@ fun App(
         )
     )
     val todayHubState by todayHubViewModel.uiState.collectAsState()
+    val workspaceHeader by todayHubViewModel.header.collectAsState()
     LaunchedEffect(todayHubState) { onTodayHubUiStateChanged(todayHubState) }
     AppTodayHubEffects(todayHubViewModel, launchSettled)
     AppBootEffects(
@@ -248,7 +248,6 @@ fun App(
             appSyncViewModel = appSyncViewModel,
             syncState = syncState,
             homeReselectSignal = homeReselectSignal,
-            onSelectHub = onSelectHub,
             inboxRefreshSignal = inboxRefreshSignal,
             launchSettled = launchSettled,
             todayHubViewModel = todayHubViewModel,
@@ -281,7 +280,7 @@ fun App(
             repairVaultSearchIndex = repairVaultSearchIndex,
             searchViewModel = shellInputState.searchViewModel,
             touchVaultSearchPaths = touchVaultSearchPaths,
-            notificationOpenRequest = notificationOpenRequest,
+            notificationOpenRequest = notificationOpen.request,
             notificationsEnabled = notificationsEnabled,
             onNotificationsEnabledChange = onNotificationsEnabledChange,
             markInboxNotesChanged = markInboxNotesChanged,
@@ -289,11 +288,11 @@ fun App(
                 currentConfig = updated
                 onConfigUpdated(updated)
             },
-            onInboxUiStateChanged = onInboxUiStateChanged
+            onStartSurfaceReady = onStartSurfaceReady
         )
         CompositionLocalProvider(
             LocalNoteWorkspaceHeader provides NoteWorkspaceHeader(
-                state = todayHubState,
+                header = workspaceHeader,
                 onSelectHub = onSelectHub
             )
         ) {
@@ -312,7 +311,10 @@ fun App(
         }
     }
 
-    NotificationOpenEffect(notificationOpenRequest, launchSettled) { destination ->
+    OtherRouteReadyEffect(currentRoute, onStartSurfaceReady)
+    NotificationOpenEffect(notificationOpen, launchSettled) { destination ->
+        notificationOpen.request.noteIds.singleOrNull()
+            ?.let { todayHubViewModel.onNotificationNote(NoteId(it)) }
         navController.navigate(destination)
     }
 

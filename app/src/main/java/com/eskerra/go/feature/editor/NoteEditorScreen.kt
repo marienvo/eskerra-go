@@ -29,6 +29,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.eskerra.go.app.LocalShellChromeInsets
 import com.eskerra.go.core.model.GitStatusSummary
+import com.eskerra.go.feature.todayhub.WorkspaceHeaderBar
+import com.eskerra.go.feature.todayhub.workspaceHeaderTopPadding
 
 /**
  * Stateless markdown editor. Receives [NoteEditorUiState] and reports user actions
@@ -43,21 +45,19 @@ fun NoteEditorScreen(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val chrome = LocalShellChromeInsets.current
     Column(modifier = modifier.fillMaxSize()) {
-        IconButton(
-            onClick = onBack,
-            modifier = Modifier.padding(
-                top = chrome.top,
-                start = 16.dp,
-                end = 16.dp
-            )
-        ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = "Back",
-                tint = MaterialTheme.colorScheme.onSurface
-            )
+        Box(Modifier.padding(top = workspaceHeaderTopPadding())) {
+            WorkspaceHeaderBar(clickable = false)
+            IconButton(
+                onClick = onBack,
+                modifier = Modifier.align(Alignment.CenterStart).padding(start = 16.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Back",
+                    tint = MaterialTheme.colorScheme.onSurface
+                )
+            }
         }
 
         when (state) {

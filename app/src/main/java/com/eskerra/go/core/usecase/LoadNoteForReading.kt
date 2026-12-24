@@ -69,8 +69,16 @@ class LoadNoteForReading(
             result.getOrThrow()
         }
 
-        val summary = registry.notes.find { it.id == noteId }
-            ?: return Result.failure(NoteContentException(NoteContentError.NotFound))
+        var current = registry
+        var summary = current.notes.find { it.id == noteId }
+        if (summary == null && cachedRegistry != null) {
+            // The cache can predate the note (a background sync brought it in): rescan once.
+            current = registryCache.refresh(config, filesDir).getOrElse { cachedRegistry }
+            summary = current.notes.find { it.id == noteId }
+        }
+        if (summary == null) {
+            return Result.failure(NoteContentException(NoteContentError.NotFound))
+        }
 
         val contentResult = contentRepository.load(config, filesDir, noteId)
         if (contentResult.isFailure) {
@@ -81,7 +89,7 @@ class LoadNoteForReading(
             NoteReaderDocument(
                 note = summary,
                 content = contentResult.getOrThrow(),
-                registry = registry
+                registry = current
             )
         )
     }

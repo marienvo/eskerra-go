@@ -42,8 +42,8 @@ import com.eskerra.go.core.usecase.WarmNote
 import com.eskerra.go.data.notifications.SharedPreferencesDatedReminderSettingsRepository
 import com.eskerra.go.data.sync.SyncRuntimeProvider
 import com.eskerra.go.feature.editor.NoteEditorScreen
+import com.eskerra.go.feature.editor.NoteEditorUiState
 import com.eskerra.go.feature.editor.NoteEditorViewModel
-import com.eskerra.go.feature.inbox.InboxUiState
 import com.eskerra.go.feature.notifications.NotificationListScreen
 import com.eskerra.go.feature.reminders.ReminderSettingsScreen
 import com.eskerra.go.feature.reminders.ReminderSettingsViewModel
@@ -74,7 +74,6 @@ internal data class AppNavGraphContext(
     val appSyncViewModel: AppSyncViewModel,
     val syncState: SyncUiState,
     val homeReselectSignal: Int,
-    val onSelectHub: (NoteId) -> Unit,
     val inboxRefreshSignal: Int,
     val launchSettled: Boolean,
     val todayHubViewModel: TodayHubViewModel,
@@ -112,7 +111,7 @@ internal data class AppNavGraphContext(
     val onNotificationsEnabledChange: (Boolean) -> Unit,
     val markInboxNotesChanged: () -> Unit,
     val onConfigUpdated: (WorkspaceConfig) -> Unit,
-    val onInboxUiStateChanged: (InboxUiState) -> Unit
+    val onStartSurfaceReady: () -> Unit
 )
 
 internal fun NavGraphBuilder.homeGraph(ctx: AppNavGraphContext) {
@@ -135,9 +134,8 @@ internal fun NavGraphBuilder.homeGraph(ctx: AppNavGraphContext) {
                 navController = ctx.navController,
                 appSyncViewModel = ctx.appSyncViewModel,
                 touchVaultSearchPaths = ctx.touchVaultSearchPaths,
-                onInboxUiStateChanged = ctx.onInboxUiStateChanged,
+                onStartSurfaceReady = ctx.onStartSurfaceReady,
                 homeReselectSignal = ctx.homeReselectSignal,
-                onSelectHub = ctx.onSelectHub,
                 inboxRefreshSignal = ctx.inboxRefreshSignal,
                 launchSettled = ctx.launchSettled
             )
@@ -264,7 +262,10 @@ internal fun NavGraphBuilder.sharedDestinations(ctx: AppNavGraphContext) {
     opaqueComposable(AppRoute.NOTIFICATION_LIST) {
         NotificationListScreen(
             noteIds = ctx.notificationOpenRequest.noteIds,
-            onOpenNote = { ctx.navController.navigate(AppRoute.notificationNote(NoteId(it))) }
+            onOpenNote = {
+                ctx.todayHubViewModel.onNotificationNote(NoteId(it))
+                ctx.navController.navigate(AppRoute.notificationNote(NoteId(it)))
+            }
         )
     }
 
@@ -289,6 +290,7 @@ internal fun NavGraphBuilder.sharedDestinations(ctx: AppNavGraphContext) {
             )
         )
         val editorState by editorViewModel.uiState.collectAsState()
+        StartSurfaceReadyEffect(editorState !is NoteEditorUiState.Loading, ctx.onStartSurfaceReady)
 
         LaunchedEffect(editorViewModel) {
             editorViewModel.noteSavedEvents.collect {

@@ -57,9 +57,8 @@ internal fun AppInboxRoute(
     navController: NavHostController,
     appSyncViewModel: AppSyncViewModel,
     touchVaultSearchPaths: TouchVaultSearchPaths,
-    onInboxUiStateChanged: (InboxUiState) -> Unit,
+    onStartSurfaceReady: () -> Unit,
     homeReselectSignal: Int,
-    onSelectHub: (NoteId) -> Unit,
     inboxRefreshSignal: Int,
     launchSettled: Boolean
 ) {
@@ -121,7 +120,7 @@ internal fun AppInboxRoute(
     val pullRefreshing by appSyncViewModel.pullRefreshing.collectAsState()
 
     LaunchedEffect(inboxState) {
-        onInboxUiStateChanged(inboxState)
+        if (inboxState !is InboxUiState.Loading) onStartSurfaceReady()
     }
 
     // Keep the inbox scoped to the hub currently shown below it: switching hubs via the picker
@@ -190,7 +189,6 @@ internal fun AppInboxRoute(
         onClearSelection = inboxViewModel::clearSelection,
         onDeleteSelected = inboxViewModel::deleteSelected,
         onSnoozeSelected = inboxViewModel::snoozeSelected,
-        onSelectHub = onSelectHub,
         scrollToTopSignal = scrollResetSignal,
         todayHubBody = {
             TodayHubBody(

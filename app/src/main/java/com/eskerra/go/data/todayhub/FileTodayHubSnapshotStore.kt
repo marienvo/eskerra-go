@@ -9,8 +9,8 @@ import com.eskerra.go.core.todayhub.TodayHubFrontmatter
 import com.eskerra.go.core.todayhub.TodayHubRef
 import com.eskerra.go.core.todayhub.TodayHubRow
 import com.eskerra.go.core.todayhub.TodayHubSnapshot
-import com.eskerra.go.data.workspace.GateFingerprintComputer
 import java.io.File
+import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -26,7 +26,7 @@ class FileTodayHubSnapshotStore : TodayHubSnapshotStore {
             runCatching {
                 TodayHubSnapshotCodec.decode(
                     raw = snapshotFile.readText(),
-                    expectedFingerprint = GateFingerprintComputer.compute(config, filesDir)
+                    expectedFingerprint = snapshotKey(config)
                 )
             }.getOrNull()
         }
@@ -37,7 +37,7 @@ class FileTodayHubSnapshotStore : TodayHubSnapshotStore {
             snapshotFile.parentFile?.mkdirs()
             snapshotFile.writeText(
                 TodayHubSnapshotCodec.encode(
-                    fingerprint = GateFingerprintComputer.compute(config, filesDir),
+                    fingerprint = snapshotKey(config),
                     savedAtEpochMs = System.currentTimeMillis(),
                     snapshot = snapshot
                 )
@@ -51,7 +51,7 @@ class FileTodayHubSnapshotStore : TodayHubSnapshotStore {
             if (!snapshotFile.isFile) {
                 return@withContext
             }
-            val expected = GateFingerprintComputer.compute(config, filesDir)
+            val expected = snapshotKey(config)
             val matches = runCatching {
                 TodayHubSnapshotCodec.readFingerprint(snapshotFile.readText()) == expected
             }.getOrDefault(false)
@@ -59,6 +59,17 @@ class FileTodayHubSnapshotStore : TodayHubSnapshotStore {
                 snapshotFile.delete()
             }
         }
+    }
+
+    /**
+     * Identifies the workspace, not its contents. Git HEAD is deliberately left out: every note
+     * write and sync commits, and this stale-while-revalidate cache must survive that.
+     */
+    private fun snapshotKey(config: WorkspaceConfig): GateFingerprint {
+        val raw = listOf(config.relativePath, config.setupCompletedAtEpochMs, config.branch)
+            .joinToString("\n")
+        val digest = MessageDigest.getInstance("SHA-256").digest(raw.toByteArray(Charsets.UTF_8))
+        return GateFingerprint(digest.joinToString("") { "%02x".format(it) })
     }
 
     private fun snapshotFile(filesDir: File): File =

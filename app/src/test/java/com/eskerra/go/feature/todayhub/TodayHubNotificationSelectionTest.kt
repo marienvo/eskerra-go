@@ -75,6 +75,48 @@ class TodayHubNotificationSelectionTest {
         assertSelected(vm, store, workHub, workDated)
     }
 
+    @Test
+    fun retryWhileSelectionIsLoadingKeepsTheSelectedHub() = runTest {
+        val store = FakeActiveTodayHubStore()
+        val vm = viewModel(store = store, refreshDelayMs = 1_000L)
+        vm.startDeferredRefresh()
+        advanceUntilIdle()
+
+        vm.selectHubFromNotification(workHub)
+        vm.retry()
+        advanceUntilIdle()
+
+        assertSelected(vm, store, workHub, workDated)
+    }
+
+    @Test
+    fun headerNamesTheOwningHubAsSoonAsTheNotificationNoteOpens() = runTest {
+        val vm = viewModel(store = FakeActiveTodayHubStore(), refreshDelayMs = 1_000L)
+        vm.startDeferredRefresh()
+        advanceUntilIdle()
+
+        vm.onNotificationNote(workDated)
+
+        assertEquals(workHub, vm.header.value?.hubId)
+    }
+
+    @Test
+    fun failedReloadKeepsLoadedContentAndHeader() = runTest {
+        val notes = registryRepository()
+        val vm = viewModel(store = FakeActiveTodayHubStore(), notes = notes)
+        vm.startDeferredRefresh()
+        advanceUntilIdle()
+        val content = vm.uiState.value
+        val header = vm.header.value
+
+        notes.setResult(Result.failure(IllegalStateException("scan failed")))
+        vm.retry()
+        advanceUntilIdle()
+
+        assertEquals(content, vm.uiState.value)
+        assertEquals(header, vm.header.value)
+    }
+
     private fun assertSelected(
         vm: TodayHubViewModel,
         store: FakeActiveTodayHubStore,
@@ -87,21 +129,24 @@ class TodayHubNotificationSelectionTest {
         assertEquals(hub.value, store.value)
     }
 
+    private fun registryRepository(refreshDelayMs: Long = 0L) = FakeNoteRegistryRepository(
+        result = Result.success(
+            NoteRegistry.fromNotes(
+                listOf(workHub, homeHub, workDated, homeDated).map {
+                    NoteSummary(it, it.value.substringBefore('/'), "", false)
+                }
+            )
+        ),
+        refreshDelayMs = refreshDelayMs
+    )
+
     private fun viewModel(
         store: FakeActiveTodayHubStore,
-        refreshDelayMs: Long = 0L
+        refreshDelayMs: Long = 0L,
+        notes: FakeNoteRegistryRepository = registryRepository(refreshDelayMs)
     ): TodayHubViewModel {
         val filesDir = temp.newFolder("files")
         File(filesDir, config.relativePath).mkdirs()
-        val registry = NoteRegistry.fromNotes(
-            listOf(workHub, homeHub, workDated, homeDated).map {
-                NoteSummary(it, it.value.substringBefore('/'), "", false)
-            }
-        )
-        val notes = FakeNoteRegistryRepository(
-            result = Result.success(registry),
-            refreshDelayMs = refreshDelayMs
-        )
         return TodayHubViewModel(
             config = config,
             filesDir = filesDir,

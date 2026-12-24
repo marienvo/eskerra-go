@@ -10,8 +10,12 @@ object NoteflowDatedNotes {
     data class Target(val folder: String, val noteId: NoteId)
     data class Neighbours(val previous: NoteId?, val next: NoteId?, val date: LocalDate)
 
-    fun neighbours(registry: NoteRegistry, marker: NoteId, current: NoteId): Neighbours? {
-        val folderPath = TodayHubDiscovery.directoryOf(current.value)
+    /** The marker whose dated folders hold [noteId], judged by its path alone. */
+    fun owningMarker(markers: List<NoteId>, noteId: NoteId): NoteId? =
+        markers.firstOrNull { datedIn(it, noteId) != null }
+
+    private fun datedIn(marker: NoteId, noteId: NoteId): LocalDate? {
+        val folderPath = TodayHubDiscovery.directoryOf(noteId.value)
         val folder = folderPath.substringAfterLast('/')
         if (TodayHubDiscovery.directoryOf(
                 folderPath
@@ -21,9 +25,14 @@ object NoteflowDatedNotes {
         ) {
             return null
         }
-        val name = current.value.substringAfterLast('/')
+        val name = noteId.value.substringAfterLast('/')
         if (!name.endsWith(".md")) return null
-        val date = TodayHubWeeks.parseRowStem(name.removeSuffix(".md")) ?: return null
+        return TodayHubWeeks.parseRowStem(name.removeSuffix(".md"))
+    }
+
+    fun neighbours(registry: NoteRegistry, marker: NoteId, current: NoteId): Neighbours? {
+        val date = datedIn(marker, current) ?: return null
+        val folderPath = TodayHubDiscovery.directoryOf(current.value)
         val siblings = registry.notes.mapNotNull { note ->
             if (TodayHubDiscovery.directoryOf(note.id.value) != folderPath) return@mapNotNull null
             val file = note.id.value.substringAfterLast('/')

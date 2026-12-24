@@ -51,6 +51,7 @@ internal fun NavGraphBuilder.noteReaderGraph(ctx: AppNavGraphContext) {
             )
         )
         val readerState by noteReaderViewModel.uiState.collectAsState()
+        StartSurfaceReadyEffect(readerState !is NoteReaderUiState.Loading, ctx.onStartSurfaceReady)
 
         LaunchedEffect(ctx.currentRoute) {
             if (consumeNoteReaderChanged(ctx.currentRoute, noteId, entry.savedStateHandle)) {

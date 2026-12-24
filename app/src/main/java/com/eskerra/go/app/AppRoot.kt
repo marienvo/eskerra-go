@@ -60,7 +60,6 @@ import com.eskerra.go.core.usecase.WarmNote
 import com.eskerra.go.data.notes.ParsedMarkdownCache
 import com.eskerra.go.data.workspace.WorkspaceSetupCompletion
 import com.eskerra.go.data.workspace.WorkspaceStore
-import com.eskerra.go.feature.inbox.InboxUiState
 import com.eskerra.go.feature.setup.WorkspaceSetupScreen
 import com.eskerra.go.feature.setup.WorkspaceSetupViewModel
 import com.eskerra.go.feature.todayhub.TodayHubUiState
@@ -119,7 +118,7 @@ fun AppRoot(
     repairVaultSearchIndex: RepairVaultSearchIndex,
     touchVaultSearchPaths: TouchVaultSearchPaths,
     shareIntake: ShareIntake,
-    notificationOpenRequest: NotificationOpenRequest,
+    notificationOpen: NotificationOpenState,
     notificationsEnabled: Boolean,
     onNotificationsEnabledChange: (Boolean) -> Unit,
     onLaunchSettled: () -> Unit = {}
@@ -138,17 +137,17 @@ fun AppRoot(
                     )
                 )
                 val gateState by gateViewModel.gateState.collectAsState()
-                var inboxUiState by remember { mutableStateOf<InboxUiState?>(null) }
+                var startSurfaceReady by remember { mutableStateOf(false) }
                 var todayHubUiState by remember { mutableStateOf<TodayHubUiState?>(null) }
                 val launchSettled = isLaunchSettled(
                     gateState,
-                    inboxUiState,
+                    startSurfaceReady,
                     todayHubUiState
                 )
 
                 AppLaunchSettledEffect(
                     gateState = gateState,
-                    inboxUiState = inboxUiState,
+                    startSurfaceReady = startSurfaceReady,
                     todayHubUiState = todayHubUiState,
                     onLaunchSettled = onLaunchSettled
                 )
@@ -160,7 +159,7 @@ fun AppRoot(
 
                     is AppGateState.NeedsSetup -> {
                         SideEffect {
-                            inboxUiState = null
+                            startSurfaceReady = false
                             todayHubUiState = null
                         }
                         val activity = LocalContext.current as? ComponentActivity
@@ -238,12 +237,12 @@ fun AppRoot(
                         // Only handed over once the workspace is ready; until then the share
                         // simply waits in the Activity and arrives when App mounts.
                         shareIntake = shareIntake,
-                        notificationOpenRequest = notificationOpenRequest,
+                        notificationOpen = notificationOpen,
                         notificationsEnabled = notificationsEnabled,
                         onNotificationsEnabledChange = onNotificationsEnabledChange,
                         readConfig = workspaceStore::read,
                         onConfigUpdated = gateViewModel::updateReadyConfig,
-                        onInboxUiStateChanged = { inboxUiState = it },
+                        onStartSurfaceReady = { startSurfaceReady = true },
                         onTodayHubUiStateChanged = { todayHubUiState = it }
                     )
                 }

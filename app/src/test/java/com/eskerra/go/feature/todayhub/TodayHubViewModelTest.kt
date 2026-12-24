@@ -110,6 +110,7 @@ class TodayHubViewModelTest {
         val vm = viewModel(MapContentRepository(), registry)
         advanceUntilIdle()
         assertEquals(TodayHubUiState.Empty, vm.uiState.value)
+        assertEquals(WorkspaceHeader(null, config.name), vm.header.value)
     }
 
     @Test

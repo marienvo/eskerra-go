@@ -3,13 +3,9 @@ package com.eskerra.go.feature.note
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -27,7 +23,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.eskerra.go.app.LocalShellChromeInsets
-import com.eskerra.go.app.ShellChromeCenterFromStatusBar
 import com.eskerra.go.app.ShellTopChromeHeight
 import com.eskerra.go.app.ShellTopScrimReveal
 import com.eskerra.go.app.workspaceHeaderScrimRevealPx
@@ -40,8 +35,8 @@ import com.eskerra.go.core.model.NoteRegistry
 import com.eskerra.go.core.todayhub.DatedNoteHeader
 import com.eskerra.go.core.todayhub.DatedNoteReadStatus
 import com.eskerra.go.data.perf.NoteNavTrace
-import com.eskerra.go.feature.todayhub.TodayHubHeader
-import com.eskerra.go.feature.todayhub.TodayHubUiState
+import com.eskerra.go.feature.todayhub.WorkspaceHeaderBar
+import com.eskerra.go.feature.todayhub.workspaceHeaderTopPadding
 import com.eskerra.go.ui.DateNavigationBar
 import com.eskerra.go.ui.DatedFolderLinks
 import com.eskerra.go.ui.markdown.VaultMarkdownAnnotator
@@ -123,7 +118,9 @@ fun NoteScreen(
 private fun NoteReaderLoading() {
     // Neutral background: warm opens complete before first composition so this is never seen;
     // cold misses show the theme surface color until Content is ready.
-    Box(modifier = Modifier.fillMaxSize())
+    Box(modifier = Modifier.fillMaxSize().padding(top = workspaceHeaderTopPadding())) {
+        WorkspaceHeaderBar()
+    }
 }
 
 /**
@@ -156,10 +153,8 @@ private fun NoteReaderContent(
     onViewportChanged: (visibleStartOffset: Int, visibleEndOffset: Int) -> Unit
 ) {
     val datedHeader = LocalDatedHeader.current
-    val workspaceHeader = LocalNoteWorkspaceHeader.current
     val chrome = LocalShellChromeInsets.current
-    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val headerTopPadding = statusBarTop + ShellChromeCenterFromStatusBar - ShellTopChromeHeight / 2
+    val headerTopPadding = workspaceHeaderTopPadding()
     val headerHeightPx = with(LocalDensity.current) { ShellTopChromeHeight.toPx() }
     val listState = rememberLazyListState()
     val blocks = remember(preparedBody) { LazyNoteBlocks.splitWithSourceRanges(preparedBody) }
@@ -231,15 +226,7 @@ private fun NoteReaderContent(
             end = 32.dp
         )
     ) {
-        item(key = "workspace-header") {
-            TodayHubHeader(
-                state = workspaceHeader.state,
-                onSelectHub = workspaceHeader.onSelectHub,
-                modifier = Modifier
-                    .height(ShellTopChromeHeight)
-                    .padding(start = 72.dp, end = 72.dp)
-            )
-        }
+        item(key = "workspace-header") { WorkspaceHeaderBar() }
         item(key = "title") {
             if (datedHeader != null) {
                 Box(Modifier.padding(top = 8.dp)) {
@@ -308,12 +295,6 @@ private const val NOTE_READER_HEADER_ITEM_COUNT = 2
 
 val LocalDatedHeader = staticCompositionLocalOf<DatedNoteHeader?> { null }
 
-data class NoteWorkspaceHeader(val state: TodayHubUiState, val onSelectHub: (NoteId) -> Unit)
-
-val LocalNoteWorkspaceHeader = staticCompositionLocalOf {
-    NoteWorkspaceHeader(state = TodayHubUiState.Loading, onSelectHub = { })
-}
-
 private fun noteSegmentKey(index: Int, segment: PreparedSegment): String {
     val offset = (segment as? PreparedSegment.Markdown)
         ?.state
@@ -329,9 +310,10 @@ private fun NoteReaderMessage(title: String, body: String, onRetry: (() -> Unit)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = chrome.top, bottom = chrome.bottom, start = 16.dp, end = 16.dp),
+            .padding(top = workspaceHeaderTopPadding(), bottom = chrome.bottom),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        WorkspaceHeaderBar()
         Text(
             text = title,
             style = MaterialTheme.typography.headlineSmall,
