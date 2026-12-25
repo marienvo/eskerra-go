@@ -50,8 +50,12 @@ fun InboxDetailMarkdownView(markdown: String, modifier: Modifier = Modifier) {
                     segment.state,
                     colors = colors,
                     typography = typography,
+                    annotator = EskerraInlineNodes.annotator(),
                     modifier = Modifier.fillMaxWidth()
                 )
+
+                // Only produced when wiki links are preprocessed, which this view does not do.
+                is PreparedSegment.IndexCard -> Unit
 
                 is PreparedSegment.Callout -> CalloutCard(
                     resolved = segment.resolved,

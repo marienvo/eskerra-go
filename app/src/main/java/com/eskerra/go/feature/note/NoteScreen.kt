@@ -37,13 +37,13 @@ import com.eskerra.go.feature.todayhub.WorkspaceHeaderBar
 import com.eskerra.go.feature.todayhub.workspaceHeaderTopPadding
 import com.eskerra.go.ui.DateNavigationBar
 import com.eskerra.go.ui.DatedFolderLinks
+import com.eskerra.go.ui.markdown.IndexCard
 import com.eskerra.go.ui.markdown.VaultMarkdownAnnotator
 import com.eskerra.go.ui.markdown.VaultMarkdownSegmentContent
 import com.eskerra.go.ui.markdown.vaultMarkdownComponents
 import com.eskerra.go.ui.markdown.vaultMarkdownTypography
 import com.mikepenz.markdown.m3.markdownColor
 import java.io.File
-import java.time.LocalDateTime
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 
@@ -183,7 +183,6 @@ private fun NoteReaderContent(
             }
     }
 
-    val now = remember { LocalDateTime.now() }
     val colors = markdownColor()
     val typography = vaultMarkdownTypography()
     val onLinkTap: (String) -> Unit = { href ->
@@ -200,7 +199,6 @@ private fun NoteReaderContent(
     val annotator = VaultMarkdownAnnotator.build(
         registry,
         VaultReadonlyLink.IndexStatus.READY,
-        now,
         onLinkTap,
         sourceNoteId,
         preserveLineBreaks = false
@@ -266,7 +264,10 @@ private fun NoteReaderContent(
                 typography = typography,
                 annotator = annotator,
                 components = components,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                indexCard = { segment, line ->
+                    IndexCard(segment, registry, onOpenInternalNote, line)
+                }
             )
         }
         if (canEdit) {

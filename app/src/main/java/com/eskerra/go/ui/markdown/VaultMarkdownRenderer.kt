@@ -19,7 +19,6 @@ import com.mikepenz.markdown.model.MarkdownAnnotator
 import com.mikepenz.markdown.model.MarkdownColors
 import com.mikepenz.markdown.model.MarkdownTypography
 import java.io.File
-import java.time.LocalDateTime
 
 /** What a tap on a link in vault Markdown can lead to. */
 @Immutable
@@ -67,19 +66,19 @@ fun rememberVaultMarkdownRenderer(
     preserveLineBreaks: Boolean = false
 ): VaultMarkdownRenderer {
     val currentActions by rememberUpdatedState(actions)
-    val now = remember { LocalDateTime.now() }
     val colors = markdownColor()
     val typography = vaultMarkdownTypography()
     val components = vaultMarkdownComponents(workspaceRoot, sourceNoteId)
     val theme = MaterialTheme.colorScheme to MaterialTheme.typography
-    return remember(registry, sourceNoteId, workspaceRoot, preserveLineBreaks, theme) {
+    // The components capture the settings, which are read after the first composition.
+    val settings = LocalMarkdownRenderSettings.current
+    return remember(registry, sourceNoteId, workspaceRoot, preserveLineBreaks, theme, settings) {
         VaultMarkdownRenderer(
             colors = colors,
             typography = typography,
             annotator = VaultMarkdownAnnotator.build(
                 registry,
                 VaultReadonlyLink.IndexStatus.READY,
-                now,
                 onLinkTap = { currentActions.follow(it, registry, sourceNoteId) },
                 sourceNoteId,
                 preserveLineBreaks

@@ -19,6 +19,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.eskerra.go.core.repository.ActiveTodayHubStore
 import com.eskerra.go.core.repository.BootCacheStore
+import com.eskerra.go.core.repository.LinkPreviewRepository
+import com.eskerra.go.core.repository.MarkdownRenderSettingsRepository
 import com.eskerra.go.core.repository.SyncStateRepository
 import com.eskerra.go.core.repository.TodayHubSnapshotStore
 import com.eskerra.go.core.repository.VaultSyncScheduler
@@ -58,6 +60,7 @@ import com.eskerra.go.core.usecase.TouchVaultSearchPaths
 import com.eskerra.go.core.usecase.UpdateSyncToken
 import com.eskerra.go.core.usecase.WarmNote
 import com.eskerra.go.data.notes.ParsedMarkdownCache
+import com.eskerra.go.data.vault.FileMarkdownRenderSettingsRepository
 import com.eskerra.go.data.workspace.WorkspaceSetupCompletion
 import com.eskerra.go.data.workspace.WorkspaceStore
 import com.eskerra.go.feature.setup.WorkspaceSetupScreen
@@ -78,6 +81,9 @@ fun AppRoot(
     setupCompletion: WorkspaceSetupCompletion,
     filesDir: File,
     parsedMarkdownCache: ParsedMarkdownCache,
+    renderSettingsRepository: MarkdownRenderSettingsRepository =
+        remember { FileMarkdownRenderSettingsRepository() },
+    linkPreviewRepository: LinkPreviewRepository? = null,
     loadInboxSummaries: LoadInboxSummariesCached,
     loadNoteForReading: LoadNoteForReading,
     notePrefetchScheduler: NotePrefetchScheduler,
@@ -191,60 +197,67 @@ fun AppRoot(
                         )
                     }
 
-                    is AppGateState.Ready -> App(
-                        config = gate.config,
-                        filesDir = filesDir,
-                        launchSettled = launchSettled,
-                        loadInboxSummaries = loadInboxSummaries,
-                        loadNoteForReading = loadNoteForReading,
-                        notePrefetchScheduler = notePrefetchScheduler,
-                        warmNote = warmNote,
-                        createInboxNote = createInboxNote,
-                        deleteInboxNotes = deleteInboxNotes,
-                        snoozeInboxNotes = snoozeInboxNotes,
-                        loadEditableNote = loadEditableNote,
-                        saveNote = saveNote,
-                        setDatedNoteReadStatus = setDatedNoteReadStatus,
-                        loadGitStatusSummary = loadGitStatusSummary,
-                        loadTodayHub = loadTodayHub,
-                        loadTodayHubRow = loadTodayHubRow,
-                        activeTodayHubStore = activeTodayHubStore,
-                        todayHubSnapshotStore = todayHubSnapshotStore,
-                        loadSyncStatus = loadSyncStatus,
-                        refreshRemoteSyncStatus = refreshRemoteSyncStatus,
-                        buildSyncPreflight = buildSyncPreflight,
-                        buildSafeSyncDiagnostic = buildSafeSyncDiagnostic,
-                        syncStateRepository = syncStateRepository,
-                        vaultSyncScheduler = vaultSyncScheduler,
-                        loadRemoteSyncSettings = loadRemoteSyncSettings,
-                        saveRemoteSyncSettings = saveRemoteSyncSettings,
-                        updateSyncToken = updateSyncToken,
-                        clearRemoteSyncSettings = clearRemoteSyncSettings,
-                        testRemoteConnection = testRemoteConnection,
-                        reconcileWorkspaceSyncBranch = reconcileWorkspaceSyncBranch,
-                        reportWeeklyPerformance = reportWeeklyPerformance,
-                        loadVaultSettings = loadVaultSettings,
-                        saveVaultSettings = saveVaultSettings,
-                        loadLocalSettings = loadLocalSettings,
-                        saveLocalSettings = saveLocalSettings,
-                        ensureDeviceInstanceId = ensureDeviceInstanceId,
-                        syncBinaries = syncBinaries,
-                        loadDownloadedBinaries = loadDownloadedBinaries,
-                        searchVault = searchVault,
-                        maintainVaultSearchIndex = maintainVaultSearchIndex,
-                        repairVaultSearchIndex = repairVaultSearchIndex,
-                        touchVaultSearchPaths = touchVaultSearchPaths,
-                        // Only handed over once the workspace is ready; until then the share
-                        // simply waits in the Activity and arrives when App mounts.
-                        shareIntake = shareIntake,
-                        notificationOpen = notificationOpen,
-                        notificationsEnabled = notificationsEnabled,
-                        onNotificationsEnabledChange = onNotificationsEnabledChange,
-                        readConfig = workspaceStore::read,
-                        onConfigUpdated = gateViewModel::updateReadyConfig,
-                        onStartSurfaceReady = { startSurfaceReady = true },
-                        onTodayHubUiStateChanged = { todayHubUiState = it }
-                    )
+                    is AppGateState.Ready -> ProvideMarkdownRenderSettings(
+                        renderSettingsRepository,
+                        gate.config,
+                        filesDir,
+                        linkPreviewRepository
+                    ) {
+                        App(
+                            config = gate.config,
+                            filesDir = filesDir,
+                            launchSettled = launchSettled,
+                            loadInboxSummaries = loadInboxSummaries,
+                            loadNoteForReading = loadNoteForReading,
+                            notePrefetchScheduler = notePrefetchScheduler,
+                            warmNote = warmNote,
+                            createInboxNote = createInboxNote,
+                            deleteInboxNotes = deleteInboxNotes,
+                            snoozeInboxNotes = snoozeInboxNotes,
+                            loadEditableNote = loadEditableNote,
+                            saveNote = saveNote,
+                            setDatedNoteReadStatus = setDatedNoteReadStatus,
+                            loadGitStatusSummary = loadGitStatusSummary,
+                            loadTodayHub = loadTodayHub,
+                            loadTodayHubRow = loadTodayHubRow,
+                            activeTodayHubStore = activeTodayHubStore,
+                            todayHubSnapshotStore = todayHubSnapshotStore,
+                            loadSyncStatus = loadSyncStatus,
+                            refreshRemoteSyncStatus = refreshRemoteSyncStatus,
+                            buildSyncPreflight = buildSyncPreflight,
+                            buildSafeSyncDiagnostic = buildSafeSyncDiagnostic,
+                            syncStateRepository = syncStateRepository,
+                            vaultSyncScheduler = vaultSyncScheduler,
+                            loadRemoteSyncSettings = loadRemoteSyncSettings,
+                            saveRemoteSyncSettings = saveRemoteSyncSettings,
+                            updateSyncToken = updateSyncToken,
+                            clearRemoteSyncSettings = clearRemoteSyncSettings,
+                            testRemoteConnection = testRemoteConnection,
+                            reconcileWorkspaceSyncBranch = reconcileWorkspaceSyncBranch,
+                            reportWeeklyPerformance = reportWeeklyPerformance,
+                            loadVaultSettings = loadVaultSettings,
+                            saveVaultSettings = saveVaultSettings,
+                            loadLocalSettings = loadLocalSettings,
+                            saveLocalSettings = saveLocalSettings,
+                            ensureDeviceInstanceId = ensureDeviceInstanceId,
+                            syncBinaries = syncBinaries,
+                            loadDownloadedBinaries = loadDownloadedBinaries,
+                            searchVault = searchVault,
+                            maintainVaultSearchIndex = maintainVaultSearchIndex,
+                            repairVaultSearchIndex = repairVaultSearchIndex,
+                            touchVaultSearchPaths = touchVaultSearchPaths,
+                            // Only handed over once the workspace is ready; until then the share
+                            // simply waits in the Activity and arrives when App mounts.
+                            shareIntake = shareIntake,
+                            notificationOpen = notificationOpen,
+                            notificationsEnabled = notificationsEnabled,
+                            onNotificationsEnabledChange = onNotificationsEnabledChange,
+                            readConfig = workspaceStore::read,
+                            onConfigUpdated = gateViewModel::updateReadyConfig,
+                            onStartSurfaceReady = { startSurfaceReady = true },
+                            onTodayHubUiStateChanged = { todayHubUiState = it }
+                        )
+                    }
                 }
             }
         }
