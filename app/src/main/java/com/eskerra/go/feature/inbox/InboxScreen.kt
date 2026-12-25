@@ -43,13 +43,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.eskerra.go.app.LocalShellChromeInsets
 import com.eskerra.go.app.ShellChromeButtonSize
 import com.eskerra.go.app.ShellChromeCenterFromStatusBar
 import com.eskerra.go.app.ShellTopScrimReveal
-import com.eskerra.go.app.workspaceHeaderScrimRevealPx
+import com.eskerra.go.app.scrolledFromTopPx
 import com.eskerra.go.core.datetime.RelativeCalendarLabel
 import com.eskerra.go.core.inbox.InboxTileColor
 import com.eskerra.go.core.model.NoteId
@@ -105,7 +104,6 @@ fun InboxScreen(
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     // Aligns the hub header's vertical center with the floating hamburger's center line.
     val headerTopPadding = statusBarTop + ShellChromeCenterFromStatusBar - InboxTopBarHeight / 2
-    val headerHeightPx = with(LocalDensity.current) { InboxTopBarHeight.toPx() }
 
     val revealed = homeRevealed(
         ready = state !is InboxUiState.Loading && todayHubState !is TodayHubUiState.Loading
@@ -118,13 +116,7 @@ fun InboxScreen(
         }
     }
 
-    ShellTopScrimReveal {
-        workspaceHeaderScrimRevealPx(
-            firstVisibleItemIndex = listState.firstVisibleItemIndex,
-            firstVisibleItemScrollOffsetPx = listState.firstVisibleItemScrollOffset,
-            headerHeightPx = headerHeightPx
-        )
-    }
+    ShellTopScrimReveal { listState.scrolledFromTopPx() }
 
     PullToRefreshBox(
         isRefreshing = isSyncing,

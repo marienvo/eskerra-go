@@ -1,6 +1,7 @@
 package com.eskerra.go.app
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ShellTopScrimTest {
@@ -26,22 +27,32 @@ class ShellTopScrimTest {
     }
 
     @Test
-    fun workspaceHeaderScrimRevealPx_beforeHeaderLeaves_staysHidden() {
-        assertEquals(0f, workspaceHeaderScrimRevealPx(0, 0, 56f))
-        assertEquals(0f, workspaceHeaderScrimRevealPx(0, 40, 56f))
+    fun scrolledFromTopPx_whileFirstItemIsLaidOut_isItsDistanceFromRest() {
+        assertEquals(0f, scrolledFromTopPx(firstItemOffsetPx = 0, isEmpty = false))
+        assertEquals(1f, scrolledFromTopPx(firstItemOffsetPx = -1, isEmpty = false))
+        assertEquals(70f, scrolledFromTopPx(firstItemOffsetPx = -70, isEmpty = false))
     }
 
     @Test
-    fun workspaceHeaderScrimRevealPx_afterHeaderLeaves_tracksRemainingScroll() {
-        assertEquals(14f, workspaceHeaderScrimRevealPx(0, 70, 56f))
-        assertEquals(Float.MAX_VALUE, workspaceHeaderScrimRevealPx(1, 0, 56f))
+    fun scrolledFromTopPx_firstItemGone_isUnbounded() {
+        assertEquals(Float.MAX_VALUE, scrolledFromTopPx(firstItemOffsetPx = null, isEmpty = false))
     }
 
     @Test
-    fun controller_withNoProviders_isFullyRevealed() {
-        val controller = ShellTopScrimController()
+    fun scrolledFromTopPx_emptyList_isAtRest() {
+        assertEquals(0f, scrolledFromTopPx(firstItemOffsetPx = null, isEmpty = true))
+    }
 
-        assertEquals(100f, controller.revealedPx(fullPx = 100f))
+    @Test
+    fun topScrim_isFullyInBeforeTheHeaderLeavesTheLayout() {
+        // The status bar inset is part of both distances, so it cancels out.
+        val headerTopPadding = ShellChromeCenterFromStatusBar - ShellTopChromeHeight / 2
+        assertTrue(ShellTopScrimExtra <= headerTopPadding + ShellTopChromeHeight)
+    }
+
+    @Test
+    fun controller_withNoProviders_isHidden() {
+        assertEquals(0f, ShellTopScrimController().revealedPx(fullPx = 100f))
     }
 
     @Test
@@ -57,24 +68,26 @@ class ShellTopScrimTest {
     }
 
     @Test
-    fun controller_withMultipleProviders_reportsTheMinimum() {
+    fun controller_latestProviderDecides_untilItIsCleared() {
         val controller = ShellTopScrimController()
+        val arriving = Any()
 
-        controller.register(Any()) { 80f }
         controller.register(Any()) { 20f }
+        controller.register(arriving) { 80f }
+        assertEquals(80f, controller.revealedPx(fullPx = 100f))
 
+        controller.clear(arriving)
         assertEquals(20f, controller.revealedPx(fullPx = 100f))
     }
 
     @Test
-    fun controller_afterClear_dropsThatProvider() {
+    fun controller_afterLastClear_isHidden() {
         val controller = ShellTopScrimController()
         val key = Any()
 
-        controller.register(key) { 0f }
-        assertEquals(0f, controller.revealedPx(fullPx = 100f))
-
+        controller.register(key) { 60f }
         controller.clear(key)
-        assertEquals(100f, controller.revealedPx(fullPx = 100f))
+
+        assertEquals(0f, controller.revealedPx(fullPx = 100f))
     }
 }
