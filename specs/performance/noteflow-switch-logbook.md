@@ -78,7 +78,8 @@ change. Returning also shows the back button leave (under 0.1% of the picture), 
 
 What is left follows the screen, not the length: Mixed starts with a callout and a table. Returning
 to Lists also has to clear away a 450-line note. 10 lines per block gave 125-149 ms for Lists, 3
-gave 91-111 ms; 5 is the middle. The view model needs 5-7 ms from tap to published state, so moving
+gave 91-111 ms; 5 is the middle. Over all later runs one return to Lists
+in 20 took 1062 ms; it did not come back in the 8 after it and is not explained. The view model needs 5-7 ms from tap to published state, so moving
 that off the main thread was not worth it.
 
 Cold launch-settled, median of 7 on the small lab workspace: 763 ms after against 730 ms before in
