@@ -13,15 +13,15 @@ import com.eskerra.go.core.repository.TodayHubSnapshotStore
 import com.eskerra.go.core.todayhub.NoteflowDatedNotes
 import com.eskerra.go.core.todayhub.TodayHubData
 import com.eskerra.go.core.todayhub.TodayHubFrontmatter
-import com.eskerra.go.core.todayhub.TodayHubLabels
 import com.eskerra.go.core.todayhub.TodayHubNavigation
 import com.eskerra.go.core.todayhub.TodayHubRow
 import com.eskerra.go.core.todayhub.TodayHubSnapshot
-import com.eskerra.go.core.todayhub.TodayHubWeeks
 import com.eskerra.go.core.usecase.LoadTodayHub
 import com.eskerra.go.core.usecase.LoadTodayHubRow
 import java.io.File
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -55,20 +55,14 @@ class TodayHubViewModel(
     val header: StateFlow<WorkspaceHeader?> = headerState.flow
 
     private var requestedHubId: NoteId? = null
-    private var loaded: Loaded? = null
+    private var loaded: LoadedHub? = null
     private var loadJob: Job? = null
     private var rowJob: Job? = null
+    private var warmJob: Job? = null
     private var loadedDay: LocalDate? = null
     private var rowShown = false
     private var pendingNotificationHub: NoteId? = null
     private var deferredRefreshStarted = false
-
-    /** Resolved hub context plus the navigation window derived from it. */
-    private data class Loaded(
-        val data: TodayHubData,
-        val navigableStems: List<String>,
-        val selectedStem: String
-    )
 
     init {
         loadJob = viewModelScope.launch {
@@ -154,6 +148,7 @@ class TodayHubViewModel(
     ) {
         loadJob?.cancel()
         rowJob?.cancel()
+        warmJob?.cancel()
         requestedHubId = preferredHubId
         headerState.show(loaded?.data?.hubs.orEmpty(), preferredHubId)
         loadJob = viewModelScope.launch {
@@ -165,24 +160,28 @@ class TodayHubViewModel(
             ) {
                 _uiState.value = TodayHubUiState.Loading
             }
+            // A switch paints from memory at once; the full load below then only corrects it.
+            val cached = preferredHubId?.takeIf { it != loaded?.data?.activeHubId }
+                ?.let { loadTodayHub.cached(config, filesDir, it) }
+            if (cached != null) showHub(cached, keepSelectedWeek = false)
             val preferred = preferredHubId
                 ?: if (restoreFromStore) activeTodayHubStore.read()?.let { NoteId(it) } else null
 
             val result = loadTodayHub(config, filesDir, preferred)
             ensureActive() // A superseded load must not clear the newer request.
-            requestedHubId = null
-            result.fold(
-                onSuccess = { data ->
-                    if (data == null) {
-                        loaded = null
-                        _uiState.value = TodayHubUiState.Empty
-                        headerState.showWorkspace()
-                    } else {
-                        onHubLoaded(data)
-                    }
-                },
-                onFailure = ::onLoadFailed
-            )
+            val data = result.getOrElse { error ->
+                requestedHubId = null
+                return@launch onLoadFailed(error)
+            }
+            if (data == null) {
+                requestedHubId = null
+                loaded = null
+                _uiState.value = TodayHubUiState.Empty
+                headerState.showWorkspace()
+            } else {
+                showHub(data, keepSelectedWeek = cached != null, isFinal = true)
+                warmOtherHubs(data)
+            }
         }
     }
 
@@ -196,66 +195,91 @@ class TodayHubViewModel(
         }
     }
 
-    private fun onHubLoaded(data: TodayHubData) {
-        loadedDay = today()
-        activeTodayHubStore.persist(data.activeHubId)
+    /**
+     * Shows [data] together with its week row in one state update, so nothing pops in afterwards.
+     * [keepSelectedWeek] respects a week the user stepped to since this load first showed the hub.
+     * Only the [isFinal] call ends the pending request: until then a retry must target it again.
+     */
+    private suspend fun showHub(
+        data: TodayHubData,
+        keepSelectedWeek: Boolean,
+        isFinal: Boolean = false
+    ) {
         val currentStem = TodayHubNavigation.currentWeekStem(today(), data.settings.start)
         val navigable = TodayHubNavigation.navigableWeekStems(data.availableWeekStems, currentStem)
-        val retainedRow = (_uiState.value as? TodayHubUiState.Content)
-            ?.takeIf { it.activeHubId == data.activeHubId && it.selectedWeekStem == currentStem }
-            ?.row
-        loaded = Loaded(data = data, navigableStems = navigable, selectedStem = currentStem)
-        emitContent(rowLoading = false, row = retainedRow)
-        loadRow(data, currentStem, showRowLoading = false)
+        fun targetStem() = loaded?.selectedStem
+            ?.takeIf { keepSelectedWeek && it in navigable } ?: currentStem
+        var stem = targetStem()
+        var result = readRow(data, stem)
+        while (targetStem() != stem) {
+            stem = targetStem()
+            result = readRow(data, stem)
+        }
+        currentCoroutineContext().ensureActive()
+        rowJob?.cancel()
+        if (isFinal) requestedHubId = null
+        val retained = (_uiState.value as? TodayHubUiState.Content)
+            ?.takeIf { it.activeHubId == data.activeHubId && it.selectedWeekStem == stem }?.row
+        loadedDay = today()
+        loaded = LoadedHub(data, navigable, stem)
+        activeTodayHubStore.persist(data.activeHubId)
+        showRow(result, fallback = retained)
     }
+
+    /** Parses the other hubs' content ahead of a switch; the caches keep it in memory. */
+    private fun warmOtherHubs(data: TodayHubData) {
+        warmJob = viewModelScope.launch {
+            data.hubs.filter { it.noteId != data.activeHubId }.take(MAX_WARM_HUBS).forEach { hub ->
+                loadTodayHub.cached(config, filesDir, hub.noteId)?.let {
+                    readRow(it, TodayHubNavigation.currentWeekStem(today(), it.settings.start))
+                }
+            }
+        }
+    }
+
+    private suspend fun readRow(data: TodayHubData, stem: String) = loadTodayHubRow(
+        config = config,
+        filesDir = filesDir,
+        todayNoteId = data.activeHubId,
+        weekStartStem = stem,
+        columnCount = data.columnCount
+    )
+
+    private fun showRow(result: Result<TodayHubRow>, fallback: TodayHubRow?) = result.fold(
+        onSuccess = { row ->
+            emitContent(rowLoading = false, row = row)
+            saveSnapshotIfCurrentWeek()
+        },
+        onFailure = { error ->
+            if (rowShown) {
+                emitContent(rowLoading = false, row = fallback)
+            } else {
+                _uiState.value = TodayHubUiState.Error(messageFor(error))
+            }
+        }
+    )
 
     private fun ActiveTodayHubStore.persist(noteId: NoteId) {
         viewModelScope.launch { save(noteId.value) }
     }
 
-    private fun loadRow(data: TodayHubData, stem: String, showRowLoading: Boolean = true) {
+    private fun loadRow(data: TodayHubData, stem: String) {
         rowJob?.cancel()
         rowJob = viewModelScope.launch {
-            val spinner = if (showRowLoading) {
-                launch {
-                    delay(ROW_NAV_LOADING_DELAY_MS)
-                    emitContent(rowLoading = true, row = currentRow())
-                }
-            } else {
-                null
+            val spinner = launch {
+                delay(ROW_NAV_LOADING_DELAY_MS)
+                emitContent(rowLoading = true, row = currentRow())
             }
-            val result = loadTodayHubRow(
-                config = config,
-                filesDir = filesDir,
-                todayNoteId = data.activeHubId,
-                weekStartStem = stem,
-                columnCount = data.columnCount
-            )
-            spinner?.cancel()
-            result.fold(
-                onSuccess = { row ->
-                    if (loaded?.selectedStem == stem) {
-                        emitContent(rowLoading = false, row = row)
-                        saveSnapshotIfCurrentWeek()
-                    }
-                },
-                onFailure = { error ->
-                    if (loaded?.selectedStem == stem) {
-                        if (rowShown) {
-                            emitContent(rowLoading = false, row = currentRow())
-                        } else {
-                            _uiState.value = TodayHubUiState.Error(messageFor(error))
-                        }
-                    }
-                }
-            )
+            val result = readRow(data, stem)
+            spinner.cancel()
+            if (loaded?.selectedStem == stem) showRow(result, fallback = currentRow())
         }
     }
 
     private fun currentRow(): TodayHubRow? = (_uiState.value as? TodayHubUiState.Content)?.row
 
     private fun emitContent(rowLoading: Boolean, row: TodayHubRow?) {
-        val content = buildContent(rowLoading = rowLoading, row = row) ?: return
+        val content = loaded?.toContent(today(), rowLoading, row) ?: return
         if (row != null) rowShown = true
         if (_uiState.value != content) {
             _uiState.value = content
@@ -264,41 +288,14 @@ class TodayHubViewModel(
         headerState.show(content.hubs, shown)
     }
 
-    private fun buildContent(rowLoading: Boolean, row: TodayHubRow?): TodayHubUiState.Content? {
-        val current = loaded ?: return null
-        val data = current.data
-        val weekStart = TodayHubWeeks.parseRowStem(current.selectedStem) ?: return null
-        val progress = TodayHubWeeks.weekProgress(weekStart, today())
-        return TodayHubUiState.Content(
-            hubs = data.hubs,
-            activeHubId = data.activeHubId,
-            folderLabel = data.folderLabel,
-            introMarkdown = data.introMarkdown,
-            registry = data.registry,
-            columnHeaders = listOf(TodayHubLabels.weekDateLong(weekStart)) + data.settings.columns,
-            selectedWeekStem = current.selectedStem,
-            weekRangeLabel = TodayHubLabels.weekRangeShort(weekStart),
-            canGoPrev = TodayHubNavigation.hasPrev(current.navigableStems, current.selectedStem),
-            canGoNext = TodayHubNavigation.hasNext(current.navigableStems, current.selectedStem),
-            progressSegments = TodayHubWeeks.weekProgressSegments(
-                progress = progress,
-                weekStart = weekStart,
-                now = today(),
-                cellPx = PROGRESS_CELL_WEIGHT,
-                gapPx = 0
-            ),
-            row = row,
-            rowLoading = rowLoading,
-            datedLinks = data.datedLinks
-        )
-    }
-
     private suspend fun restoreSnapshot() {
         val snapshot = todayHubSnapshotStore.read(config, filesDir) ?: return
         // A Today Hub snapshot contains all display data needed for its first paint. Wiki-link
         // resolution can use an empty registry until the asynchronous registry refresh arrives.
-        val registry = loadTodayHub.currentRegistry(config, filesDir)
-            ?: NoteRegistry.fromNotes(emptyList())
+        val registry = coroutineScope {
+            launch { loadTodayHub.prepare(snapshot) }
+            loadTodayHub.currentRegistry(config, filesDir)
+        } ?: NoteRegistry.fromNotes(emptyList())
         applySnapshot(snapshot, registry)
     }
 
@@ -317,7 +314,7 @@ class TodayHubViewModel(
             snapshot.availableWeekStems,
             currentStem
         )
-        loaded = Loaded(data = data, navigableStems = navigable, selectedStem = currentStem)
+        loaded = LoadedHub(data, navigable, currentStem)
         emitContent(
             rowLoading = false,
             row = snapshot.row?.takeIf { it.weekStartStem == currentStem }
@@ -371,8 +368,8 @@ class TodayHubViewModel(
         const val WORKSPACE_UNAVAILABLE_MESSAGE = "Workspace is not available."
         const val WORKSPACE_MISSING_MESSAGE = "Workspace files are missing."
 
-        /** Each normal day occupies one progress segment of weight; the merged weekend doubles it. */
-        private const val PROGRESS_CELL_WEIGHT = 1
+        /** Bounds the warm-up well inside the shared 64-entry content and parse caches. */
+        private const val MAX_WARM_HUBS = 8
 
         fun factory(
             config: WorkspaceConfig,

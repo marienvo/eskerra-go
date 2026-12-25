@@ -6,9 +6,11 @@ import androidx.compose.ui.Modifier
 import com.eskerra.go.core.markdown.PreparedSegment
 import com.mikepenz.markdown.compose.Markdown
 import com.mikepenz.markdown.compose.components.MarkdownComponents
+import com.mikepenz.markdown.model.MarkdownAnimations
 import com.mikepenz.markdown.model.MarkdownAnnotator
 import com.mikepenz.markdown.model.MarkdownColors
 import com.mikepenz.markdown.model.MarkdownTypography
+import com.mikepenz.markdown.model.markdownAnimations
 
 /**
  * Renders one [PreparedSegment] — shared by [VaultMarkdownView] (a whole note's segments in one
@@ -34,6 +36,7 @@ internal fun VaultMarkdownSegmentContent(
             typography = typography,
             annotator = annotator,
             components = components,
+            animations = stillMarkdown(),
             modifier = modifier.fillMaxWidth()
         )
 
@@ -49,3 +52,10 @@ internal fun VaultMarkdownSegmentContent(
         )
     }
 }
+
+/**
+ * The library animates every text's size by default, so text replaced in place is clipped to its
+ * old width and slides open. Vault content is swapped as a whole and must appear as a whole.
+ */
+@Composable
+internal fun stillMarkdown(): MarkdownAnimations = markdownAnimations(animateTextSize = { this })
