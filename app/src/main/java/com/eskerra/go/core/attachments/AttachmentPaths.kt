@@ -13,6 +13,9 @@ import java.net.URLDecoder
  */
 object AttachmentPaths {
 
+    /** Synthetic image scheme for `![[target]]` embeds (not a real URL). */
+    const val EMBED_SCHEME = "eskerra-embed:"
+
     val ATTACHMENT_IMAGE_EXTENSIONS: List<String> = listOf(
         ".png",
         ".jpg",
@@ -115,6 +118,7 @@ object AttachmentPaths {
         val trimmed = src.trim()
         if (trimmed.isEmpty()) return ResolvedImageSrc.Unresolvable(trimmed)
         if (isRemoteImageSrc(trimmed)) return ResolvedImageSrc.Remote(trimmed)
+        if (trimmed.startsWith(EMBED_SCHEME)) return resolveEmbed(sourceNoteId, trimmed)
 
         val noteDir = sourceNoteId?.value?.substringBeforeLast('/', missingDelimiterValue = "")
             ?.takeIf { it.isNotEmpty() }
@@ -125,6 +129,16 @@ object AttachmentPaths {
             return ResolvedImageSrc.Unresolvable(trimmed)
         }
         return ResolvedImageSrc.Local(vaultRelative)
+    }
+
+    /** A bare embed name lives in the attachments folder; a path is relative to the note. */
+    private fun resolveEmbed(sourceNoteId: NoteId?, src: String): ResolvedImageSrc {
+        val target = decodeAttachmentSrcForFilesystem(src.removePrefix(EMBED_SCHEME))
+        if ('/' in target) return resolveVaultImageLoadTarget(sourceNoteId, target)
+        return ResolvedImageSrc.Local(
+            "${VaultLayout.ASSETS_DIRECTORY_NAME}/" +
+                "${VaultLayout.ATTACHMENTS_DIRECTORY_NAME}/$target"
+        )
     }
 
     fun hasAllowedImageExtension(path: String): Boolean {

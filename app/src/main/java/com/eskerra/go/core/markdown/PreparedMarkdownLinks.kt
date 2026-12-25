@@ -35,6 +35,8 @@ object PreparedMarkdownLinks {
             cursor = when (segment) {
                 is PreparedSegment.Markdown ->
                     collectLinks(segment.state, cursor, sourceNoteId, registry, offsetByNoteId)
+                is PreparedSegment.IndexCard ->
+                    collectLinks(segment.fallback, cursor, sourceNoteId, registry, offsetByNoteId)
                 is PreparedSegment.Callout -> {
                     val body = segment.body
                     if (body != null) {

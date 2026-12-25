@@ -54,6 +54,7 @@ import com.eskerra.go.core.usecase.TouchVaultSearchPaths
 import com.eskerra.go.core.usecase.UpdateSyncToken
 import com.eskerra.go.core.usecase.WarmNote
 import com.eskerra.go.data.git.JGitWorkspaceRepository
+import com.eskerra.go.data.links.OkHttpLinkPreviewRepository
 import com.eskerra.go.data.notes.FileInboxDoneRepository
 import com.eskerra.go.data.notes.FileInboxSnapshotStore
 import com.eskerra.go.data.notes.FileInboxSnoozeRepository
@@ -235,6 +236,11 @@ class MainActivity : ComponentActivity() {
             loadVaultSettings = loadVaultSettings
         )
 
+        val linkPreviews = OkHttpLinkPreviewRepository(
+            client = okHttpClient,
+            cacheDirectory = { File(cacheDir, "link-previews") }
+        )
+
         ColdStartTrace.markDiBuilt()
         setContent {
             AppRoot(
@@ -243,6 +249,7 @@ class MainActivity : ComponentActivity() {
                 setupCompletion = setupCompletion,
                 filesDir = filesDir,
                 parsedMarkdownCache = parsedMarkdownCache,
+                linkPreviewRepository = linkPreviews,
                 loadInboxSummaries = loadInboxSummaries,
                 loadNoteForReading = loadNoteForReading,
                 notePrefetchScheduler = notePrefetchScheduler,

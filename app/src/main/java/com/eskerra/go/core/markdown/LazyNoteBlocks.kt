@@ -58,6 +58,12 @@ object LazyNoteBlocks {
                     cursor += contentLength(segment.state)
                 }
 
+                is PreparedSegment.IndexCard -> {
+                    val length = contentLength(segment.fallback)
+                    blocks += Block(segment, cursor, cursor + length)
+                    cursor += length
+                }
+
                 is PreparedSegment.Callout -> {
                     val length = segment.body?.let(::contentLength) ?: 0
                     blocks += Block(segment, cursor, cursor + length)

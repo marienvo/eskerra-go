@@ -1,5 +1,7 @@
 package com.eskerra.go.core.markdown
 
+import com.eskerra.go.core.attachments.AttachmentPaths
+
 /**
  * Pure preprocessing for the read-only vault markdown renderer (spec §8.1).
  *
@@ -11,8 +13,13 @@ object VaultMarkdownPreprocess {
     /** Synthetic scheme consumed by the vault readonly markdown link rules (not a real URL). */
     const val VAULT_READONLY_WIKI_LINK_SCHEME = "eskerra-wiki:"
 
-    private val WIKI_LINK_RE = Regex("""\[\[([^\[\]]+)\]\]""")
+    private val WIKI_LINK_RE = Regex("""(!?)\[\[([^\[\]]+)\]\]""")
     private val FENCE_RE = Regex("""```[\s\S]*?```""")
+
+    /** A code span: a backtick run up to the next run of equal length, within one paragraph. */
+    private val CODE_SPAN_RE = Regex("""(?<!`)(`+)(?!`)(?:(?!\n[ \t]*\n)[\s\S])*?(?<!`)\1(?!`)""")
+
+    const val TODAY_SECTION_MARKER = "::today-section::"
 
     /** Result of [splitYamlFrontmatter]. */
     data class FrontmatterSplit(
@@ -75,30 +82,89 @@ object VaultMarkdownPreprocess {
     fun transformOutsideTripleBacktickFences(
         markdown: String,
         transform: (String) -> String
-    ): String {
-        val out = StringBuilder()
-        var last = 0
-        for (match in FENCE_RE.findAll(markdown)) {
-            out.append(transform(markdown.substring(last, match.range.first)))
-            out.append(match.value)
-            last = match.range.last + 1
-        }
-        out.append(transform(markdown.substring(last)))
-        return out.toString()
-    }
+    ): String = transformOutsideMatches(markdown, FENCE_RE, transform)
 
     /** Rewrites `[[inner]]` to a markdown inline link so the parser produces a link node. */
     fun wikiLinksToSyntheticMarkdownLinks(chunk: String): String =
         WIKI_LINK_RE.replace(chunk) { match ->
-            val inner = match.groupValues[1]
+            val embed = match.groupValues[1].isNotEmpty()
+            val inner = match.groupValues[2]
             val label = escapeMarkdownLinkText(wikiLinkMarkdownLabel(inner))
-            val href = VAULT_READONLY_WIKI_LINK_SCHEME + encodeUriComponent(inner.trim())
-            "[$label]($href)"
+            val target = inner.substringBefore('|').trim()
+            if (embed && AttachmentPaths.hasAllowedImageExtension(target)) {
+                "![$label](${embedSrc(target)})"
+            } else {
+                val href = VAULT_READONLY_WIKI_LINK_SCHEME + encodeUriComponent(inner.trim())
+                // A note embed is not supported: keep its "!" as text instead of a broken image.
+                (if (embed) "\\!" else "") + "[$label]($href)"
+            }
         }
 
-    /** Full §8.1 step 3: rewrite wiki links outside fenced code only. */
+    /** The image `src` for a `![[target]]` embed, resolved by [AttachmentPaths]. */
+    fun embedSrc(target: String): String = AttachmentPaths.EMBED_SCHEME + encodeUriComponent(target)
+
+    /** Full §8.1 step 3: rewrite wiki links outside fenced blocks and code spans. */
     fun preprocessVaultReadonlyMarkdownBody(markdown: String): String =
-        transformOutsideTripleBacktickFences(markdown, ::wikiLinksToSyntheticMarkdownLinks)
+        transformOutsideFencedBlocks(markdown) { chunk ->
+            transformOutsideMatches(chunk, CODE_SPAN_RE, ::wikiLinksToSyntheticMarkdownLinks)
+        }
+
+    /** Puts each today-section marker line in its own paragraph so it renders as a divider. */
+    fun isolateTodaySectionMarkers(markdown: String): String {
+        if (TODAY_SECTION_MARKER !in markdown) return markdown
+        return transformOutsideFencedBlocks(markdown) { chunk ->
+            chunk.split("\n").joinToString("\n") { line ->
+                if (line.trim() == TODAY_SECTION_MARKER) "\n$TODAY_SECTION_MARKER\n" else line
+            }
+        }
+    }
+
+    /** Applies [transform] to each run of lines outside backtick and tilde fences. */
+    private fun transformOutsideFencedBlocks(
+        markdown: String,
+        transform: (String) -> String
+    ): String {
+        val out = mutableListOf<String>()
+        val open = mutableListOf<String>()
+        var fence: MarkdownFenceTracker.OpenFence? = null
+        fun flush() {
+            if (open.isNotEmpty()) out += transform(open.joinToString("\n"))
+            open.clear()
+        }
+        for (line in markdown.split("\n")) {
+            val current = fence
+            if (current != null) {
+                out += line
+                if (MarkdownFenceTracker.isClosing(line, current)) fence = null
+                continue
+            }
+            fence = MarkdownFenceTracker.parseOpening(line)
+            if (fence == null) {
+                open += line
+            } else {
+                flush()
+                out += line
+            }
+        }
+        flush()
+        return out.joinToString("\n")
+    }
+
+    private fun transformOutsideMatches(
+        text: String,
+        keep: Regex,
+        transform: (String) -> String
+    ): String {
+        val out = StringBuilder()
+        var last = 0
+        for (match in keep.findAll(text)) {
+            out.append(transform(text.substring(last, match.range.first)))
+            out.append(match.value)
+            last = match.range.last + 1
+        }
+        out.append(transform(text.substring(last)))
+        return out.toString()
+    }
 
     /**
      * Removes the leading `# ` heading line that the note reader already renders as its title
