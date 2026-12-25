@@ -5,8 +5,6 @@ import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.withLink
-import androidx.compose.ui.text.withStyle
-import com.eskerra.go.core.markdown.DateToken
 import com.eskerra.go.core.markdown.VaultMarkdownPreprocess
 import com.eskerra.go.core.markdown.VaultReadonlyLink
 import com.eskerra.go.core.model.NoteId
@@ -14,14 +12,12 @@ import com.eskerra.go.core.model.NoteRegistry
 import com.mikepenz.markdown.annotator.AnnotatorSettings
 import com.mikepenz.markdown.annotator.buildMarkdownAnnotatedString
 import com.mikepenz.markdown.model.MarkdownAnnotator
-import java.time.LocalDateTime
 import org.intellij.markdown.MarkdownElementTypes
-import org.intellij.markdown.MarkdownTokenTypes
 import org.intellij.markdown.ast.ASTNode
 
 /**
- * Builds a [MarkdownAnnotator] that adds the two Eskerra inline rules on top of the standard
- * markdown rendering (spec §8.3 link tones + reminder pills). Both rules degrade gracefully: if a
+ * Builds a [MarkdownAnnotator] that adds the Eskerra link rule on top of the standard
+ * markdown rendering (spec §8.3 link tones; pills are applied by [TokenDecorator]). It degrades gracefully: if a
  * node is not intercepted, the library renders it with its defaults.
  */
 object VaultMarkdownAnnotator {
@@ -31,7 +27,6 @@ object VaultMarkdownAnnotator {
     fun build(
         registry: NoteRegistry,
         status: VaultReadonlyLink.IndexStatus,
-        now: LocalDateTime,
         onLinkTap: (String) -> Unit,
         sourceNoteId: NoteId? = null,
         preserveLineBreaks: Boolean = false
@@ -51,7 +46,6 @@ object VaultMarkdownAnnotator {
                 onLinkTap,
                 nested
             )
-            MarkdownTokenTypes.TEXT -> appendTextWithPills(this, textOf(content, node), now)
             else -> false
         }
     }
@@ -96,36 +90,6 @@ object VaultMarkdownAnnotator {
                     nested
                 )
             }
-        }
-        return true
-    }
-
-    private fun appendTextWithPills(
-        builder: AnnotatedString.Builder,
-        text: String,
-        now: LocalDateTime
-    ): Boolean {
-        val spans = DateToken.collectTokenSpansInLine(text)
-        if (spans.isEmpty()) {
-            return false
-        }
-        var cursor = 0
-        for (span in spans) {
-            if (span.tokenStartInLine > cursor) {
-                builder.append(text.substring(cursor, span.tokenStartInLine))
-            }
-            val tone = DateToken.pillTone(span.value, now)
-            val colors = VaultMarkdownTokens.pillColors(tone)
-            val pretty = DateToken.formatDateTokenPretty(span.value, now)
-            builder.withStyle(
-                SpanStyle(background = colors.background, color = colors.foreground)
-            ) {
-                append(" $pretty ")
-            }
-            cursor = span.tokenStartInLine + span.token.length
-        }
-        if (cursor < text.length) {
-            builder.append(text.substring(cursor))
         }
         return true
     }

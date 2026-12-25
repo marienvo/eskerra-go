@@ -3,7 +3,6 @@ package com.eskerra.go.ui.markdown
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.em
@@ -47,10 +46,7 @@ internal object EskerraInlineNodes {
             linkTextSpanStyle = TextLinkStyles(
                 style = SpanStyle(color = VaultMarkdownTokens.ExternalSite)
             ),
-            codeSpanStyle = SpanStyle(
-                fontFamily = FontFamily.Monospace,
-                background = VaultMarkdownTokens.CodeBackground
-            ),
+            codeSpanStyle = VaultMarkdownTokens.NestedCodeStyle,
             annotator = annotator
         )
         return annotator

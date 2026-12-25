@@ -1,6 +1,8 @@
 package com.eskerra.go.ui.markdown
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.font.FontFamily
 import com.eskerra.go.core.markdown.CalloutHeader
 import com.eskerra.go.core.markdown.DateToken
 import com.eskerra.go.core.markdown.VaultReadonlyLink.LinkTone
@@ -20,6 +22,21 @@ object VaultMarkdownTokens {
     // Desktop `==highlight==` and `%%muted%%`, tuned for the dark background
     val Highlight = Color(0x59E6C200)
     val PercentMuted = Color(0xFF8A8A8A)
+
+    /** Code inside a highlight or link label, where the typography's code style is unknown. */
+    val NestedCodeStyle = SpanStyle(fontFamily = FontFamily.Monospace, background = CodeBackground)
+
+    /** Desktop tag palette keys, lightened for the dark background. */
+    fun tagColor(key: String?): Color = when (key) {
+        "red" -> Color(0xFFE88080)
+        "orange" -> Color(0xFFE6A166)
+        "yellow" -> Color(0xFFD9BC55)
+        "green" -> Color(0xFF7CC795)
+        "blue" -> Color(0xFF80B8E8)
+        "purple" -> Color(0xFFB99CE6)
+        "pink" -> Color(0xFFE695BC)
+        else -> Muted
+    }
 
     // §8.3 link colours
     val InternalNote = Color(0xFFFF8A82)

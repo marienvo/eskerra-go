@@ -14,7 +14,6 @@ import com.eskerra.go.core.model.NoteId
 import com.eskerra.go.core.model.NoteRegistry
 import com.mikepenz.markdown.m3.markdownColor
 import java.io.File
-import java.time.LocalDateTime
 
 /**
  * Shared read-only vault markdown renderer (spec §8, §13): YAML frontmatter strip, wiki→synthetic-link
@@ -53,7 +52,6 @@ fun VaultMarkdownView(
     onNoteNotFound: (String) -> Unit = {},
     preparedOverride: PreparedMarkdown? = null
 ) {
-    val now = remember { LocalDateTime.now() }
     val cache = LocalParsedMarkdownCache.current
     // Seed from the override or the warm cache so warm content paints on the first frame;
     // otherwise the previous body stays visible (retain state) until the new body finishes parsing
@@ -88,7 +86,6 @@ fun VaultMarkdownView(
     val annotator = VaultMarkdownAnnotator.build(
         registry,
         indexStatus,
-        now,
         onLinkTap,
         sourceNoteId,
         preserveLineBreaks

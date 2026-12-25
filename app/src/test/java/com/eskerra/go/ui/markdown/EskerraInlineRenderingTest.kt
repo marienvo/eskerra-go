@@ -2,7 +2,6 @@ package com.eskerra.go.ui.markdown
 
 import com.eskerra.go.core.markdown.VaultReadonlyLink
 import com.eskerra.go.core.model.NoteRegistry
-import java.time.LocalDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -12,7 +11,6 @@ class EskerraInlineRenderingTest {
     private val annotator = VaultMarkdownAnnotator.build(
         registry = NoteRegistry(emptyList()),
         status = VaultReadonlyLink.IndexStatus.READY,
-        now = LocalDateTime.of(2026, 7, 5, 12, 0),
         onLinkTap = {}
     )
 
