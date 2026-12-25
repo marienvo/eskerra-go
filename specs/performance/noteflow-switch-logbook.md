@@ -87,6 +87,26 @@ one round, 729 against 726 ms in a second. No difference that repeats. A start s
 
 **Classification:** Significant for switching and returning, No significant difference for launch.
 
+## 2026-12-25 - H05: a switch during a sync waits for the rescan
+
+**Finding.** A sync ended by dropping the shared registry and scanning again. Without a registry a
+switch cannot paint from memory, so the whole old noteflow stayed until the scan was done. Reading
+commit times (new since #127) ran inside that scan, and every sync also threw the known times away.
+
+**Change.** A sync keeps the registry and scans incrementally. Commit times are looked up in the
+background after the scan. `LoadTodayHub.cached` finds the flows itself when no full load has ended.
+
+Reproduce with `./lab/android/lab test --class com.eskerra.go.perf.NoteflowSwitchDuringSyncTest`
+(about 1650 notes; it repeats the last step of a sync, not the network part). Four switches per run.
+
+| | Before | Before, no history | After, two runs |
+| --- | --- | --- | --- |
+| Commits after the notes | 3000 | 0 | 3000 |
+| Switch during the rescan | 2830-2901 ms | 406-443 ms | 9-207 ms |
+| Rescan | 2836-2906 ms | 415-445 ms | 35-236 ms |
+
+**Classification:** Significant.
+
 ## Not improved
 
 These are debug numbers. A release-like build on a phone has not been measured. One paragraph is

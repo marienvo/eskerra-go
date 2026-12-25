@@ -1,6 +1,7 @@
 package com.eskerra.go.core.inbox
 
 import com.eskerra.go.core.model.NoteId
+import com.eskerra.go.core.model.NoteRegistry
 import com.eskerra.go.core.model.NoteSummary
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
@@ -80,5 +81,27 @@ class ProjectInboxEntriesTest {
             DatedInboxTitle.of("Log", "2026-03-10", "2026-03-10", today)
         )
         assertEquals("Log (3 days ago)", DatedInboxTitle.of("Log", "2026-03-17", "\u2014", today))
+    }
+
+    @Test
+    fun datedNoteTakesItsCommitTimeFromTheSameRevisionOnly() {
+        fun note(day: Int, mtime: Long, committed: Long = 0L) = NoteSummary(
+            NoteId("Work/Daily/2026-11-0$day.md"),
+            "Daily",
+            "",
+            false,
+            mtime,
+            1L,
+            committedAtEpochMillis = committed
+        )
+        val scope = InboxScope(
+            "Work",
+            listOf(UnreadDatedNote("Daily", note(1, 9L)), UnreadDatedNote("Daily", note(2, 9L)))
+        )
+        val registry = NoteRegistry(listOf(note(1, 9L, 5L), note(2, 10L, 5L)))
+
+        val times = scope.withCommitTimes(registry).datedNotes.map { it.note.changedAtEpochMillis }
+
+        assertEquals(listOf(5L, 9L), times)
     }
 }

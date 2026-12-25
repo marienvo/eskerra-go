@@ -261,7 +261,8 @@ class ManualSyncNow(
 
         onProgress(SyncProgressStep.RefreshingNotes)
         contentCache?.evictAll()
-        registryCache.invalidate(config, filesDir)
+        // The registry stays readable meanwhile. Pulled files have a new file time, so the
+        // incremental scan reads them; dropping the rest would make every reader wait for it.
         val registryRefreshed = registryCache.refresh(config, filesDir).isSuccess
 
         onProgress(SyncProgressStep.Complete)

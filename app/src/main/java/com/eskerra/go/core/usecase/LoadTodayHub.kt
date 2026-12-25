@@ -46,15 +46,18 @@ class LoadTodayHub(
     private var lastDiscovered: Discovered? = null
 
     /**
-     * [hubId] built from the in-memory registry and the last discovered flows, without walking the
-     * vault. Null when either is missing. May be stale: follow it with a full load.
+     * [hubId] built from the in-memory registry and the last discovered flows, without waiting for
+     * a scan. Null when there is no registry yet or no such hub. May be stale: follow it with a full
+     * load. During a sync files can already be gone, so a dated note that cannot be read is left out.
      */
     suspend fun cached(config: WorkspaceConfig, filesDir: File, hubId: NoteId): TodayHubData? {
         val registry = registryCache.registry.value ?: return null
+        // Right after a start the first full load is still scanning; only find the flows then.
         val flows = lastDiscovered
-            ?.takeIf { it.config == config && it.filesDir == filesDir }?.flows ?: return null
+            ?.takeIf { it.config == config && it.filesDir == filesDir }?.flows
+            ?: discover(config, filesDir).getOrNull() ?: return null
         val active = flows.firstOrNull { it.id == hubId } ?: return null
-        return resolve(config, filesDir, registry, flows, active).getOrNull()
+        return resolve(config, filesDir, registry, flows, active, skipUnreadable = true).getOrNull()
     }
 
     suspend fun currentRegistry(config: WorkspaceConfig, filesDir: File): NoteRegistry? =
@@ -84,10 +87,9 @@ class LoadTodayHub(
             }
             return Result.failure(NoteContentException(error))
         }
-        val flows = noteflowRepository.discover(config, filesDir).getOrElse {
+        val flows = discover(config, filesDir).getOrElse {
             return Result.failure(NoteContentException(NoteContentError.ReadFailed(it.message)))
         }
-        lastDiscovered = Discovered(config, filesDir, flows)
         if (flows.isEmpty()) return Result.success(null)
         val preferredDirectory = preferredHubId?.let { TodayHubDiscovery.directoryOf(it.value) }
         val active = flows.firstOrNull { it.id == preferredHubId }
@@ -98,14 +100,21 @@ class LoadTodayHub(
         return resolve(config, filesDir, registry, flows, active)
     }
 
+    private suspend fun discover(
+        config: WorkspaceConfig,
+        filesDir: File
+    ): Result<List<NoteflowConfig>> = noteflowRepository.discover(config, filesDir)
+        .onSuccess { lastDiscovered = Discovered(config, filesDir, it) }
+
     private suspend fun resolve(
         config: WorkspaceConfig,
         filesDir: File,
         registry: NoteRegistry,
         flows: List<NoteflowConfig>,
-        active: NoteflowConfig
+        active: NoteflowConfig,
+        skipUnreadable: Boolean = false
     ): Result<TodayHubData> {
-        val links = datedLinks(config, filesDir, registry, active.id).getOrElse {
+        val links = datedLinks(config, filesDir, registry, active.id, skipUnreadable).getOrElse {
             return Result.failure(it)
         }
         val intro = active.links.joinToString(" ")
@@ -137,13 +146,14 @@ class LoadTodayHub(
         config: WorkspaceConfig,
         filesDir: File,
         registry: NoteRegistry,
-        marker: NoteId
+        marker: NoteId,
+        skipUnreadable: Boolean = false
     ): Result<List<TodayHubDatedLink>> {
         val links = mutableListOf<TodayHubDatedLink>()
         for (target in NoteflowDatedNotes.select(registry, marker, today())) {
-            val content = contentRepository.load(config, filesDir, target.noteId).getOrElse {
-                return Result.failure(it)
-            }
+            val loaded = contentRepository.load(config, filesDir, target.noteId)
+            if (skipUnreadable && loaded.isFailure) continue
+            val content = loaded.getOrElse { return Result.failure(it) }
             links += TodayHubDatedLink(
                 target.folder,
                 target.noteId,

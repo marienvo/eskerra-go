@@ -95,7 +95,6 @@ class InboxViewModelRegistryObservationTest {
         // Simulate ManualSyncNow's post-pull registry refresh: publish a smaller registry without
         // calling InboxViewModel.refresh().
         repository.setResult(Result.success(NoteRegistry.fromNotes(listOf(kept))))
-        cache.invalidate(config, filesDir)
         cache.refresh(config, filesDir)
         advanceUntilIdle()
 

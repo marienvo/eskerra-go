@@ -131,22 +131,6 @@ class NoteRegistryCacheTest {
     }
 
     @Test
-    fun invalidate_dropsInMemoryAndSnapshot() = runTest {
-        val store = FakeSnapshotStore()
-        val cache = NoteRegistryCache(repositoryReturning(registryOf("A")), store, this)
-        cache.refresh(config, filesDir)
-        advanceUntilIdle()
-        assertEquals(1, store.saveCount)
-
-        cache.invalidate(config, filesDir)
-
-        assertNull(cache.registry.value)
-        assertNull(store.stored)
-        assertEquals(1, store.clearCount)
-        assertNull(cache.current(config, filesDir))
-    }
-
-    @Test
     fun refresh_doesNotPersistRegistryUnchangedFromSnapshot() = runTest {
         val unchanged = registryOf("Unchanged")
         val store = FakeSnapshotStore(stored = unchanged)
