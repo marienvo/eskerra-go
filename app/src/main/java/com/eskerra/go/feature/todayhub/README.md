@@ -13,8 +13,9 @@ every read goes through `LoadTodayHub` / `LoadTodayHubRow`.
   active-hub persistence.
 - `TodayHubUiState.kt` — `Loading` / `Empty` / `Error` / `Content`; `Empty`
   means "index ready, no `Today.md` anywhere", not "not loaded yet".
-- `TodayHubScreen.kt` / `TodayHubPickerSheet.kt` — header, body, week nav bar,
-  hub columns; the picker shows only when `showHubPicker`.
+- `HubMarkdown.kt` — a hub text parsed and cut into blocks, carried by the state.
+- `TodayHubScreen.kt` / `TodayHubPickerSheet.kt` — header, week nav bar and hub
+  columns, as separate items of Home's `LazyColumn`; the picker shows only when `showHubPicker`.
 - `TodayHubWeekProgressStrip.kt` — the date-column bar; segment `widthPx` is
   consumed as a layout **weight**, so the merged weekend is twice as wide.
 
@@ -31,6 +32,12 @@ A hub and its week row are published in **one** state update (`showHub`), with
 their Markdown already parsed. A switch first shows `LoadTodayHub.cached` from
 memory and then runs the full load, which publishes only when something changed.
 Do not split this into steps again: each extra update is a visible pop-in.
+A week step works the same way: the old week stays until the new row is read, or
+until the 200 ms spinner takes over.
+
+The hub must stay many small list items. Put back into one item, Home takes
+longer the longer the noteflow is (logbook H04). Item keys include the week, and
+the scroll position belongs to one hub (`rememberHomeListState`).
 
 ## Tests to run
 

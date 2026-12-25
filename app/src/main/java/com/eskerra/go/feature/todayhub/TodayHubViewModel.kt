@@ -12,9 +12,7 @@ import com.eskerra.go.core.repository.ActiveTodayHubStore
 import com.eskerra.go.core.repository.TodayHubSnapshotStore
 import com.eskerra.go.core.todayhub.NoteflowDatedNotes
 import com.eskerra.go.core.todayhub.TodayHubData
-import com.eskerra.go.core.todayhub.TodayHubFrontmatter
 import com.eskerra.go.core.todayhub.TodayHubNavigation
-import com.eskerra.go.core.todayhub.TodayHubRow
 import com.eskerra.go.core.todayhub.TodayHubSnapshot
 import com.eskerra.go.core.usecase.LoadTodayHub
 import com.eskerra.go.core.usecase.LoadTodayHubRow
@@ -124,7 +122,6 @@ class TodayHubViewModel(
         val currentStem = TodayHubNavigation.currentWeekStem(today(), current.data.settings.start)
         if (current.selectedStem == currentStem) return false
         loaded = current.copy(selectedStem = currentStem)
-        emitContent(rowLoading = false, row = null)
         loadRow(current.data, currentStem)
         return true
     }
@@ -137,7 +134,6 @@ class TodayHubViewModel(
             delta
         ) ?: return
         loaded = current.copy(selectedStem = target)
-        emitContent(rowLoading = false, row = null)
         loadRow(current.data, target)
     }
 
@@ -191,6 +187,8 @@ class TodayHubViewModel(
         if (content == null) {
             _uiState.value = TodayHubUiState.Error(messageFor(error))
         } else {
+            // The reload also cancelled a week step whose row never got here.
+            loaded = loaded?.copy(selectedStem = content.selectedWeekStem)
             headerState.show(content.hubs, content.activeHubId)
         }
     }
@@ -207,6 +205,7 @@ class TodayHubViewModel(
     ) {
         val currentStem = TodayHubNavigation.currentWeekStem(today(), data.settings.start)
         val navigable = TodayHubNavigation.navigableWeekStems(data.availableWeekStems, currentStem)
+        val intro = HubMarkdown.of(data.introMarkdown, loadTodayHub::parsed)
         fun targetStem() = loaded?.selectedStem
             ?.takeIf { keepSelectedWeek && it in navigable } ?: currentStem
         var stem = targetStem()
@@ -218,10 +217,9 @@ class TodayHubViewModel(
         currentCoroutineContext().ensureActive()
         rowJob?.cancel()
         if (isFinal) requestedHubId = null
-        val retained = (_uiState.value as? TodayHubUiState.Content)
-            ?.takeIf { it.activeHubId == data.activeHubId && it.selectedWeekStem == stem }?.row
+        val retained = shownRow(data.activeHubId, stem)
         loadedDay = today()
-        loaded = LoadedHub(data, navigable, stem)
+        loaded = LoadedHub(data, navigable, stem, intro)
         activeTodayHubStore.persist(data.activeHubId)
         showRow(result, fallback = retained)
     }
@@ -243,9 +241,9 @@ class TodayHubViewModel(
         todayNoteId = data.activeHubId,
         weekStartStem = stem,
         columnCount = data.columnCount
-    )
+    ).map { PreparedRow.of(it, loadTodayHub::parsed) }
 
-    private fun showRow(result: Result<TodayHubRow>, fallback: TodayHubRow?) = result.fold(
+    private fun showRow(result: Result<PreparedRow>, fallback: PreparedRow?) = result.fold(
         onSuccess = { row ->
             emitContent(rowLoading = false, row = row)
             saveSnapshotIfCurrentWeek()
@@ -263,22 +261,29 @@ class TodayHubViewModel(
         viewModelScope.launch { save(noteId.value) }
     }
 
+    /** The previous week stays until the new row is here; only a slow read shows its spinner. */
     private fun loadRow(data: TodayHubData, stem: String) {
         rowJob?.cancel()
         rowJob = viewModelScope.launch {
             val spinner = launch {
                 delay(ROW_NAV_LOADING_DELAY_MS)
-                emitContent(rowLoading = true, row = currentRow())
+                emitContent(rowLoading = true, row = shownRow(data.activeHubId, stem))
             }
             val result = readRow(data, stem)
             spinner.cancel()
-            if (loaded?.selectedStem == stem) showRow(result, fallback = currentRow())
+            if (loaded?.selectedStem == stem) {
+                showRow(result, fallback = shownRow(data.activeHubId, stem))
+            }
         }
     }
 
-    private fun currentRow(): TodayHubRow? = (_uiState.value as? TodayHubUiState.Content)?.row
+    /** The row on screen, if it is that of [hubId] and [stem]. */
+    private fun shownRow(hubId: NoteId, stem: String): PreparedRow? =
+        (_uiState.value as? TodayHubUiState.Content)
+            ?.takeIf { it.activeHubId == hubId && it.selectedWeekStem == stem }
+            ?.let { content -> content.row?.let { PreparedRow(it, content.columns) } }
 
-    private fun emitContent(rowLoading: Boolean, row: TodayHubRow?) {
+    private fun emitContent(rowLoading: Boolean, row: PreparedRow?) {
         val content = loaded?.toContent(today(), rowLoading, row) ?: return
         if (row != null) rowShown = true
         if (_uiState.value != content) {
@@ -299,7 +304,7 @@ class TodayHubViewModel(
         applySnapshot(snapshot, registry)
     }
 
-    private fun applySnapshot(snapshot: TodayHubSnapshot, registry: NoteRegistry) {
+    private suspend fun applySnapshot(snapshot: TodayHubSnapshot, registry: NoteRegistry) {
         val data = TodayHubData(
             hubs = snapshot.hubs,
             activeHubId = snapshot.activeHubId,
@@ -314,11 +319,11 @@ class TodayHubViewModel(
             snapshot.availableWeekStems,
             currentStem
         )
-        loaded = LoadedHub(data, navigable, currentStem)
-        emitContent(
-            rowLoading = false,
-            row = snapshot.row?.takeIf { it.weekStartStem == currentStem }
-        )
+        val intro = HubMarkdown.of(data.introMarkdown, loadTodayHub::parsed)
+        val row = snapshot.row?.takeIf { it.weekStartStem == currentStem }
+            ?.let { PreparedRow.of(it, loadTodayHub::parsed) }
+        loaded = LoadedHub(data, navigable, currentStem, intro)
+        emitContent(rowLoading = false, row = row)
     }
 
     private fun saveSnapshotIfCurrentWeek() {
@@ -329,24 +334,7 @@ class TodayHubViewModel(
             return
         }
         viewModelScope.launch {
-            todayHubSnapshotStore.save(
-                config = config,
-                filesDir = filesDir,
-                snapshot = TodayHubSnapshot(
-                    hubs = content.hubs,
-                    activeHubId = content.activeHubId,
-                    settings = TodayHubFrontmatter.Settings(
-                        perpetualType = current.data.settings.perpetualType,
-                        columns = current.data.settings.columns,
-                        start = current.data.settings.start
-                    ),
-                    introMarkdown = content.introMarkdown,
-                    availableWeekStems = current.data.availableWeekStems,
-                    selectedWeekStem = content.selectedWeekStem,
-                    row = content.row,
-                    datedLinks = content.datedLinks
-                )
-            )
+            todayHubSnapshotStore.save(config, filesDir, current.toSnapshot(content))
         }
     }
 

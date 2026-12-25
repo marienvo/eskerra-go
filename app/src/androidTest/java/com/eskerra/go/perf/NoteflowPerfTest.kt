@@ -48,21 +48,35 @@ abstract class NoteflowPerfTest {
         }
     }
 
-    /** Clicks through accessibility. Finds the node first, so the search is not measured. */
-    protected fun clickableWithDescription(description: String): AccessibilityNodeInfo {
+    protected fun clickableWithDescription(description: String): AccessibilityNodeInfo =
+        node("'$description'") { it.contentDescription?.toString() == description }
+
+    protected fun isOnScreen(description: String): Boolean =
+        findNode { it.contentDescription?.toString() == description } != null
+
+    /** Waits for the first node that [matches]; [what] names it in the failure. */
+    protected fun node(
+        what: String,
+        matches: (AccessibilityNodeInfo) -> Boolean
+    ): AccessibilityNodeInfo {
         val deadline = SystemClock.uptimeMillis() + SETTLE_MS
         while (SystemClock.uptimeMillis() < deadline) {
-            // Without this a node of the previous Home can be returned, whose click does nothing.
-            instrumentation.uiAutomation.clearCache()
-            instrumentation.uiAutomation.rootInActiveWindow?.find(description)?.let { return it }
+            findNode(matches)?.let { return it }
             Thread.sleep(100)
         }
-        error("Nothing on screen is described as '$description'")
+        error("Not on screen: $what")
     }
 
-    private fun AccessibilityNodeInfo.find(description: String): AccessibilityNodeInfo? =
-        takeIf { it.contentDescription?.toString() == description }
-            ?: (0 until childCount).firstNotNullOfOrNull { getChild(it)?.find(description) }
+    private fun findNode(matches: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
+        // Without this a node of the previous Home can be returned, whose click does nothing.
+        instrumentation.uiAutomation.clearCache()
+        return instrumentation.uiAutomation.rootInActiveWindow?.find(matches)
+    }
+
+    private fun AccessibilityNodeInfo.find(
+        matches: (AccessibilityNodeInfo) -> Boolean
+    ): AccessibilityNodeInfo? = takeIf(matches)
+        ?: (0 until childCount).firstNotNullOfOrNull { getChild(it)?.find(matches) }
 
     internal fun report(
         index: Int,

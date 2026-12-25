@@ -52,9 +52,41 @@ empty inbox no longer flashes a spinner on refresh, and Home waits for both part
 The cold runs used the small lab workspace (8 notes). **Classification:** Significant for the number
 of changes, No significant difference for launch time, which was the aim.
 
+## 2026-12-25 - H04: Home composes the whole noteflow
+
+**Finding.** Returning to Home and switching took longer the longer the noteflow was. Home was a
+`LazyColumn`, but the noteflow was one item in it, so every line was composed before the first
+picture. The long one also popped in on return: its parsed text had left the shared cache.
+
+**Change.** One item per block of text, at most 5 list lines each, with the parsed text carried by
+the state. The look is unchanged: a 7200 px tall screenshot with headings, a callout, a table, code,
+a quote and ordered, nested, task and loose lists is pixel-identical before and after.
+
+Reproduce with `./lab/android/lab test --class com.eskerra.go.perf.LongNoteflowTest`. "Lists" and
+"Mixed" have 150 lines in each of 3 columns, "Alpha" about 5. Four runs each; ms until the last
+change. Returning also shows the back button leave (under 0.1% of the picture), counted here.
+
+| | Before | After | After, 30 lines per column |
+| --- | --- | --- | --- |
+| Switch to Alpha (short) | 77-120 | 70-121 | 80-133 |
+| Switch to Lists | 766-1178 | 104-127 | 110-124 |
+| Switch to Mixed | 613-632 | 148-153 | 120-142 |
+| Return to Alpha | 147-198 | 128-185 | 142-184 |
+| Return to Lists | 132-401 (partly drawn) | 191-218 | 172-196 |
+| Return to Mixed | 640-736 | 112-131 | 110-124 |
+| Changes, switch / return | 1 / 2-3 | 1 / 2 | 1 / 2 |
+
+What is left follows the screen, not the length: Mixed starts with a callout and a table. Returning
+to Lists also has to clear away a 450-line note. 10 lines per block gave 125-149 ms for Lists, 3
+gave 91-111 ms; 5 is the middle. The view model needs 5-7 ms from tap to published state, so moving
+that off the main thread was not worth it.
+
+Cold launch-settled, median of 7 on the small lab workspace: 763 ms after against 730 ms before in
+one round, 729 against 726 ms in a second. No difference that repeats. A start still has 4 changes.
+
+**Classification:** Significant for switching and returning, No significant difference for launch.
+
 ## Not improved
 
-Returning from a note to Home was already one content change and still takes about 180-220 ms in
-this debug build: that is composing Home again. The top-left button changes about 150 ms earlier.
-A next step would be to measure this in a release-like build before splitting the hub body into
-separate lazy items.
+These are debug numbers. A release-like build on a phone has not been measured. One paragraph is
+never cut, however many lines it has, and neither is a single list item with everything nested in it.

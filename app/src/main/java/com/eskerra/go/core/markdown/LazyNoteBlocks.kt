@@ -100,13 +100,13 @@ object LazyNoteBlocks {
 
     private fun contentLength(state: State): Int = (state as? State.Success)?.content?.length ?: 0
 
-    private fun isRenderableTopLevel(type: IElementType): Boolean =
+    internal fun isRenderableTopLevel(type: IElementType): Boolean =
         type != MarkdownTokenTypes.EOL &&
             type != MarkdownTokenTypes.WHITE_SPACE &&
             type != MarkdownElementTypes.LINK_DEFINITION
 
     /** Wraps [members] as the top-level children of a synthetic file-like root over [success]'s content. */
-    private fun regroup(success: State.Success, members: List<ASTNode>): State.Success =
+    internal fun regroup(success: State.Success, members: List<ASTNode>): State.Success =
         State.Success(
             node = GroupedNode(MarkdownElementTypes.MARKDOWN_FILE, members),
             content = success.content,
@@ -120,7 +120,7 @@ object LazyNoteBlocks {
      * so any rendering logic that walks upward for context (nesting depth, list kind, …) still sees
      * the true original tree; this node only changes what a *caller starting here* iterates.
      */
-    private class GroupedNode(
+    internal class GroupedNode(
         override val type: IElementType,
         override val children: List<ASTNode>
     ) : ASTNode {

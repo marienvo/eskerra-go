@@ -3,6 +3,7 @@ package com.eskerra.go.perf
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.eskerra.go.core.model.NoteId
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -38,6 +39,42 @@ class LongNoteflowTest : NoteflowPerfTest() {
             }.maxOf { it.changes.size }
         }
         assertTrue("Home changed the picture $worst times", worst in 1..MAX_CHANGES)
+    }
+
+    @Test
+    fun homeKeepsItsPlaceAfterANoteAndANewNoteflowStartsAtTheTop() = withApp { activity ->
+        val hub = hubViewModel(activity)
+        activity.runOnUiThread { hub.selectHub(flow(SyntheticNoteflowVault.LONG_LISTS)) }
+        Thread.sleep(IDLE_MS)
+        repeat(3) {
+            node("a scrollable list") { it.isScrollable }
+                .performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+            Thread.sleep(IDLE_MS)
+        }
+        assertFalse("Home did not scroll", isOnScreen("Daily, unfinished"))
+        FrameRecorder(activity).use { recorder ->
+            val before = recorder.capture()
+            val link = node("a link in the noteflow") {
+                // Compose exposes a link inside a text as a bare clickable child.
+                it.isClickable &&
+                    !it.isEditable &&
+                    it.childCount == 0 &&
+                    it.contentDescription == null &&
+                    it.text == null
+            }
+            check(link.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            Thread.sleep(IDLE_MS)
+            val away = recorder.changedPercent(before, recorder.capture())
+            activity.runOnUiThread { activity.onBackPressedDispatcher.onBackPressed() }
+            Thread.sleep(IDLE_MS)
+            val back = recorder.changedPercent(before, recorder.capture())
+            assertTrue("The note did not open", away > 1.0)
+            assertTrue("Home moved: $back% differs", back < 0.1)
+        }
+
+        activity.runOnUiThread { hub.selectHub(flow("Bravo")) }
+        Thread.sleep(IDLE_MS)
+        assertTrue("The other noteflow is not at its top", isOnScreen("Daily, unfinished"))
     }
 
     private fun flow(name: String) = NoteId(SyntheticNoteflowVault.flowPath(name))

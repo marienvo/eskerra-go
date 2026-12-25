@@ -52,7 +52,7 @@ internal class FrameRecorder(private val activity: Activity) : AutoCloseable {
         return Recording(changes, samples)
     }
 
-    private fun capture(): Bitmap {
+    fun capture(): Bitmap {
         val bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
         if (activity.window.peekDecorView()?.isAttachedToWindow != true) return bitmap
         val done = CountDownLatch(1)
@@ -73,7 +73,7 @@ internal class FrameRecorder(private val activity: Activity) : AutoCloseable {
         return bitmap
     }
 
-    private fun changedPercent(a: Bitmap, b: Bitmap): Double {
+    fun changedPercent(a: Bitmap, b: Bitmap): Double {
         val left = IntArray(WIDTH * HEIGHT).also { a.getPixels(it, 0, WIDTH, 0, 0, WIDTH, HEIGHT) }
         val right = IntArray(WIDTH * HEIGHT).also { b.getPixels(it, 0, WIDTH, 0, 0, WIDTH, HEIGHT) }
         return left.indices.count { left[it] != right[it] } * 100.0 / left.size

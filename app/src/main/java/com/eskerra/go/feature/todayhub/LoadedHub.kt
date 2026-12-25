@@ -3,7 +3,7 @@ package com.eskerra.go.feature.todayhub
 import com.eskerra.go.core.todayhub.TodayHubData
 import com.eskerra.go.core.todayhub.TodayHubLabels
 import com.eskerra.go.core.todayhub.TodayHubNavigation
-import com.eskerra.go.core.todayhub.TodayHubRow
+import com.eskerra.go.core.todayhub.TodayHubSnapshot
 import com.eskerra.go.core.todayhub.TodayHubWeeks
 import kotlinx.datetime.LocalDate
 
@@ -14,12 +14,13 @@ private const val PROGRESS_CELL_WEIGHT = 1
 internal data class LoadedHub(
     val data: TodayHubData,
     val navigableStems: List<String>,
-    val selectedStem: String
+    val selectedStem: String,
+    val intro: HubMarkdown
 ) {
     fun toContent(
         today: LocalDate,
         rowLoading: Boolean,
-        row: TodayHubRow?
+        prepared: PreparedRow?
     ): TodayHubUiState.Content? {
         val weekStart = TodayHubWeeks.parseRowStem(selectedStem) ?: return null
         return TodayHubUiState.Content(
@@ -40,9 +41,22 @@ internal data class LoadedHub(
                 cellPx = PROGRESS_CELL_WEIGHT,
                 gapPx = 0
             ),
-            row = row,
+            row = prepared?.row,
             rowLoading = rowLoading,
-            datedLinks = data.datedLinks
+            datedLinks = data.datedLinks,
+            intro = intro,
+            columns = prepared?.columns.orEmpty()
         )
     }
+
+    fun toSnapshot(content: TodayHubUiState.Content) = TodayHubSnapshot(
+        hubs = content.hubs,
+        activeHubId = content.activeHubId,
+        settings = data.settings,
+        introMarkdown = content.introMarkdown,
+        availableWeekStems = data.availableWeekStems,
+        selectedWeekStem = content.selectedWeekStem,
+        row = content.row,
+        datedLinks = content.datedLinks
+    )
 }

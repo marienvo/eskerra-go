@@ -1,6 +1,5 @@
 package com.eskerra.go.app
 
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -11,9 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -33,10 +30,13 @@ import com.eskerra.go.feature.inbox.InboxScreen
 import com.eskerra.go.feature.inbox.InboxUiState
 import com.eskerra.go.feature.inbox.InboxViewModel
 import com.eskerra.go.feature.sync.AppSyncViewModel
-import com.eskerra.go.feature.todayhub.TodayHubBody
+import com.eskerra.go.feature.todayhub.TodayHubActions
 import com.eskerra.go.feature.todayhub.TodayHubUiState
 import com.eskerra.go.feature.todayhub.TodayHubViewModel
+import com.eskerra.go.feature.todayhub.rememberTodayHubRenderers
+import com.eskerra.go.feature.todayhub.todayHubItems
 import com.eskerra.go.ui.markdown.AmbiguousWikiLinkSheet
+import com.eskerra.go.ui.markdown.VaultLinkActions
 import java.io.File
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.map
@@ -159,6 +159,32 @@ internal fun AppInboxRoute(
         }
     }
 
+    val openNote: (NoteId) -> Unit = { noteId ->
+        noteOpenGate.openNoteWithWarmBudget(
+            scope,
+            warmNote,
+            currentConfig,
+            filesDir,
+            navController,
+            noteId
+        )
+    }
+    val hubRenderers = rememberTodayHubRenderers(
+        state = todayHubState,
+        workspaceRoot = workspaceRoot,
+        links = VaultLinkActions(
+            onOpenInternalNote = openNote,
+            onOpenExternalUrl = { url -> openExternalUrl(context, url) },
+            onAmbiguousWikiLink = { candidates, _ -> ambiguousCandidates = candidates },
+            onNoteNotFound = { message -> showNoteNotFoundToast(context, message) }
+        )
+    )
+    val hubActions = TodayHubActions(
+        onPreviousWeek = todayHubViewModel::previousWeek,
+        onNextWeek = todayHubViewModel::nextWeek,
+        onRetry = todayHubViewModel::retry
+    )
+
     InboxScreen(
         state = inboxState,
         todayHubState = todayHubState,
@@ -168,44 +194,13 @@ internal fun AppInboxRoute(
         isSyncing = pullRefreshing,
         onPullToRefreshSync = appSyncViewModel::syncFromPull,
         onRetry = inboxViewModel::refresh,
-        onNoteClick = { noteId: NoteId ->
-            noteOpenGate.openNoteWithWarmBudget(
-                scope,
-                warmNote,
-                currentConfig,
-                filesDir,
-                navController,
-                noteId
-            )
-        },
+        onNoteClick = openNote,
         onAvatarClick = inboxViewModel::toggleSelection,
         onClearSelection = inboxViewModel::clearSelection,
         onDeleteSelected = inboxViewModel::deleteSelected,
         onSnoozeSelected = inboxViewModel::snoozeSelected,
         scrollToTopSignal = scrollResetSignal,
-        todayHubBody = {
-            TodayHubBody(
-                state = todayHubState,
-                onPreviousWeek = todayHubViewModel::previousWeek,
-                onNextWeek = todayHubViewModel::nextWeek,
-                onRetry = todayHubViewModel::retry,
-                onOpenInternalNote = { targetId ->
-                    noteOpenGate.openNoteWithWarmBudget(
-                        scope,
-                        warmNote,
-                        currentConfig,
-                        filesDir,
-                        navController,
-                        targetId
-                    )
-                },
-                onOpenExternalUrl = { url -> openExternalUrl(context, url) },
-                onAmbiguousWikiLink = { candidates, _ -> ambiguousCandidates = candidates },
-                onNoteNotFound = { message -> showNoteNotFoundToast(context, message) },
-                workspaceRoot = workspaceRoot,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-            )
-        }
+        todayHubItems = { todayHubItems(todayHubState, hubRenderers, hubActions) }
     )
 
     val registry = (todayHubState as? TodayHubUiState.Content)?.registry
@@ -215,14 +210,7 @@ internal fun AppInboxRoute(
             registry = registry,
             onPickNote = { picked ->
                 ambiguousCandidates = null
-                noteOpenGate.openNoteWithWarmBudget(
-                    scope,
-                    warmNote,
-                    currentConfig,
-                    filesDir,
-                    navController,
-                    picked
-                )
+                openNote(picked)
             },
             onDismiss = { ambiguousCandidates = null }
         )
