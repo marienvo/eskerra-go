@@ -18,7 +18,7 @@ sealed interface NoteReaderUiState {
         /**
          * [bodyMarkdown] pre-parsed off the main thread before this state is published, so title and
          * body always reach the screen in the same frame — never title-first, never an empty flash on
-         * a warm hit. [com.eskerra.go.ui.markdown.VaultMarkdownView] renders it directly instead of
+         * a warm hit. The reader renders it directly instead of
          * re-deriving it from the shared parse cache.
          */
         val preparedBody: PreparedMarkdown,

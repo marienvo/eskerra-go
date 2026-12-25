@@ -2,26 +2,35 @@ package com.eskerra.go.feature.todayhub
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.eskerra.go.core.markdown.VaultReadonlyLink
 import com.eskerra.go.core.model.NoteId
-import com.eskerra.go.core.model.NoteRegistry
 import com.eskerra.go.core.todayhub.TodayHubWeeks
 import com.eskerra.go.ui.DateNavigationBar
-import com.eskerra.go.ui.markdown.VaultMarkdownView
+import com.eskerra.go.ui.markdown.VaultLinkActions
+import com.eskerra.go.ui.markdown.VaultMarkdownRenderer
+import com.eskerra.go.ui.markdown.rememberVaultMarkdownRenderer
 import com.eskerra.go.ui.theme.EskerraHeadingH1
 import java.io.File
 
@@ -46,129 +55,149 @@ fun TodayHubHeader(
     )
 }
 
-/**
- * Home screen body below the inbox list (spec §11): week selector, hub intro, and week columns.
- * Renders inline loading/empty/error states when the hub isn't ready. Top chrome lives in
- * [TodayHubHeader]; parent owns scroll.
- */
+/** What the hub part of Home can ask for. */
+@Immutable
+data class TodayHubActions(
+    val onPreviousWeek: () -> Unit,
+    val onNextWeek: () -> Unit,
+    val onRetry: () -> Unit
+)
+
+/** Draws the hub's texts: the intro belongs to the hub's marker, the columns to the week note. */
+@Immutable
+class TodayHubRenderers internal constructor(
+    internal val intro: VaultMarkdownRenderer,
+    internal val columns: VaultMarkdownRenderer
+)
+
+/** The renderers for [state], or null while there is no hub to draw. */
 @Composable
-fun TodayHubBody(
+fun rememberTodayHubRenderers(
     state: TodayHubUiState,
-    onPreviousWeek: () -> Unit,
-    onNextWeek: () -> Unit,
-    onRetry: () -> Unit,
-    onOpenInternalNote: (NoteId) -> Unit,
-    onOpenExternalUrl: (String) -> Unit,
-    onAmbiguousWikiLink: (List<NoteId>, String) -> Unit,
-    onNoteNotFound: (String) -> Unit = {},
-    workspaceRoot: File? = null,
-    modifier: Modifier = Modifier
+    workspaceRoot: File?,
+    links: VaultLinkActions
+): TodayHubRenderers? {
+    val content = state as? TodayHubUiState.Content ?: return null
+    val intro = rememberVaultMarkdownRenderer(
+        registry = content.registry,
+        sourceNoteId = content.activeHubId,
+        workspaceRoot = workspaceRoot,
+        actions = links
+    )
+    val columns = rememberVaultMarkdownRenderer(
+        registry = content.registry,
+        sourceNoteId = content.row?.rowNoteId,
+        workspaceRoot = workspaceRoot,
+        actions = links,
+        preserveLineBreaks = true
+    )
+    return remember(intro, columns) { TodayHubRenderers(intro, columns) }
+}
+
+/** Home's scroll position. It belongs to one hub: another hub starts at the top, in one frame. */
+@Composable
+fun rememberHomeListState(state: TodayHubUiState): LazyListState {
+    val hubId = (state as? TodayHubUiState.Content)?.activeHubId?.value
+    return rememberSaveable(hubId, saver = LazyListState.Saver) { LazyListState() }
+}
+
+/**
+ * Home below the inbox list (spec §11): hub intro, week selector, and week columns, or an inline
+ * loading/empty/error state when the hub isn't ready. Top chrome lives in [TodayHubHeader].
+ *
+ * Every block of text is an item of its own, so opening Home costs what is on screen and not what
+ * the noteflow holds. All of it is parsed already ([HubMarkdown]), so nothing pops in.
+ */
+fun LazyListScope.todayHubItems(
+    state: TodayHubUiState,
+    renderers: TodayHubRenderers?,
+    actions: TodayHubActions
 ) {
     when (state) {
-        TodayHubUiState.Loading -> InlineStatusMessage(
-            spinner = true,
-            body = "Loading vault…",
-            modifier = modifier
-        )
-        TodayHubUiState.Empty -> InlineStatusMessage(
-            spinner = false,
-            body = "Open search to browse notes in this vault.",
-            modifier = modifier
-        )
-        is TodayHubUiState.Error -> InlineStatusMessage(
-            spinner = false,
-            body = state.message,
-            onRetry = onRetry,
-            modifier = modifier
-        )
-        is TodayHubUiState.Content -> TodayHubBodyContent(
-            state = state,
-            onPreviousWeek = onPreviousWeek,
-            onNextWeek = onNextWeek,
-            onOpenInternalNote = onOpenInternalNote,
-            onOpenExternalUrl = onOpenExternalUrl,
-            onAmbiguousWikiLink = onAmbiguousWikiLink,
-            onNoteNotFound = onNoteNotFound,
-            workspaceRoot = workspaceRoot,
-            modifier = modifier
-        )
+        TodayHubUiState.Loading -> item(key = "hub-status") {
+            InlineStatusMessage(spinner = true, body = "Loading vault…")
+        }
+        TodayHubUiState.Empty -> item(key = "hub-status") {
+            InlineStatusMessage(
+                spinner = false,
+                body = "Open search to browse notes in this vault."
+            )
+        }
+        is TodayHubUiState.Error -> item(key = "hub-status") {
+            InlineStatusMessage(
+                spinner = false,
+                body = state.message,
+                onRetry = actions.onRetry
+            )
+        }
+        is TodayHubUiState.Content -> if (renderers != null) {
+            hubContentItems(state, renderers, actions)
+        }
     }
 }
 
-@Composable
-private fun TodayHubBodyContent(
+private fun LazyListScope.hubContentItems(
     state: TodayHubUiState.Content,
-    onPreviousWeek: () -> Unit,
-    onNextWeek: () -> Unit,
-    onOpenInternalNote: (NoteId) -> Unit,
-    onOpenExternalUrl: (String) -> Unit,
-    onAmbiguousWikiLink: (List<NoteId>, String) -> Unit,
-    onNoteNotFound: (String) -> Unit,
-    workspaceRoot: File?,
-    modifier: Modifier = Modifier
+    renderers: TodayHubRenderers,
+    actions: TodayHubActions
 ) {
-    Column(modifier = modifier.fillMaxWidth()) {
-        if (state.introMarkdown.isNotBlank()) {
-            VaultMarkdownView(
-                markdown = state.introMarkdown,
-                registry = state.registry,
-                indexStatus = VaultReadonlyLink.IndexStatus.READY,
-                onOpenInternalNote = onOpenInternalNote,
-                onOpenExternalUrl = onOpenExternalUrl,
-                onAmbiguousWikiLink = onAmbiguousWikiLink,
-                workspaceRoot = workspaceRoot,
-                sourceNoteId = state.activeHubId,
-                onNoteNotFound = onNoteNotFound,
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+    item(key = "hub-top") { Spacer(Modifier.height(8.dp)) }
+    markdownItems("intro", state.intro, renderers.intro)
+    item(key = "hub-week") {
+        Column(Modifier.padding(horizontal = 16.dp)) {
+            DateNavigationBar(
+                previousDescription = "Previous week",
+                nextDescription = "Next week",
+                label = state.weekRangeLabel,
+                canGoPrev = state.canGoPrev,
+                canGoNext = state.canGoNext,
+                onPrevious = actions.onPreviousWeek,
+                onNext = actions.onNextWeek
             )
-        }
-        DateNavigationBar(
-            previousDescription = "Previous week",
-            nextDescription = "Next week",
-            label = state.weekRangeLabel,
-            canGoPrev = state.canGoPrev,
-            canGoNext = state.canGoNext,
-            onPrevious = onPreviousWeek,
-            onNext = onNextWeek
-        )
-
-        if (state.rowLoading) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-                horizontalArrangement = Arrangement.Center
-            ) {
-                CircularProgressIndicator()
+            if (state.rowLoading) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    CircularProgressIndicator()
+                }
             }
         }
-
-        state.columnHeaders.forEachIndexed { index, header ->
-            HubColumn(
+    }
+    state.columnHeaders.forEachIndexed { index, header ->
+        val body = state.columns.getOrNull(index) ?: HubMarkdown.EMPTY
+        item(key = "hub-column-$index", contentType = "hub-column") {
+            HubColumnHeader(
                 header = header,
                 progressSegments = if (index == 0) state.progressSegments else emptyList(),
-                body = state.row?.columns?.getOrNull(index).orEmpty(),
-                rowNoteId = state.row?.rowNoteId,
-                registry = state.registry,
-                onOpenInternalNote = onOpenInternalNote,
-                onOpenExternalUrl = onOpenExternalUrl,
-                onAmbiguousWikiLink = onAmbiguousWikiLink,
-                onNoteNotFound = onNoteNotFound,
-                workspaceRoot = workspaceRoot
+                empty = body.source.isBlank()
             )
         }
+        markdownItems("${state.selectedWeekStem}-$index", body, renderers.columns)
+    }
+    item(key = "hub-bottom") { Spacer(Modifier.height(8.dp)) }
+}
+
+private fun LazyListScope.markdownItems(
+    name: String,
+    markdown: HubMarkdown,
+    renderer: VaultMarkdownRenderer
+) = itemsIndexed(
+    items = markdown.blocks,
+    key = { index, _ -> "hub-text-$name-$index" },
+    contentType = { _, _ -> "hub-text" }
+) { index, block ->
+    Box(Modifier.padding(horizontal = 16.dp).padding(top = if (index == 0) 8.dp else 0.dp)) {
+        renderer.Block(block)
     }
 }
 
 @Composable
-private fun InlineStatusMessage(
-    spinner: Boolean,
-    body: String,
-    onRetry: (() -> Unit)? = null,
-    modifier: Modifier = Modifier
-) {
+private fun InlineStatusMessage(spinner: Boolean, body: String, onRetry: (() -> Unit)? = null) {
     Column(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 16.dp),
+            .padding(horizontal = 16.dp, vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         if (spinner) {
@@ -216,19 +245,12 @@ private fun HubHeader(folderLabel: String, onClick: (() -> Unit)?, modifier: Mod
 }
 
 @Composable
-private fun HubColumn(
+private fun HubColumnHeader(
     header: String,
     progressSegments: List<TodayHubWeeks.ProgressSegment>,
-    body: String,
-    rowNoteId: NoteId?,
-    registry: NoteRegistry,
-    onOpenInternalNote: (NoteId) -> Unit,
-    onOpenExternalUrl: (String) -> Unit,
-    onAmbiguousWikiLink: (List<NoteId>, String) -> Unit,
-    onNoteNotFound: (String) -> Unit,
-    workspaceRoot: File?
+    empty: Boolean
 ) {
-    Column(modifier = Modifier.fillMaxWidth().padding(top = 20.dp)) {
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 20.dp)) {
         Text(
             text = header,
             style = MaterialTheme.typography.titleMedium,
@@ -241,26 +263,12 @@ private fun HubColumn(
                 modifier = Modifier.padding(top = 8.dp)
             )
         }
-        if (body.isBlank()) {
+        if (empty) {
             Text(
                 text = "—",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 8.dp)
-            )
-        } else {
-            VaultMarkdownView(
-                markdown = body,
-                registry = registry,
-                indexStatus = VaultReadonlyLink.IndexStatus.READY,
-                onOpenInternalNote = onOpenInternalNote,
-                onOpenExternalUrl = onOpenExternalUrl,
-                onAmbiguousWikiLink = onAmbiguousWikiLink,
-                workspaceRoot = workspaceRoot,
-                sourceNoteId = rowNoteId,
-                preserveLineBreaks = true,
-                onNoteNotFound = onNoteNotFound,
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
             )
         }
     }

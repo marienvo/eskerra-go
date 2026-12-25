@@ -13,8 +13,8 @@ import com.mikepenz.markdown.model.MarkdownTypography
 import com.mikepenz.markdown.model.markdownAnimations
 
 /**
- * Renders one [PreparedSegment] — shared by [VaultMarkdownView] (a whole note's segments in one
- * `Column`) and [com.eskerra.go.feature.note.NoteScreen]'s lazy reader (each segment its own
+ * Renders one [PreparedSegment] — shared by [VaultMarkdownRenderer] (the texts of Home) and
+ * [com.eskerra.go.feature.note.NoteScreen]'s lazy reader (each segment its own
  * `LazyColumn` item, after [com.eskerra.go.core.markdown.LazyNoteBlocks] has split a note's long
  * runs into smaller segments). Kept in one place so both call the exact same
  * `Markdown(state, colors, typography, annotator, components, modifier)` — the call already proven

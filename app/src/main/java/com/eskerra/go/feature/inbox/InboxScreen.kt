@@ -16,8 +16,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -55,6 +55,7 @@ import com.eskerra.go.core.model.NoteId
 import com.eskerra.go.core.model.NoteSummary
 import com.eskerra.go.feature.todayhub.TodayHubUiState
 import com.eskerra.go.feature.todayhub.WorkspaceHeaderBar
+import com.eskerra.go.feature.todayhub.rememberHomeListState
 import com.eskerra.go.ui.DatedFolderLinks
 import com.eskerra.go.ui.markdown.VaultMarkdownTokens
 import com.eskerra.go.ui.theme.EskerraChromeTokens
@@ -95,10 +96,10 @@ fun InboxScreen(
     onSnoozeSelected: (LocalDate) -> Unit = {},
     scrollToTopSignal: Int = 0,
     modifier: Modifier = Modifier,
-    todayHubBody: (@Composable () -> Unit)? = null
+    todayHubItems: LazyListScope.() -> Unit = {}
 ) {
     val hasSelection = selectedNoteIds.isNotEmpty()
-    val listState = rememberLazyListState()
+    val listState = rememberHomeListState(todayHubState)
     val pullRefreshState = rememberPullToRefreshState()
     val chrome = LocalShellChromeInsets.current
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -240,12 +241,8 @@ fun InboxScreen(
                 }
             }
 
-            val showTodayHub = todayHubBody != null &&
-                (state !is InboxUiState.Loading || todayHubState is TodayHubUiState.Content)
-            if (showTodayHub) {
-                item {
-                    todayHubBody?.invoke()
-                }
+            if (state !is InboxUiState.Loading || todayHubState is TodayHubUiState.Content) {
+                todayHubItems()
             }
         }
     }
