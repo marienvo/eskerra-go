@@ -29,4 +29,13 @@ class DatedNoteDoneTest {
     fun leavesASetextTitleAlone() {
         assertNull(done("Journal\n=======\nBody"))
     }
+
+    @Test
+    fun keepsAByteOrderMarkFirst() {
+        assertEquals("\uFEFF# T \u2705\n", DatedNoteDone.apply("\uFEFF# T\n", "s"))
+        assertEquals(
+            "\uFEFF---\na: 1\n---\n# s \u2705\n\nbody",
+            DatedNoteDone.apply("\uFEFF---\na: 1\n---\nbody", "s")
+        )
+    }
 }
