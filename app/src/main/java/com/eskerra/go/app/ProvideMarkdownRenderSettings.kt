@@ -10,9 +10,11 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.eskerra.go.core.model.MarkdownRenderSettings
 import com.eskerra.go.core.model.WorkspaceConfig
+import com.eskerra.go.core.repository.LinkPreviewRepository
 import com.eskerra.go.core.repository.MarkdownRenderSettingsRepository
 import com.eskerra.go.data.notes.FileNoteCardSource
 import com.eskerra.go.data.workspace.WorkspacePaths
+import com.eskerra.go.ui.markdown.LocalLinkPreviewRepository
 import com.eskerra.go.ui.markdown.LocalMarkdownRenderSettings
 import com.eskerra.go.ui.markdown.LocalNoteCardSource
 import java.io.File
@@ -24,21 +26,24 @@ internal fun ProvideMarkdownRenderSettings(
     repository: MarkdownRenderSettingsRepository,
     config: WorkspaceConfig,
     filesDir: File,
+    linkPreviews: LinkPreviewRepository?,
     content: @Composable () -> Unit
 ) {
-    var settings by remember { mutableStateOf(MarkdownRenderSettings()) }
+    var loaded by remember(config) { mutableStateOf<MarkdownRenderSettings?>(null) }
     val scope = rememberCoroutineScope()
     LifecycleResumeEffect(config, repository) {
         val job = scope.launch {
             WorkspacePaths.resolve(filesDir, config.relativePath).getOrNull()?.let {
-                settings = repository.load(it)
+                loaded = repository.load(it)
             }
         }
         onPauseOrDispose { job.cancel() }
     }
     val cards = remember(config, filesDir) { FileNoteCardSource(config, filesDir) }
     CompositionLocalProvider(
-        LocalMarkdownRenderSettings provides settings,
+        LocalMarkdownRenderSettings provides (loaded ?: MarkdownRenderSettings()),
+        // Held back until the settings are read, so a disabled vault never fetches anything.
+        LocalLinkPreviewRepository provides linkPreviews.takeIf { loaded != null },
         LocalNoteCardSource provides cards,
         content = content
     )

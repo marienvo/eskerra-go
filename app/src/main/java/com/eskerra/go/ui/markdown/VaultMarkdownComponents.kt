@@ -43,7 +43,13 @@ fun vaultMarkdownComponents(workspaceRoot: File?, sourceNoteId: NoteId?): Markdo
             if (model.text().trim() == VaultMarkdownPreprocess.TODAY_SECTION_MARKER) {
                 TodaySectionDivider()
             } else {
-                EskerraText(model.content, model.node, model.typography.paragraph, decorator)
+                EskerraParagraph(
+                    model.content,
+                    model.node,
+                    model.typography.paragraph,
+                    decorator,
+                    settings
+                )
             }
         },
         heading1 = { Heading(it, it.typography.h1, decorator) },

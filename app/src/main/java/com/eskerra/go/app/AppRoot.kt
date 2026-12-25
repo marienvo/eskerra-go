@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.eskerra.go.core.repository.ActiveTodayHubStore
 import com.eskerra.go.core.repository.BootCacheStore
+import com.eskerra.go.core.repository.LinkPreviewRepository
 import com.eskerra.go.core.repository.MarkdownRenderSettingsRepository
 import com.eskerra.go.core.repository.SyncStateRepository
 import com.eskerra.go.core.repository.TodayHubSnapshotStore
@@ -82,6 +83,7 @@ fun AppRoot(
     parsedMarkdownCache: ParsedMarkdownCache,
     renderSettingsRepository: MarkdownRenderSettingsRepository =
         remember { FileMarkdownRenderSettingsRepository() },
+    linkPreviewRepository: LinkPreviewRepository? = null,
     loadInboxSummaries: LoadInboxSummariesCached,
     loadNoteForReading: LoadNoteForReading,
     notePrefetchScheduler: NotePrefetchScheduler,
@@ -198,7 +200,8 @@ fun AppRoot(
                     is AppGateState.Ready -> ProvideMarkdownRenderSettings(
                         renderSettingsRepository,
                         gate.config,
-                        filesDir
+                        filesDir,
+                        linkPreviewRepository
                     ) {
                         App(
                             config = gate.config,
