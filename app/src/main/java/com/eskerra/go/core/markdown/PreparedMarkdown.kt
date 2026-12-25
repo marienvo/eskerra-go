@@ -24,6 +24,10 @@ sealed interface PreparedSegment {
         val title: String,
         val body: State?
     ) : PreparedSegment
+
+    /** A linked note in an index note; [fallback] is its line as ordinary markdown. */
+    data class IndexCard(val inner: String, val layout: IndexNotes.Layout, val fallback: State) :
+        PreparedSegment
 }
 
 /**
@@ -40,13 +44,34 @@ suspend fun prepareVaultMarkdown(
     preprocessWikiLinks: Boolean = true
 ): PreparedMarkdown {
     val split = VaultMarkdownPreprocess.splitYamlFrontmatter(markdown)
-    val isolated = VaultMarkdownPreprocess.isolateTodaySectionMarkers(split.body)
+    val layout = IndexNotes.layoutOf(split.frontmatter).takeIf { preprocessWikiLinks }
+    val parts = layout?.let { IndexNotes.split(split.body) }
+        ?: listOf(IndexNotes.Part.Text(split.body))
+    val segments = parts.flatMap { part ->
+        when (part) {
+            is IndexNotes.Part.Text -> textSegments(part.markdown, preprocessWikiLinks)
+            is IndexNotes.Part.Card -> {
+                val line = VaultMarkdownPreprocess.preprocessVaultReadonlyMarkdownBody(part.line)
+                listOf(
+                    PreparedSegment.IndexCard(part.inner, checkNotNull(layout), parseMarkdown(line))
+                )
+            }
+        }
+    }
+    return PreparedMarkdown(segments)
+}
+
+private suspend fun textSegments(
+    text: String,
+    preprocessWikiLinks: Boolean
+): List<PreparedSegment> {
+    val isolated = VaultMarkdownPreprocess.isolateTodaySectionMarkers(text)
     val body = if (preprocessWikiLinks) {
         VaultMarkdownPreprocess.preprocessVaultReadonlyMarkdownBody(isolated)
     } else {
         isolated
     }
-    val segments = CalloutBlocks.segment(body).map { segment ->
+    return CalloutBlocks.segment(body).map { segment ->
         when (segment) {
             is CalloutBlocks.Segment.Markdown ->
                 PreparedSegment.Markdown(parseMarkdown(segment.text))
@@ -59,7 +84,6 @@ suspend fun prepareVaultMarkdown(
                 )
         }
     }
-    return PreparedMarkdown(segments)
 }
 
 /** Parses a single markdown run into a renderer [State] (off the main thread; matches library defaults). */

@@ -37,6 +37,7 @@ import com.eskerra.go.feature.todayhub.WorkspaceHeaderBar
 import com.eskerra.go.feature.todayhub.workspaceHeaderTopPadding
 import com.eskerra.go.ui.DateNavigationBar
 import com.eskerra.go.ui.DatedFolderLinks
+import com.eskerra.go.ui.markdown.IndexCard
 import com.eskerra.go.ui.markdown.VaultMarkdownAnnotator
 import com.eskerra.go.ui.markdown.VaultMarkdownSegmentContent
 import com.eskerra.go.ui.markdown.vaultMarkdownComponents
@@ -263,7 +264,10 @@ private fun NoteReaderContent(
                 typography = typography,
                 annotator = annotator,
                 components = components,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                indexCard = { segment, line ->
+                    IndexCard(segment, registry, onOpenInternalNote, line)
+                }
             )
         }
         if (canEdit) {

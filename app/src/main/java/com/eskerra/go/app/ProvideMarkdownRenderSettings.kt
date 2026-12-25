@@ -11,8 +11,10 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.eskerra.go.core.model.MarkdownRenderSettings
 import com.eskerra.go.core.model.WorkspaceConfig
 import com.eskerra.go.core.repository.MarkdownRenderSettingsRepository
+import com.eskerra.go.data.notes.FileNoteCardSource
 import com.eskerra.go.data.workspace.WorkspacePaths
 import com.eskerra.go.ui.markdown.LocalMarkdownRenderSettings
+import com.eskerra.go.ui.markdown.LocalNoteCardSource
 import java.io.File
 import kotlinx.coroutines.launch
 
@@ -34,5 +36,10 @@ internal fun ProvideMarkdownRenderSettings(
         }
         onPauseOrDispose { job.cancel() }
     }
-    CompositionLocalProvider(LocalMarkdownRenderSettings provides settings, content = content)
+    val cards = remember(config, filesDir) { FileNoteCardSource(config, filesDir) }
+    CompositionLocalProvider(
+        LocalMarkdownRenderSettings provides settings,
+        LocalNoteCardSource provides cards,
+        content = content
+    )
 }

@@ -54,6 +54,9 @@ fun InboxDetailMarkdownView(markdown: String, modifier: Modifier = Modifier) {
                     modifier = Modifier.fillMaxWidth()
                 )
 
+                // Only produced when wiki links are preprocessed, which this view does not do.
+                is PreparedSegment.IndexCard -> Unit
+
                 is PreparedSegment.Callout -> CalloutCard(
                     resolved = segment.resolved,
                     title = segment.title,
