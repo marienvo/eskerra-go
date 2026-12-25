@@ -6,11 +6,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.eskerra.go.core.markdown.CalloutHeader
 import com.eskerra.go.core.model.NoteId
@@ -72,11 +70,12 @@ internal fun CalloutCardContent(
             .padding(start = 12.dp, top = 10.dp, end = 12.dp, bottom = 10.dp)
     ) {
         Column {
-            Text(
-                text = title,
-                color = accent,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(bottom = if (body == null) 0.dp else 6.dp)
+            CalloutTitle(
+                resolved = resolved,
+                title = title,
+                accent = accent,
+                annotator = annotator,
+                bottomPadding = if (body == null) 0.dp else 6.dp
             )
             if (body != null) {
                 Markdown(

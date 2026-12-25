@@ -38,6 +38,7 @@ fun vaultMarkdownComponents(workspaceRoot: File?, sourceNoteId: NoteId?): Markdo
             )
         },
         checkbox = { model -> TaskCheckbox(model) },
+        table = { model -> VaultMarkdownTable(model, decorator) },
         paragraph = { model ->
             if (model.text().trim() == VaultMarkdownPreprocess.TODAY_SECTION_MARKER) {
                 TodaySectionDivider()
