@@ -1,10 +1,13 @@
 package com.eskerra.go.data.notes
 
 import com.eskerra.go.core.inbox.DatedNoteDone
+import com.eskerra.go.core.inbox.TokenStrike
 import com.eskerra.go.core.model.NotePath
 import com.eskerra.go.core.model.NoteSummary
+import com.eskerra.go.core.model.NoteToken
 import com.eskerra.go.core.model.WorkspaceConfig
 import com.eskerra.go.core.repository.InboxDoneRepository
+import com.eskerra.go.core.repository.NoteDoneRequest
 import com.eskerra.go.data.git.GitSyncMutex
 import com.eskerra.go.data.workspace.WorkspacePaths
 import java.io.File
@@ -21,16 +24,28 @@ class FileInboxDoneRepository(private val syncMutex: GitSyncMutex) : InboxDoneRe
     override suspend fun markDone(
         config: WorkspaceConfig,
         filesDir: File,
-        dated: NoteSummary
-    ): Result<Unit> = rewrite(config, filesDir, dated.id.value) { target, original ->
-        require(
-            target.lastModified() == dated.lastModifiedEpochMillis &&
-                target.length() == dated.sizeBytes
-        ) { "Note changed since it appeared in the inbox" }
-        requireNotNull(DatedNoteDone.apply(original, dated.fileName.removeSuffix(".md"))) {
-            "Title cannot be marked"
-        }
+        request: NoteDoneRequest
+    ): Result<List<NoteToken>> {
+        var unresolved = emptyList<NoteToken>()
+        return rewrite(config, filesDir, request.noteId.value) { target, original ->
+            request.dated?.let {
+                require(target.isRevision(it)) { "Note changed since it appeared in the inbox" }
+            }
+            val struck = TokenStrike.apply(
+                original,
+                request.tokens,
+                unchanged = request.listed?.let { target.isRevision(it) } == true
+            )
+            unresolved = struck.unresolved
+            val dated = request.dated ?: return@rewrite struck.markdown
+            requireNotNull(
+                DatedNoteDone.apply(struck.markdown, dated.fileName.removeSuffix(".md"))
+            ) { "Title cannot be marked" }
+        }.map { unresolved }
     }
+
+    private fun File.isRevision(note: NoteSummary) =
+        lastModified() == note.lastModifiedEpochMillis && length() == note.sizeBytes
 
     private suspend fun rewrite(
         config: WorkspaceConfig,

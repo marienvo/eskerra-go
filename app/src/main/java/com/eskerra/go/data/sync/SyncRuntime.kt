@@ -17,9 +17,11 @@ import com.eskerra.go.data.credentials.AndroidKeystoreTokenCipher
 import com.eskerra.go.data.credentials.CredentialStore
 import com.eskerra.go.data.credentials.EncryptedCredentialStore
 import com.eskerra.go.data.git.GitSyncMutex
+import com.eskerra.go.data.git.JGitNoteCommitTimes
 import com.eskerra.go.data.git.JGitRemoteSyncRepository
 import com.eskerra.go.data.git.JGitWorkspaceRepository
 import com.eskerra.go.data.notes.CoalescingNoteRegistryRepository
+import com.eskerra.go.data.notes.CommitTimeNoteRegistryRepository
 import com.eskerra.go.data.notes.FileNoteContentRepository
 import com.eskerra.go.data.notes.FileNoteRegistryRepository
 import com.eskerra.go.data.notes.FileNoteRegistrySnapshotStore
@@ -97,7 +99,12 @@ class SyncRuntime(
 
             val fileNoteRegistryRepository = FileNoteRegistryRepository()
             val noteRegistryRepository =
-                CoalescingNoteRegistryRepository(fileNoteRegistryRepository)
+                CoalescingNoteRegistryRepository(
+                    CommitTimeNoteRegistryRepository(
+                        fileNoteRegistryRepository,
+                        JGitNoteCommitTimes()
+                    )
+                )
             val noteRegistryCache = NoteRegistryCache(
                 repository = noteRegistryRepository,
                 snapshotStore = FileNoteRegistrySnapshotStore()

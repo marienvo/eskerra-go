@@ -19,6 +19,7 @@ internal object SnapshotNoteJsonCodec {
     private const val SNOOZED_UNTIL_TOKEN = ",\"snoozedUntilEpochMillis\":"
     private const val SIZE_BYTES_TOKEN = ",\"sizeBytes\":"
     private const val DERIVED_VERSION_TOKEN = ",\"derivedVersion\":"
+    private const val COMMITTED_AT_TOKEN = ",\"committedAtEpochMillis\":"
     private const val TOKENS_TOKEN = ",\"tokens\":["
 
     fun readFingerprint(raw: String): GateFingerprint =
@@ -71,6 +72,9 @@ internal object SnapshotNoteJsonCodec {
         append(SNOOZED_UNTIL_TOKEN).append(summary.snoozedUntilEpochMillis)
         summary.inboxContentSha256?.let { append(INBOX_HASH_TOKEN).append(escape(it)).append('"') }
         append(DERIVED_VERSION_TOKEN).append(summary.derivedVersion)
+        if (summary.committedAtEpochMillis > 0L) {
+            append(COMMITTED_AT_TOKEN).append(summary.committedAtEpochMillis)
+        }
         if (summary.tokens.isNotEmpty()) {
             append(TOKENS_TOKEN)
             summary.tokens.flatMap(NoteTokenJson::fields)
@@ -185,6 +189,12 @@ internal object SnapshotNoteJsonCodec {
             } else {
                 0
             }
+            val committedAt = if (matches(COMMITTED_AT_TOKEN)) {
+                index += COMMITTED_AT_TOKEN.length
+                readLong()
+            } else {
+                0L
+            }
             val tokens = if (matches(TOKENS_TOKEN)) {
                 index += TOKENS_TOKEN.length
                 NoteTokenJson.tokens(readStrings("tokens"))
@@ -202,7 +212,8 @@ internal object SnapshotNoteJsonCodec {
                 snoozedUntilEpochMillis = snoozedUntil,
                 inboxContentSha256 = inboxHash,
                 tokens = tokens,
-                derivedVersion = derivedVersion
+                derivedVersion = derivedVersion,
+                committedAtEpochMillis = committedAt
             )
         }
 

@@ -22,14 +22,14 @@ sealed interface InboxEntry {
 
     data class Note(val note: NoteSummary) : InboxEntry {
         override val noteId get() = note.id
-        override val sortMillis get() = note.lastModifiedEpochMillis.takeIf { it > 0L }
+        override val sortMillis get() = note.changedAtEpochMillis.takeIf { it > 0L }
         override val sortTitle get() = note.fileName
         override val key get() = "note:${note.id.value}"
     }
 
     data class DatedNote(val note: NoteSummary, val folder: String) : InboxEntry {
         override val noteId get() = note.id
-        override val sortMillis get() = note.lastModifiedEpochMillis.takeIf { it > 0L }
+        override val sortMillis get() = note.changedAtEpochMillis.takeIf { it > 0L }
         override val sortTitle get() = note.fileName
         override val key get() = "dated-note:${note.id.value}"
     }

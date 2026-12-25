@@ -56,12 +56,19 @@ folder, live action tokens `@[workspace]YYYY-MM-DD_HHMM` for that Noteflow and d
 reminders, as Studio does (`inbox-on-noteflow.md` and `action-tokens.md` in notebox). A workspace
 is named by the slug of its folder. Actions in fenced code are ignored. A reminder below a Noteflow
 folder shows only there; any other shows in every Noteflow. Action and reminder rows open their note.
-The order is that of Studio.
+The order is that of Studio. Git keeps no file times, so an inbox or dated note whose content is
+committed is dated by the earlier of its file time and the commit that last changed it. History is
+read off the startup path, for new and changed notes only, up to 5000 commits back.
 
 Selecting inbox notes offers delete and snooze; selecting other rows offers **Mark done**; a mixed
 selection offers neither. Marking a dated note done appends ✅ to its first H1, or adds
 `# <file name> ✅` below any frontmatter. It refuses a note that changed since it was listed, and one
-with a Setext title. Order: oldest first; a missing time
+with a Setext title.
+
+Marking an action or reminder done strikes its token as `@~~…~~` in the note that holds it, whether
+or not that note is editable, and changes no other byte. The token is found again by its line, then
+by its position among equal tokens; if that is not certain, nothing is written and the row stays
+selected. All marks in one note are one write under the shared Git mutex. Order: oldest first; a missing time
 sorts on top; then file name (numeric, ignoring case) and path. A row shows the title, a snippet
 without frontmatter or Markdown syntax, a relative date and its kind (🗒️ note, 📬 dated note, ‼️ action, 🔔 reminder).
 A dated row is titled after its folder.

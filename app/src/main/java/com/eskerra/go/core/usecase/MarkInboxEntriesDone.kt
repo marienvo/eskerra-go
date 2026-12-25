@@ -5,6 +5,7 @@ import com.eskerra.go.core.model.NoteId
 import com.eskerra.go.core.model.WorkspaceConfig
 import com.eskerra.go.core.repository.InboxDoneRepository
 import com.eskerra.go.core.repository.NoteContentCachePort
+import com.eskerra.go.core.repository.NoteDoneRequest
 import com.eskerra.go.core.repository.NoteRegistryCachePort
 import java.io.File
 
@@ -27,10 +28,25 @@ class MarkInboxEntriesDone(
     ): MarkDoneResult {
         val failed = mutableSetOf<String>()
         val changed = mutableListOf<NoteId>()
-        for (entry in entries.filterIsInstance<InboxEntry.DatedNote>()) {
-            repository.markDone(config, filesDir, entry.note).fold(
-                onSuccess = { changed += entry.noteId },
-                onFailure = { failed += entry.key }
+        val listed = registryCache.registry.value?.notes.orEmpty().associateBy { it.id }
+        val markable = entries.filterNot { it is InboxEntry.Note }
+        for ((noteId, rows) in markable.groupBy { it.noteId }) {
+            val tokens = rows.filterIsInstance<InboxEntry.Token>()
+            val request = NoteDoneRequest(
+                noteId = noteId,
+                dated = rows.filterIsInstance<InboxEntry.DatedNote>().firstOrNull()?.note,
+                tokens = tokens.map { it.token },
+                // Its ordinals only mean something for the revision that holds these tokens.
+                listed = listed[noteId]?.takeIf { note ->
+                    tokens.all { it.token in note.tokens }
+                }
+            )
+            repository.markDone(config, filesDir, request).fold(
+                onSuccess = { unresolved ->
+                    changed += noteId
+                    failed += tokens.filter { it.token in unresolved }.map { it.key }
+                },
+                onFailure = { failed += rows.map { it.key } }
             )
         }
         changed.forEach { contentCache?.evict(it) }

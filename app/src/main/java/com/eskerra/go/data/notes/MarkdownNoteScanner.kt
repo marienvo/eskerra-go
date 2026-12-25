@@ -118,7 +118,10 @@ class MarkdownNoteScanner : NoteWorkspaceScanner {
                             snoozedUntilEpochMillis = snoozedUntil,
                             inboxContentSha256 = contentHash,
                             tokens = derived.tokens,
-                            derivedVersion = DERIVED_VERSION
+                            derivedVersion = DERIVED_VERSION,
+                            committedAtEpochMillis = previous?.takeIf {
+                                it.lastModifiedEpochMillis == mtime && it.sizeBytes == size
+                            }?.committedAtEpochMillis ?: 0L
                         )
                         return FileVisitResult.CONTINUE
                     }
