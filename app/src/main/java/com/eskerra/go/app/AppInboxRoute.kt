@@ -17,15 +17,18 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
+import com.eskerra.go.core.inbox.InboxScope
+import com.eskerra.go.core.inbox.UnreadDatedNote
 import com.eskerra.go.core.model.NoteId
 import com.eskerra.go.core.model.WorkspaceConfig
 import com.eskerra.go.core.repository.ActiveTodayHubStore
 import com.eskerra.go.core.todayhub.TodayHubDiscovery
 import com.eskerra.go.core.usecase.DeleteInboxNotes
 import com.eskerra.go.core.usecase.LoadInboxSummariesCached
-import com.eskerra.go.core.usecase.SnoozeInboxNotes
 import com.eskerra.go.core.usecase.TouchVaultSearchPaths
 import com.eskerra.go.core.usecase.WarmNote
+import com.eskerra.go.feature.inbox.InboxDoneActions
+import com.eskerra.go.feature.inbox.InboxDoneViewModel
 import com.eskerra.go.feature.inbox.InboxScreen
 import com.eskerra.go.feature.inbox.InboxUiState
 import com.eskerra.go.feature.inbox.InboxViewModel
@@ -47,7 +50,7 @@ internal fun AppInboxRoute(
     filesDir: File,
     loadInboxSummaries: LoadInboxSummariesCached,
     deleteInboxNotes: DeleteInboxNotes,
-    snoozeInboxNotes: SnoozeInboxNotes,
+    inboxWrites: InboxWrites,
     todayHubViewModel: TodayHubViewModel,
     todayHubState: TodayHubUiState,
     activeTodayHubStore: ActiveTodayHubStore,
@@ -80,7 +83,13 @@ internal fun AppInboxRoute(
             activeTodayHubStore = activeTodayHubStore
         )
     )
-    inboxViewModel.configureSnooze(snoozeInboxNotes)
+    inboxViewModel.configureSnooze(inboxWrites.snooze)
+    val doneViewModel: InboxDoneViewModel = viewModel(
+        key = "done:${inboxViewModelKey(currentConfig.remoteUri)}",
+        factory = InboxDoneViewModel.factory { entries ->
+            inboxWrites.markDone(currentConfig, filesDir, entries)
+        }
+    )
     LaunchedEffect(launchSettled) {
         if (launchSettled) {
             androidx.compose.runtime.withFrameNanos { }
@@ -111,6 +120,13 @@ internal fun AppInboxRoute(
         scope.touchVaultSearchPathsAsync(touchVaultSearchPaths, currentConfig, filesDir, paths)
     }
 
+    CollectEvents(doneViewModel.mutations) { paths ->
+        appSyncViewModel.requestAutoSync()
+        todayHubViewModel.retry()
+        scope.touchVaultSearchPathsAsync(touchVaultSearchPaths, currentConfig, filesDir, paths)
+    }
+
+    val done by doneViewModel.state.collectAsState()
     val inboxState by inboxViewModel.uiState.collectAsState()
     val selectedNoteIds by inboxViewModel.selectedNoteIds.collectAsState()
     val isDeleting by inboxViewModel.isDeleting.collectAsState()
@@ -124,9 +140,9 @@ internal fun AppInboxRoute(
     // Keep the inbox scoped to the hub currently shown below it, instead of merging every hub's
     // inbox. Until a hub has loaded, the inbox itself starts on the last active one.
     LaunchedEffect(inboxViewModel, todayHubViewModel) {
-        inboxViewModel.followHubFolder(
+        inboxViewModel.followHub(
             todayHubViewModel.uiState.filterIsInstance<TodayHubUiState.Content>()
-                .map { TodayHubDiscovery.directoryOf(it.activeHubId.value) }
+                .map(::inboxScopeOf)
         )
     }
 
@@ -199,6 +215,12 @@ internal fun AppInboxRoute(
         onClearSelection = inboxViewModel::clearSelection,
         onDeleteSelected = inboxViewModel::deleteSelected,
         onSnoozeSelected = inboxViewModel::snoozeSelected,
+        done = done,
+        doneActions = InboxDoneActions(
+            onToggle = doneViewModel::toggle,
+            onClear = doneViewModel::clear,
+            onMarkDone = doneViewModel::markDone
+        ),
         scrollToTopSignal = scrollResetSignal,
         todayHubItems = { todayHubItems(todayHubState, hubRenderers, hubActions) }
     )
@@ -215,6 +237,18 @@ internal fun AppInboxRoute(
             onDismiss = { ambiguousCandidates = null }
         )
     }
+}
+
+private fun inboxScopeOf(hub: TodayHubUiState.Content): InboxScope {
+    val unread = hub.datedLinks.filter { it.isIncomplete }
+    val notes = hub.registry.notes.associateBy { it.id }
+    return InboxScope(
+        hubFolder = TodayHubDiscovery.directoryOf(hub.activeHubId.value),
+        datedNotes = unread.mapNotNull { link ->
+            notes[link.noteId]?.let { UnreadDatedNote(link.folder, it) }
+        },
+        noteflowFolders = hub.hubs.map { TodayHubDiscovery.directoryOf(it.noteId.value) }
+    )
 }
 
 internal fun inboxViewModelKey(remoteUri: String?): String = "inbox:${remoteUri.orEmpty()}"

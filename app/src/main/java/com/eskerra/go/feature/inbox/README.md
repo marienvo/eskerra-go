@@ -2,14 +2,17 @@
 
 ## Purpose
 
-The inbox list: show the capture notes of the active Today Hub, let the user
-select entries and delete them. This slice owns the inbox screen and its
+The inbox list: show the capture notes of the active Today Hub its unread dated
+notes, actions and due reminders (`core/inbox/ProjectInboxEntries.kt`), let the user select notes and delete them. This slice owns the inbox screen and its
 ViewModel; it does not own inbox scanning, note writing, or git sync.
 
 ## Key files
 
 - `InboxScreen.kt` — composable screen; renders state, forwards selection and
   delete intents via callbacks.
+- `InboxRows.kt` — one row per `InboxEntry` kind.
+- `InboxSelectionBar.kt` — delete/snooze for notes, mark done for other rows.
+- `InboxDoneViewModel.kt` — owns the selection of rows to mark done.
 - `InboxUiState.kt` — sealed UI state (`Loading`, `Content`, `Empty`, `Error`).
 - `InboxViewModel.kt` — owns `uiState`/`selectedNoteIds`/`isDeleting`/
   `deleteError` as `StateFlow`; talks to `LoadInboxSummariesCached` and

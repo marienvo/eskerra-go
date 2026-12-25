@@ -53,7 +53,6 @@ import com.eskerra.go.core.usecase.SaveRemoteSyncSettings
 import com.eskerra.go.core.usecase.SaveVaultSettings
 import com.eskerra.go.core.usecase.SearchVault
 import com.eskerra.go.core.usecase.SetDatedNoteReadStatus
-import com.eskerra.go.core.usecase.SnoozeInboxNotes
 import com.eskerra.go.core.usecase.SyncBinaries
 import com.eskerra.go.core.usecase.TestRemoteConnection
 import com.eskerra.go.core.usecase.TouchVaultSearchPaths
@@ -90,7 +89,7 @@ fun AppRoot(
     warmNote: WarmNote,
     createInboxNote: CreateInboxNote,
     deleteInboxNotes: DeleteInboxNotes,
-    snoozeInboxNotes: SnoozeInboxNotes,
+    inboxWrites: InboxWrites,
     loadEditableNote: LoadEditableNote,
     saveNote: SaveNote,
     setDatedNoteReadStatus: SetDatedNoteReadStatus,
@@ -213,7 +212,7 @@ fun AppRoot(
                             warmNote = warmNote,
                             createInboxNote = createInboxNote,
                             deleteInboxNotes = deleteInboxNotes,
-                            snoozeInboxNotes = snoozeInboxNotes,
+                            inboxWrites = inboxWrites,
                             loadEditableNote = loadEditableNote,
                             saveNote = saveNote,
                             setDatedNoteReadStatus = setDatedNoteReadStatus,

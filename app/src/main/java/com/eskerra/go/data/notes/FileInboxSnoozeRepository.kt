@@ -36,8 +36,10 @@ class FileInboxSnoozeRepository(private val syncMutex: GitSyncMutex) : InboxSnoo
                 require(Files.isRegularFile(target.toPath(), LinkOption.NOFOLLOW_LINKS)) {
                     "Note missing"
                 }
+                // As the scanner reads it: on Android, File.lastModified() can drop the milliseconds.
                 require(
-                    target.lastModified() == note.lastModifiedEpochMillis &&
+                    Files.getLastModifiedTime(target.toPath()).toMillis() ==
+                        note.lastModifiedEpochMillis &&
                         target.length() == note.sizeBytes
                 ) {
                     "Note changed since selection"

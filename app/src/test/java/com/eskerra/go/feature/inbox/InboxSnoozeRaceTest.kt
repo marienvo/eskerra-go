@@ -1,6 +1,7 @@
 package com.eskerra.go.feature.inbox
 
 import androidx.lifecycle.ViewModelStore
+import com.eskerra.go.core.inbox.InboxScope
 import com.eskerra.go.core.model.NoteId
 import com.eskerra.go.core.model.NoteSummary
 import com.eskerra.go.core.model.WorkspaceConfig
@@ -76,7 +77,7 @@ class InboxSnoozeRaceTest {
         )
         model.toggleSelection(note.id)
         model.snoozeSelected(LocalDate.now().plusDays(1))
-        model.setActiveHubFolder("Other")
+        model.setScope(InboxScope("Other"))
         done.complete(Unit)
         assertTrue(model.selectedNoteIds.value.isEmpty())
         store.clear()

@@ -13,16 +13,19 @@ object ReminderCandidates {
             """(?:_[0-9]{4}(?:-[0-9]{4})?)?)"""
     )
 
-    private data class Candidate(
+    internal data class Candidate(
+        val text: String,
         val start: String,
         val anchor: String,
-        val due: Long,
+        val date: LocalDate,
+        val time: LocalTime,
         val line: IntRange,
         val tokenRange: IntRange
     )
 
-    fun scan(noteId: String, markdown: String, zone: ZoneId): List<NotificationEvent> {
-        val candidates = token.findAll(markdown).mapNotNull { match ->
+    /** Every live token in document order, with a valid date and time. */
+    internal fun candidates(markdown: String): List<Candidate> =
+        token.findAll(markdown).mapNotNull { match ->
             val group = match.groups[1] ?: return@mapNotNull null
             val text = group.value
             val start = text.substringBeforeLast('-', text).takeIf { text.length == 21 } ?: text
@@ -38,21 +41,34 @@ object ReminderCandidates {
             val lineEnd = if (nextLine < 0) markdown.length else nextLine
             val masked = markdown.substring(lineStart, group.range.first) + "\u0000TOKEN\u0000" +
                 markdown.substring(group.range.last + 1, lineEnd).removeSuffix("\r")
-            val due = LocalDate.of(parsed.year, parsed.month, parsed.day)
-                .atTime(LocalTime.of(parsed.hour ?: 9, parsed.minute ?: 0))
-                .atZone(zone).toInstant().toEpochMilli()
-            Candidate(start, sha256(masked), due, lineStart until lineEnd, group.range)
+            Candidate(
+                text = text,
+                start = start,
+                anchor = sha256(masked),
+                date = LocalDate.of(parsed.year, parsed.month, parsed.day),
+                time = LocalTime.of(parsed.hour ?: 9, parsed.minute ?: 0),
+                line = lineStart until lineEnd,
+                tokenRange = group.range
+            )
         }.toList()
+
+    /** [line] of [markdown] without the tokens [onLine] and its leading markers. */
+    internal fun display(markdown: String, line: IntRange, onLine: List<Candidate>): String {
+        val display = StringBuilder(markdown.substring(line.first, line.last + 1))
+        for (candidate in onLine.asReversed()) {
+            val range = candidate.tokenRange
+            display.delete(range.first - line.first, range.last + 1 - line.first)
+        }
+        return stripNotificationLineMarkers(display.toString()).replace(whitespace, " ").trim()
+    }
+
+    fun scan(noteId: String, markdown: String, zone: ZoneId): List<NotificationEvent> {
+        val candidates = candidates(markdown)
         val counts = candidates.groupingBy { it.start }.eachCount()
         val anchors = candidates.groupingBy { it.start to it.anchor }.eachCount()
         val noteHash = sha256(markdown)
         val messages = candidates.groupBy { it.line }.mapValues { (line, onLine) ->
-            val display = StringBuilder(markdown.substring(line.first, line.last + 1))
-            for (candidate in onLine.asReversed()) {
-                val range = candidate.tokenRange
-                display.delete(range.first - line.first, range.last + 1 - line.first)
-            }
-            stripNotificationLineMarkers(display.toString()).replace(whitespace, " ").trim()
+            display(markdown, line, onLine)
         }
         val ordinals = mutableMapOf<Pair<String, String>, Int>()
         return candidates.map { candidate ->
@@ -67,13 +83,13 @@ object ReminderCandidates {
                 key,
                 noteId,
                 NotificationEventType.REMINDER,
-                candidate.due,
+                candidate.date.atTime(candidate.time).atZone(zone).toInstant().toEpochMilli(),
                 messages.getValue(candidate.line)
             )
         }
     }
 
-    private fun sha256(value: String): String = MessageDigest.getInstance("SHA-256")
+    internal fun sha256(value: String): String = MessageDigest.getInstance("SHA-256")
         .digest(value.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
 
     private val whitespace = Regex("""[\s\p{Z}]+""")

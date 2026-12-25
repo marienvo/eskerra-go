@@ -3,8 +3,10 @@ package com.eskerra.go.feature.inbox
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.eskerra.go.core.inbox.InboxNotePath
+import com.eskerra.go.core.inbox.InboxEntry
+import com.eskerra.go.core.inbox.InboxScope
 import com.eskerra.go.core.inbox.InboxSnooze
+import com.eskerra.go.core.inbox.ProjectInboxEntries
 import com.eskerra.go.core.model.DeleteInboxNoteError
 import com.eskerra.go.core.model.DeleteInboxNoteException
 import com.eskerra.go.core.model.NoteId
@@ -75,19 +77,19 @@ class InboxViewModel(
      */
     private var rawSummaries: List<NoteSummary>? = null
 
-    /** Hub folder whose inbox is currently shown: `""` for the root hub. */
-    private var activeHubFolder: String = ""
-    private var hubFolderChosen = false
+    /** What the shown hub contributes; folder `""` is the root hub. */
+    private var scope = InboxScope()
+    private var hubChosen = false
 
     init {
         viewModelScope.launch {
             val stored = activeTodayHubStore?.read()?.let { TodayHubDiscovery.directoryOf(it) }
-            if (!hubFolderChosen) activeHubFolder = stored.orEmpty()
+            if (!hubChosen) scope = InboxScope(stored.orEmpty())
             val cached = loadInboxSummaries.readCached(config, filesDir)
             if (cached != null) {
                 rawSummaries = cached
                 scheduleSnoozeWake()
-                _uiState.value = visibleSummaries().toInboxUiState(isRefreshing = true)
+                _uiState.value = visibleEntries().toInboxUiState(isRefreshing = true)
             }
             if (cached == null && loadInboxSummaries.isLaunchDeferred) {
                 // Lets launch settle; blank rather than Empty, which would claim there are no notes.
@@ -103,7 +105,7 @@ class InboxViewModel(
         viewModelScope.launch {
             loadInboxSummaries.registryUpdates.collect { registry ->
                 if (registry != null) {
-                    applyExternalInboxSummaries(registry.inboxSummaries)
+                    applyExternalInboxSummaries(registry.inboxSourceNotes)
                 }
             }
         }
@@ -113,43 +115,52 @@ class InboxViewModel(
     private fun applyExternalInboxSummaries(notes: List<NoteSummary>) {
         rawSummaries = notes
         scheduleSnoozeWake()
-        val visible = visibleSummaries()
+        val visible = visibleEntries()
         val isRefreshing = (_uiState.value as? InboxUiState.Content)?.isRefreshing ?: false
-        val currentNotes = (_uiState.value as? InboxUiState.Content)?.notes
-        if (visible.isNotEmpty() && visible == currentNotes) {
+        if (visible.isNotEmpty() && visible == currentEntries()) {
             return
         }
         _uiState.value = visible.toInboxUiState(isRefreshing = isRefreshing)
     }
 
     /**
-     * Switches the inbox to show [hubFolder]'s slice (driven by the Today Hub picker). Re-filters
-     * the already-loaded notes without rescanning and drops any selection from the previous hub.
+     * Switches the inbox to [next] (driven by the Today Hub). Re-filters the already-loaded notes
+     * without rescanning and drops any selection from a previous hub.
      */
-    fun setActiveHubFolder(hubFolder: String) {
-        hubFolderChosen = true
-        if (hubFolder == activeHubFolder) return
-        activeHubFolder = hubFolder
-        _selectedNoteIds.value = emptySet()
-        _deleteError.value = null
+    fun setScope(next: InboxScope) {
+        hubChosen = true
+        if (next == scope) return
+        val switched = next.hubFolder != scope.hubFolder
+        scope = next
+        if (switched) {
+            _selectedNoteIds.value = emptySet()
+            _deleteError.value = null
+        }
         if (rawSummaries == null) return
         val isRefreshing = (_uiState.value as? InboxUiState.Content)?.isRefreshing ?: false
-        _uiState.value = visibleSummaries().toInboxUiState(isRefreshing = isRefreshing)
+        _uiState.value = visibleEntries().toInboxUiState(isRefreshing = isRefreshing)
     }
 
     /**
      * Follows the hub shown on Home from this scope rather than from an effect after composition:
      * both states then change before the next frame, and the inbox never trails the hub.
      */
-    fun followHubFolder(hubFolders: Flow<String>) {
+    fun followHub(scopes: Flow<InboxScope>) {
         hubFolderJob?.cancel()
-        hubFolderJob = viewModelScope.launch { hubFolders.collect(::setActiveHubFolder) }
+        hubFolderJob = viewModelScope.launch { scopes.collect(::setScope) }
     }
 
-    private fun visibleSummaries(): List<NoteSummary> = rawSummaries.orEmpty().filter {
-        InboxNotePath.inboxHubFolderOf(it.id.value) == activeHubFolder &&
-            it.snoozedUntilEpochMillis <= System.currentTimeMillis()
-    }
+    private fun visibleEntries(): List<InboxEntry> = ProjectInboxEntries.project(
+        notes = rawSummaries.orEmpty(),
+        scope = scope,
+        nowEpochMillis = System.currentTimeMillis()
+    )
+
+    private fun currentEntries(): List<InboxEntry> =
+        (_uiState.value as? InboxUiState.Content)?.entries.orEmpty()
+
+    private fun currentNotes(): List<NoteSummary> =
+        currentEntries().filterIsInstance<InboxEntry.Note>().map { it.note }
 
     fun setSnoozeActive(active: Boolean) {
         if (snoozeActive == active) return
@@ -165,8 +176,7 @@ class InboxViewModel(
         snoozeWakeJob?.cancel()
         if (!snoozeActive) return
         val now = System.currentTimeMillis()
-        val next = rawSummaries.orEmpty().map { it.snoozedUntilEpochMillis }
-            .filter { it > now }.minOrNull() ?: return
+        val next = ProjectInboxEntries.nextChange(rawSummaries.orEmpty(), now) ?: return
         snoozeWakeJob = viewModelScope.launch {
             delay((next - now).coerceAtMost(60_000L))
             rawSummaries?.let(::applyExternalInboxSummaries)
@@ -200,9 +210,9 @@ class InboxViewModel(
         }
         if (_isDeleting.value || _selectedNoteIds.value.isEmpty()) return
         val selected = _selectedNoteIds.value
-        val hubFolder = activeHubFolder
+        val hubFolder = scope.hubFolder
         val ids = selected.toList()
-        val notes = (_uiState.value as? InboxUiState.Content)?.notes.orEmpty()
+        val notes = currentNotes()
         viewModelScope.launch {
             _isDeleting.value = true
             _deleteError.value = null
@@ -220,7 +230,7 @@ class InboxViewModel(
                     }
                     outcome
                 }
-                if (activeHubFolder == hubFolder && _selectedNoteIds.value == selected) {
+                if (scope.hubFolder == hubFolder && _selectedNoteIds.value == selected) {
                     _selectedNoteIds.value = result.failed.toSet()
                 }
                 if (result.failed.isNotEmpty() || result.refreshFailed) {
@@ -238,7 +248,7 @@ class InboxViewModel(
         val selected = _selectedNoteIds.value
         if (selected.isEmpty()) return
 
-        val availableNotes = (_uiState.value as? InboxUiState.Content)?.notes.orEmpty()
+        val availableNotes = currentNotes()
         val resolvedIds = selected.filter { noteId ->
             availableNotes.any { it.id == noteId }
         }
@@ -278,9 +288,8 @@ class InboxViewModel(
                 onSuccess = { notes ->
                     rawSummaries = notes
                     scheduleSnoozeWake()
-                    val visible = visibleSummaries()
-                    val currentNotes = (_uiState.value as? InboxUiState.Content)?.notes
-                    if (visible.isNotEmpty() && visible == currentNotes) {
+                    val visible = visibleEntries()
+                    if (visible.isNotEmpty() && visible == currentEntries()) {
                         markRefreshing(isRefreshing = false)
                     } else {
                         _uiState.value = visible.toInboxUiState(isRefreshing = false)
@@ -304,13 +313,12 @@ class InboxViewModel(
         }
     }
 
-    private fun List<com.eskerra.go.core.model.NoteSummary>.toInboxUiState(
-        isRefreshing: Boolean
-    ): InboxUiState = if (isEmpty()) {
-        InboxUiState.Empty
-    } else {
-        InboxUiState.Content(this, isRefreshing = isRefreshing)
-    }
+    private fun List<InboxEntry>.toInboxUiState(isRefreshing: Boolean): InboxUiState =
+        if (isEmpty()) {
+            InboxUiState.Empty
+        } else {
+            InboxUiState.Content(this, isRefreshing = isRefreshing)
+        }
 
     private fun mapScanFailure(error: Throwable): String {
         val indexError = (error as? NoteIndexException)?.error
