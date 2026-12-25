@@ -1,12 +1,12 @@
 package com.eskerra.go.feature.inbox
 
-import com.eskerra.go.core.model.NoteSummary
+import com.eskerra.go.core.inbox.InboxEntry
 
 /** Presentation state for the inbox list screen. */
 sealed interface InboxUiState {
     data object Loading : InboxUiState
 
-    data class Content(val notes: List<NoteSummary>, val isRefreshing: Boolean = false) :
+    data class Content(val entries: List<InboxEntry>, val isRefreshing: Boolean = false) :
         InboxUiState
 
     data object Empty : InboxUiState

@@ -18,6 +18,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -47,7 +48,7 @@ class InboxSteadyStateTest {
 
         model.setSnoozeActive(false)
         model.setSnoozeActive(true)
-        model.setActiveHubFolder("Work")
+        model.setActiveHub("Work")
         assertFalse(model.uiState.value is InboxUiState.Empty)
 
         loader.onLaunchSettled()
@@ -78,7 +79,7 @@ class InboxSteadyStateTest {
         val work = NoteSummary(NoteId("Work/Inbox/b.md"), "B", "", true)
         val model = model(loader(FakeNoteRegistryRepository.withInboxNotes(home, work)))
         val hub = MutableStateFlow("Home")
-        model.followHubFolder(hub)
+        model.followHub(hub.map { InboxHub(it, emptyList()) })
         assertEquals(listOf(home), (model.uiState.value as InboxUiState.Content).notes)
 
         hub.value = "Work"
@@ -96,7 +97,7 @@ class InboxSteadyStateTest {
         }
         val model = model(loader(FakeNoteRegistryRepository.withInboxNotes(work)), store)
 
-        model.setActiveHubFolder("Work")
+        model.setActiveHub("Work")
         stored.complete("Home/.flow")
 
         assertEquals(listOf(work), (model.uiState.value as InboxUiState.Content).notes)

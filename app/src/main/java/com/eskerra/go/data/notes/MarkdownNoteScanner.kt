@@ -1,6 +1,7 @@
 package com.eskerra.go.data.notes
 
 import com.eskerra.go.core.inbox.InboxNotePath
+import com.eskerra.go.core.inbox.InboxNotePreview
 import com.eskerra.go.core.model.NoteId
 import com.eskerra.go.core.model.NoteIndexError
 import com.eskerra.go.core.model.NoteIndexException
@@ -79,12 +80,13 @@ class MarkdownNoteScanner : NoteWorkspaceScanner {
                         val (title, snippet) = if (
                             previous != null &&
                             previous.lastModifiedEpochMillis == mtime &&
-                            previous.sizeBytes == size
+                            previous.sizeBytes == size &&
+                            previous.previewVersion == PREVIEW_VERSION
                         ) {
                             previous.title to previous.snippet
                         } else {
                             reReadCount++
-                            extractTitleAndSnippet(file)
+                            extractTitleAndSnippet(file, isInbox)
                         }
 
                         val snoozedUntil = if (!isInbox) {
@@ -119,7 +121,8 @@ class MarkdownNoteScanner : NoteWorkspaceScanner {
                             lastModifiedEpochMillis = mtime,
                             sizeBytes = size,
                             snoozedUntilEpochMillis = snoozedUntil,
-                            inboxContentSha256 = contentHash
+                            inboxContentSha256 = contentHash,
+                            previewVersion = PREVIEW_VERSION
                         )
                         return FileVisitResult.CONTINUE
                     }
@@ -159,38 +162,36 @@ class MarkdownNoteScanner : NoteWorkspaceScanner {
         }
     }
 
-    private fun extractTitleAndSnippet(file: File): Pair<String, String> {
-        val fallbackTitle = file.nameWithoutExtension
-        var title: String? = null
-        var titleLineIndex = -1
-        var snippet: String? = null
+    /** An inbox row takes its title from the preview; other notes keep their first H1 line. */
+    private fun extractTitleAndSnippet(file: File, isInbox: Boolean): Pair<String, String> {
+        val preview = InboxNotePreview.derive(readHead(file))
+        val title = if (isInbox) preview.title else firstH1Line(file)
+        return (title ?: file.nameWithoutExtension) to preview.snippet
+    }
 
-        file.bufferedReader().use { reader ->
-            var index = 0
-            while (true) {
-                val line = reader.readLine() ?: break
-                val trimmed = line.trim()
-                if (title == null &&
-                    trimmed.startsWith(H1_PREFIX) &&
-                    trimmed.length > H1_PREFIX.length
-                ) {
-                    title = trimmed.removePrefix(H1_PREFIX).trim()
-                    titleLineIndex = index
-                }
-                if (snippet == null && index != titleLineIndex && trimmed.isNotBlank()) {
-                    snippet = trimmed
-                }
-                if (title != null && snippet != null) break
-                index++
-            }
+    private fun readHead(file: File): String = file.reader().use { reader ->
+        val buffer = CharArray(PREVIEW_HEAD_CHARS)
+        var length = 0
+        while (length < buffer.size) {
+            val read = reader.read(buffer, length, buffer.size - length)
+            if (read < 0) break
+            length += read
         }
+        String(buffer, 0, length)
+    }
 
-        return (title ?: fallbackTitle) to (snippet ?: "")
+    private fun firstH1Line(file: File): String? = file.useLines { lines ->
+        lines.map { it.trim() }
+            .firstOrNull { it.startsWith(H1_PREFIX) && it.length > H1_PREFIX.length }
+            ?.removePrefix(H1_PREFIX)
+            ?.trim()
     }
 
     companion object {
         private const val MARKDOWN_EXTENSION = "md"
         private const val MARKDOWN_ALT_EXTENSION = "markdown"
         private const val H1_PREFIX = "# "
+        private const val PREVIEW_VERSION = 1
+        private const val PREVIEW_HEAD_CHARS = 16_384
     }
 }

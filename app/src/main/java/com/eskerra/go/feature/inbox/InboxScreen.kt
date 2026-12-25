@@ -1,8 +1,5 @@
 package com.eskerra.go.feature.inbox
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -18,15 +15,12 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -49,16 +43,12 @@ import com.eskerra.go.app.ShellChromeButtonSize
 import com.eskerra.go.app.ShellChromeCenterFromStatusBar
 import com.eskerra.go.app.ShellTopScrimReveal
 import com.eskerra.go.app.scrolledFromTopPx
-import com.eskerra.go.core.datetime.RelativeCalendarLabel
-import com.eskerra.go.core.inbox.InboxTileColor
+import com.eskerra.go.core.inbox.InboxEntry
 import com.eskerra.go.core.model.NoteId
-import com.eskerra.go.core.model.NoteSummary
 import com.eskerra.go.feature.todayhub.TodayHubUiState
 import com.eskerra.go.feature.todayhub.WorkspaceHeaderBar
 import com.eskerra.go.feature.todayhub.rememberHomeListState
 import com.eskerra.go.ui.DatedFolderLinks
-import com.eskerra.go.ui.markdown.VaultMarkdownTokens
-import com.eskerra.go.ui.theme.EskerraChromeTokens
 import com.eskerra.go.ui.theme.EskerraHeadingH1
 import java.time.LocalDate
 import kotlinx.coroutines.delay
@@ -229,13 +219,15 @@ fun InboxScreen(
                     }
                 }
                 is InboxUiState.Content -> {
-                    items(state.notes) { note ->
+                    items(state.entries) { entry ->
+                        val id = entry.noteId
                         InboxRow(
-                            note = note,
-                            isSelected = note.id in selectedNoteIds,
-                            isDeleting = isDeleting,
-                            onAvatarClick = { onAvatarClick(note.id) },
-                            onClick = { onNoteClick(note.id) }
+                            entry = entry,
+                            isSelected = id in selectedNoteIds,
+                            enabled = !isDeleting,
+                            onTileClick = { onAvatarClick(id) }
+                                .takeIf { entry is InboxEntry.Note },
+                            onClick = { onNoteClick(id) }
                         )
                     }
                 }
@@ -306,80 +298,4 @@ private fun InboxSelectionBar(
             }
         }
     }
-}
-
-@Composable
-private fun InboxRow(
-    note: NoteSummary,
-    isSelected: Boolean,
-    isDeleting: Boolean,
-    onAvatarClick: () -> Unit,
-    onClick: () -> Unit
-) {
-    val mutedColor = VaultMarkdownTokens.Muted
-    val tileColor = parseHexColor(
-        InboxTileColor.backgroundColor(note.lastModifiedEpochMillis)
-    )
-    val dividerColor = EskerraChromeTokens.ListDivider
-
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(enabled = !isDeleting, onClick = onClick)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .background(tileColor, RoundedCornerShape(8.dp))
-                    .clickable(enabled = !isDeleting, onClick = onAvatarClick),
-                contentAlignment = Alignment.Center
-            ) {
-                if (isSelected) {
-                    Icon(
-                        imageVector = Icons.Filled.Check,
-                        contentDescription = "Selected",
-                        tint = Color.Black,
-                        modifier = Modifier.size(28.dp)
-                    )
-                }
-            }
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = note.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = note.fileName,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = mutedColor,
-                    maxLines = 1,
-                    modifier = Modifier.padding(top = 4.dp)
-                )
-                Text(
-                    text = RelativeCalendarLabel.format(note.lastModifiedEpochMillis),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = mutedColor,
-                    maxLines = 1,
-                    modifier = Modifier.padding(top = 4.dp)
-                )
-            }
-        }
-        HorizontalDivider(color = dividerColor)
-    }
-}
-
-private fun parseHexColor(hex: String): Color {
-    val normalized = hex.removePrefix("#")
-    val value = normalized.toLong(16)
-    return Color(
-        red = ((value shr 16) and 0xFF) / 255f,
-        green = ((value shr 8) and 0xFF) / 255f,
-        blue = (value and 0xFF) / 255f
-    )
 }

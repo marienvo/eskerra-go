@@ -253,14 +253,14 @@ class InboxViewModelTest {
 
         val initial = viewModel.uiState.value as InboxUiState.Content
         assertTrue(initial.isRefreshing)
-        val snapshotNotes = initial.notes
+        val snapshotEntries = initial.entries
 
         advanceUntilIdle()
 
         val final = viewModel.uiState.value as InboxUiState.Content
         assertFalse(final.isRefreshing)
         // Revalidation returned equal data → notes list reference is preserved, no reflow.
-        assertSame(snapshotNotes, final.notes)
+        assertSame(snapshotEntries, final.entries)
     }
 
     @Test
@@ -416,13 +416,13 @@ class InboxViewModelTest {
             activeTodayHubStore = FakeActiveTodayHubStore("Daily/Today.md")
         )
         assertEquals(1, repository.refreshCount)
-        assertEquals(listOf(dailyNote), (viewModel.uiState.value as InboxUiState.Content).notes)
+        assertEquals(listOf(dailyNote), viewModel.shownNotes())
 
-        viewModel.setActiveHubFolder("Weekly")
+        viewModel.setActiveHub("Weekly")
 
         // Re-filter happens in memory; no extra scan.
         assertEquals(1, repository.refreshCount)
-        assertEquals(listOf(weeklyNote), (viewModel.uiState.value as InboxUiState.Content).notes)
+        assertEquals(listOf(weeklyNote), viewModel.shownNotes())
     }
 
     private fun inboxViewModel(

@@ -18,6 +18,7 @@ internal object SnapshotNoteJsonCodec {
     private const val INBOX_HASH_TOKEN = ",\"inboxContentSha256\":\""
     private const val SNOOZED_UNTIL_TOKEN = ",\"snoozedUntilEpochMillis\":"
     private const val SIZE_BYTES_TOKEN = ",\"sizeBytes\":"
+    private const val PREVIEW_VERSION_TOKEN = ",\"previewVersion\":"
 
     fun readFingerprint(raw: String): GateFingerprint =
         GateFingerprint(readQuotedValue(raw, "workspaceFingerprint"))
@@ -68,6 +69,7 @@ internal object SnapshotNoteJsonCodec {
         append(",\"sizeBytes\":").append(summary.sizeBytes)
         append(SNOOZED_UNTIL_TOKEN).append(summary.snoozedUntilEpochMillis)
         summary.inboxContentSha256?.let { append(INBOX_HASH_TOKEN).append(escape(it)).append('"') }
+        append(PREVIEW_VERSION_TOKEN).append(summary.previewVersion)
         append('}')
     }
 
@@ -170,6 +172,12 @@ internal object SnapshotNoteJsonCodec {
             } else {
                 null
             }
+            val previewVersion = if (matches(PREVIEW_VERSION_TOKEN)) {
+                index += PREVIEW_VERSION_TOKEN.length
+                readLong().toInt()
+            } else {
+                0
+            }
             expect('}')
             return NoteSummary(
                 id = NoteId(id),
@@ -179,7 +187,8 @@ internal object SnapshotNoteJsonCodec {
                 lastModifiedEpochMillis = lastModified,
                 sizeBytes = sizeBytes,
                 snoozedUntilEpochMillis = snoozedUntil,
-                inboxContentSha256 = inboxHash
+                inboxContentSha256 = inboxHash,
+                previewVersion = previewVersion
             )
         }
 

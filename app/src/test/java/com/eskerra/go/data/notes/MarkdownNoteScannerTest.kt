@@ -129,14 +129,14 @@ class MarkdownNoteScannerTest {
     }
 
     @Test
-    fun scan_usesContentBeforeH1AsSnippet() {
+    fun scan_dropsContentBeforeH1FromSnippet() {
         val workspace = temp.newFolder("workspace")
         write(workspace, "Inbox/intro.md", "Intro line.\n# My Title\n\nMore content.")
 
         val note = scanner.scan(workspace).getOrThrow().notes.single()
 
         assertEquals("My Title", note.title)
-        assertEquals("Intro line.", note.snippet)
+        assertEquals("More content.", note.snippet)
     }
 
     @Test

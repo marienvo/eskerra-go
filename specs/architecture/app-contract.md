@@ -51,7 +51,11 @@ When indexing markdown files for the Inbox list:
 - Symlinked markdown files and symlinked directories are not followed or indexed.
 - Rationale: a cloned workspace must not read app-private files outside the workspace via symlinks (for example credentials stored under the same app-private `filesDir`).
 
-Inbox list order: last modified descending.
+The Inbox shows the active Noteflow's `Inbox/` notes and the unread current note of each dated
+folder, as Studio does (`inbox-on-noteflow.md` in notebox). Order: oldest first; a missing time
+sorts on top; then file name (numeric, ignoring case) and path. A row shows the title, a snippet
+without frontmatter or Markdown syntax, a relative date and its kind (🗒️ note, 📬 dated note).
+A dated row is titled after its folder and can only be opened.
 
 Inbox cold start may show the last cached inbox list briefly while the workspace rescan runs in the background (see [boot-optimization.md](boot-optimization.md)).
 

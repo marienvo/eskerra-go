@@ -76,7 +76,7 @@ class InboxSnoozeRaceTest {
         )
         model.toggleSelection(note.id)
         model.snoozeSelected(LocalDate.now().plusDays(1))
-        model.setActiveHubFolder("Other")
+        model.setActiveHub("Other")
         done.complete(Unit)
         assertTrue(model.selectedNoteIds.value.isEmpty())
         store.clear()
