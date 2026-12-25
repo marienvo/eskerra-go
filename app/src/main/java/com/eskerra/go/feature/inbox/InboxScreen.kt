@@ -36,6 +36,10 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -57,6 +61,9 @@ import com.eskerra.go.ui.markdown.VaultMarkdownTokens
 import com.eskerra.go.ui.theme.EskerraChromeTokens
 import com.eskerra.go.ui.theme.EskerraHeadingH1
 import java.time.LocalDate
+import kotlinx.coroutines.delay
+
+private const val MAX_BLANK_HOME_MS = 400L
 
 /** Fixed height for the shared top row so switching in/out of selection never shifts the list. */
 private val InboxTopBarHeight = 56.dp
@@ -100,6 +107,10 @@ fun InboxScreen(
     val headerTopPadding = statusBarTop + ShellChromeCenterFromStatusBar - InboxTopBarHeight / 2
     val headerHeightPx = with(LocalDensity.current) { InboxTopBarHeight.toPx() }
 
+    val revealed = homeRevealed(
+        ready = state !is InboxUiState.Loading && todayHubState !is TodayHubUiState.Loading
+    )
+
     // Home re-selection from a drill-down bumps the signal; jump the list back to the top.
     LaunchedEffect(scrollToTopSignal) {
         if (scrollToTopSignal > 0) {
@@ -140,6 +151,7 @@ fun InboxScreen(
                 bottom = chrome.bottom
             )
         ) {
+            if (!revealed) return@LazyColumn
             item {
                 if (hasSelection) {
                     InboxSelectionBar(
@@ -245,6 +257,20 @@ fun InboxScreen(
             }
         }
     }
+}
+
+/**
+ * On launch the inbox and the hub are read separately. Showing each as it arrives makes Home jump
+ * around, so it stays blank until both are [ready], but never longer than [MAX_BLANK_HOME_MS].
+ */
+@Composable
+private fun homeRevealed(ready: Boolean): Boolean {
+    var revealed by remember { mutableStateOf(ready) }
+    LaunchedEffect(ready) {
+        if (!ready) delay(MAX_BLANK_HOME_MS)
+        revealed = true
+    }
+    return revealed || ready
 }
 
 @Composable

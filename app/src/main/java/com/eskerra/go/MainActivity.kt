@@ -169,9 +169,10 @@ class MainActivity : ComponentActivity() {
         val loadTodayHub = LoadTodayHub(
             registryCache = noteRegistryCache,
             contentRepository = noteContentCache,
-            noteflowRepository = com.eskerra.go.data.todayhub.FileNoteflowRepository()
+            noteflowRepository = com.eskerra.go.data.todayhub.FileNoteflowRepository(),
+            parsedMarkdownCache = parsedMarkdownCache
         )
-        val loadTodayHubRow = LoadTodayHubRow(contentRepository = noteContentCache)
+        val loadTodayHubRow = LoadTodayHubRow(noteContentCache, parsedMarkdownCache)
         val activeTodayHubStore = DataStoreActiveTodayHubStore(applicationContext)
         val todayHubSnapshotStore = FileTodayHubSnapshotStore()
 

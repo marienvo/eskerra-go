@@ -75,6 +75,8 @@ Wiki-link opens use [NoteContentCache](app/src/main/java/com/eskerra/go/data/not
 
 **Home-screen prefetch** ([AppBootEffects](app/src/main/java/com/eskerra/go/app/AppBootEffects.kt)): strictly after `launchSettled` (one frame past settle, plus a fixed delay — `HOME_PREFETCH_DELAY_MS`), the Today Hub's visible links (intro + loaded week row, via [TodayHubPrefetchTargets](app/src/main/java/com/eskerra/go/feature/todayhub/TodayHubPrefetchTargets.kt)) are submitted to the same `NotePrefetchScheduler`. This never sits on the startup path — `shouldSubmitHomePrefetch` gates it on `launchSettled` — and is automatically superseded the moment any note is opened, since `submit` always replaces the previous batch.
 
+**Noteflow switch** ([TodayHubViewModel](app/src/main/java/com/eskerra/go/feature/todayhub/TodayHubViewModel.kt)): a switch paints from the in-memory registry, the last discovered `.flow` files and the shared content/parse caches, then runs the full scan and publishes again only if something changed. Hub, week row and inbox filter change in the same frame. After each completed full load (so never before `launchSettled`) up to 8 other hubs are parsed ahead, one at a time.
+
 **Lazy note rendering** ([NoteScreen](app/src/main/java/com/eskerra/go/feature/note/NoteScreen.kt)): the reader is a single `LazyColumn` (title, path/Edit, then the body), not a `Column`, so a long note only composes what's on or near screen — measured to be the dominant remaining cost after everything above (a warm cache hit still leaves the whole body's first-frame composition uncounted; see specs/performance/note-switching-logbook.md's 2026-09-27 device-log entry). [LazyNoteBlocks](app/src/main/java/com/eskerra/go/core/markdown/LazyNoteBlocks.kt) splits a `PreparedMarkdown`'s parsed AST into small `PreparedSegment`s — one per top-level block, and a large **unordered** list additionally chunked into groups of `LIST_ITEM_CHUNK_SIZE` (ordered lists are left whole; a numbered marker can depend on position). Every resulting segment still renders through the exact same `Markdown(state, colors, typography, annotator, components, modifier)` call the renderer already used for the whole note — now factored into [VaultMarkdownSegmentContent](app/src/main/java/com/eskerra/go/ui/markdown/VaultMarkdownSegmentContent.kt), shared by `VaultMarkdownView` and `NoteScreen` — so no new `CompositionLocal` wiring was introduced. The viewport signal for `NotePrefetchScheduler` ordering now comes from `LazyListState.layoutInfo.visibleItemsInfo` (a fraction of segment index, not scroll pixels).
 
 ## Inbox snapshot cache
@@ -101,6 +103,11 @@ Cold start dismisses the Android splash screen (inset foreground via `drawable/i
 `#000000`) when the `ShellNewNoteInput` has completed its first layout. The input is ready for the
 first tap but deliberately does not autofocus. Inbox and Today Hub then paint from their snapshots
 or quiet placeholders while **launch settled** continues to gate deferred work.
+
+Home itself appears in one step: `InboxScreen` stays blank until both the inbox and the Today Hub
+have left `Loading`, for at most 400 ms, and the hub snapshot's Markdown is parsed (alongside the
+registry read) before the hub is published. An inbox that has not been read yet is blank, never
+"No inbox notes yet".
 
 **Launch settled** means:
 

@@ -20,11 +20,17 @@ every read goes through `LoadTodayHub` / `LoadTodayHubRow`.
 
 ## State owner
 
-`TodayHubViewModel` is the single source of truth. Two jobs are tracked —
-`loadJob` and `rowJob` — and both are cancelled before a reload, so a fast hub
-switch cannot let a late row overwrite the newer one. Every row result is
-additionally guarded by `if (loaded?.selectedStem == stem)`: keep both the
-cancel and the stem check, they cover different races.
+`TodayHubViewModel` is the single source of truth. Three jobs are tracked —
+`loadJob`, `rowJob` (week steps) and `warmJob` (parsing the other hubs ahead) —
+and all are cancelled before a reload, so a fast hub switch cannot let a late
+row overwrite the newer one. A week step's row is additionally guarded by
+`if (loaded?.selectedStem == stem)`: keep both the cancel and the stem check,
+they cover different races.
+
+A hub and its week row are published in **one** state update (`showHub`), with
+their Markdown already parsed. A switch first shows `LoadTodayHub.cached` from
+memory and then runs the full load, which publishes only when something changed.
+Do not split this into steps again: each extra update is a visible pop-in.
 
 ## Tests to run
 
@@ -41,7 +47,7 @@ filesystem. Any change to week selection needs a test at a pinned date.
   `Loading` once `Content` is on screen — that is what stops the hub flashing
   empty on cold start (`specs/architecture/boot-optimization.md`). Do not
   "simplify" the snapshot-first branch or the retained-row logic in
-  `onHubLoaded`.
+  `showHub`.
 - **`saveSnapshotIfCurrentWeek()`** — the snapshot must only ever hold the
   current week; persisting a browsed past week would restore the user into the
   wrong week on next launch.

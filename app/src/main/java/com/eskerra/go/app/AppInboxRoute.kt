@@ -38,6 +38,8 @@ import com.eskerra.go.feature.todayhub.TodayHubUiState
 import com.eskerra.go.feature.todayhub.TodayHubViewModel
 import com.eskerra.go.ui.markdown.AmbiguousWikiLinkSheet
 import java.io.File
+import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.map
 
 @Composable
 internal fun AppInboxRoute(
@@ -119,18 +121,13 @@ internal fun AppInboxRoute(
         if (inboxState !is InboxUiState.Loading) onStartSurfaceReady()
     }
 
-    // Keep the inbox scoped to the hub currently shown below it: switching hubs via the picker
-    // re-filters the inbox to that hub's own Inbox/ folder instead of merging every hub's inbox.
-    LaunchedEffect(todayHubState) {
-        val hubFolder = when (val state = todayHubState) {
-            is TodayHubUiState.Content ->
-                TodayHubDiscovery.directoryOf(state.activeHubId.value)
-            else ->
-                activeTodayHubStore.read()
-                    ?.let { TodayHubDiscovery.directoryOf(it) }
-                    ?: return@LaunchedEffect
-        }
-        inboxViewModel.setActiveHubFolder(hubFolder)
+    // Keep the inbox scoped to the hub currently shown below it, instead of merging every hub's
+    // inbox. Until a hub has loaded, the inbox itself starts on the last active one.
+    LaunchedEffect(inboxViewModel, todayHubViewModel) {
+        inboxViewModel.followHubFolder(
+            todayHubViewModel.uiState.filterIsInstance<TodayHubUiState.Content>()
+                .map { TodayHubDiscovery.directoryOf(it.activeHubId.value) }
+        )
     }
 
     LaunchedEffect(currentRoute) {

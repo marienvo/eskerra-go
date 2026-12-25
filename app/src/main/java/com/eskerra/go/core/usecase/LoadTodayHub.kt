@@ -10,26 +10,61 @@ import com.eskerra.go.core.model.WorkspaceConfig
 import com.eskerra.go.core.repository.NoteContentRepository
 import com.eskerra.go.core.repository.NoteRegistryCachePort
 import com.eskerra.go.core.repository.NoteflowRepository
+import com.eskerra.go.core.repository.ParsedMarkdownCachePort
+import com.eskerra.go.core.todayhub.NoteflowConfig
 import com.eskerra.go.core.todayhub.NoteflowDatedNotes
 import com.eskerra.go.core.todayhub.TodayHubData
 import com.eskerra.go.core.todayhub.TodayHubDatedLink
 import com.eskerra.go.core.todayhub.TodayHubDiscovery
 import com.eskerra.go.core.todayhub.TodayHubRef
+import com.eskerra.go.core.todayhub.TodayHubSnapshot
 import java.io.File
 import kotlinx.datetime.Clock
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
 
-/** Loads a Studio .flow and resolves its current dated-folder links. */
+/**
+ * Loads a Studio .flow and resolves its current dated-folder links. The intro is parsed into
+ * [parsedMarkdownCache] before a result returns, so the screen can paint it in its first frame.
+ */
 class LoadTodayHub(
     private val registryCache: NoteRegistryCachePort,
     private val contentRepository: NoteContentRepository,
     private val noteflowRepository: NoteflowRepository,
-    private val today: () -> LocalDate = { Clock.System.todayIn(TimeZone.currentSystemDefault()) }
+    private val today: () -> LocalDate = { Clock.System.todayIn(TimeZone.currentSystemDefault()) },
+    private val parsedMarkdownCache: ParsedMarkdownCachePort? = null
 ) {
+    private data class Discovered(
+        val config: WorkspaceConfig,
+        val filesDir: File,
+        val flows: List<NoteflowConfig>
+    )
+
+    @Volatile
+    private var lastDiscovered: Discovered? = null
+
+    /**
+     * [hubId] built from the in-memory registry and the last discovered flows, without walking the
+     * vault. Null when either is missing. May be stale: follow it with a full load.
+     */
+    suspend fun cached(config: WorkspaceConfig, filesDir: File, hubId: NoteId): TodayHubData? {
+        val registry = registryCache.registry.value ?: return null
+        val flows = lastDiscovered
+            ?.takeIf { it.config == config && it.filesDir == filesDir }?.flows ?: return null
+        val active = flows.firstOrNull { it.id == hubId } ?: return null
+        return resolve(config, filesDir, registry, flows, active).getOrNull()
+    }
+
     suspend fun currentRegistry(config: WorkspaceConfig, filesDir: File): NoteRegistry? =
         registryCache.current(config, filesDir)
+
+    /** Parses everything [snapshot] shows, so it paints complete in its first frame. */
+    suspend fun prepare(snapshot: TodayHubSnapshot) {
+        (listOf(snapshot.introMarkdown) + snapshot.row?.columns.orEmpty())
+            .filter { it.isNotBlank() }
+            .forEach { parsedMarkdownCache?.warm(it) }
+    }
 
     suspend operator fun invoke(
         config: WorkspaceConfig,
@@ -47,6 +82,7 @@ class LoadTodayHub(
         val flows = noteflowRepository.discover(config, filesDir).getOrElse {
             return Result.failure(NoteContentException(NoteContentError.ReadFailed(it.message)))
         }
+        lastDiscovered = Discovered(config, filesDir, flows)
         if (flows.isEmpty()) return Result.success(null)
         val preferredDirectory = preferredHubId?.let { TodayHubDiscovery.directoryOf(it.value) }
         val active = flows.firstOrNull { it.id == preferredHubId }
@@ -54,9 +90,21 @@ class LoadTodayHub(
                 TodayHubDiscovery.directoryOf(it.id.value) == preferredDirectory
             }
             ?: flows.first()
+        return resolve(config, filesDir, registry, flows, active)
+    }
+
+    private suspend fun resolve(
+        config: WorkspaceConfig,
+        filesDir: File,
+        registry: NoteRegistry,
+        flows: List<NoteflowConfig>,
+        active: NoteflowConfig
+    ): Result<TodayHubData> {
         val links = datedLinks(config, filesDir, registry, active.id).getOrElse {
             return Result.failure(it)
         }
+        val intro = active.links.joinToString(" ")
+        if (intro.isNotBlank()) parsedMarkdownCache?.warm(intro)
         return Result.success(
             TodayHubData(
                 hubs = flows.map { flow ->
@@ -69,7 +117,7 @@ class LoadTodayHub(
                 },
                 activeHubId = active.id,
                 settings = active.settings,
-                introMarkdown = active.links.joinToString(" "),
+                introMarkdown = intro,
                 availableWeekStems = TodayHubDiscovery.availableWeekStems(
                     active.id.value,
                     registry
