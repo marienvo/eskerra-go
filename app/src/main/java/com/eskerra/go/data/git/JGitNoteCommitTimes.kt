@@ -31,12 +31,18 @@ class JGitNoteCommitTimes(private val maxCommits: Int = MAX_COMMITS) : NoteCommi
                 walk.markStart(tip)
                 val times = mutableMapOf<String, Long>()
                 var seen = 0
+                var oldest = tip.commitTime
                 while (pending.isNotEmpty() && seen++ < maxCommits) {
                     val commit = walk.next() ?: break
+                    oldest = commit.commitTime
                     for (path in changedBy(repository, commit, pending)) {
                         times[path] = commit.commitTime * MILLIS_PER_SECOND
                         pending -= path
                     }
+                }
+                // Older than the history read: date it at the limit, so it is not looked up again.
+                if (seen > maxCommits) {
+                    pending.forEach { times[it] = oldest * MILLIS_PER_SECOND }
                 }
                 times
             }

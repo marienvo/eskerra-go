@@ -37,4 +37,18 @@ class JGitNoteCommitTimesTest {
 
         assertEquals(mapOf("Inbox/old.md" to 1_000_000L, "Inbox/new.md" to 3_000_000L), times)
     }
+
+    @Test
+    fun datesContentOlderThanTheHistoryLimitAtThatLimit() {
+        val root = temp.newFolder()
+        Git.init().setDirectory(root).call().use { git ->
+            git.commit(root, "Inbox/old.md", "a", 1_000)
+            git.commit(root, "Inbox/b.md", "b", 2_000)
+            git.commit(root, "Inbox/c.md", "c", 3_000)
+        }
+
+        val times = JGitNoteCommitTimes(maxCommits = 2).lastCommitted(root, setOf("Inbox/old.md"))
+
+        assertEquals(mapOf("Inbox/old.md" to 2_000_000L), times)
+    }
 }
