@@ -11,6 +11,7 @@ Action @[work]2026-12-30_0900 live, @~~[work]2026-12-01_0900~~ done.
 - [x] done task
 - Apples €1,50
 - Pears €2,25 x 2
+- Melons $3.00 x 2
 - Total: $total()
 
 ::today-section::

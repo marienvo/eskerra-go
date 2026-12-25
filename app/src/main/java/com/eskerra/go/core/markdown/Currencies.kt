@@ -25,9 +25,14 @@ object Currencies {
         "HK" to "HKD"
     )
 
+    private val EUROZONE = setOf(
+        "AT", "BE", "CY", "EE", "FI", "FR", "DE", "GR", "IE", "IT", "LV", "LT", "LU", "MT",
+        "NL", "PT", "SK", "SI", "ES", "HR", "ME", "XK", "AD", "MC", "SM", "VA"
+    )
+
     fun defaultsFor(locale: Locale): List<String> = listOf(
         REGIONS[locale.country] ?: when {
-            locale.country.isNotEmpty() -> "EUR"
+            locale.country in EUROZONE -> "EUR"
             locale.language == "en" -> "USD"
             locale.language == "ja" -> "JPY"
             locale.language == "zh" -> "CNY"
