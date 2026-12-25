@@ -1,6 +1,7 @@
 package com.eskerra.go.core.inbox
 
 import com.eskerra.go.core.model.NoteId
+import com.eskerra.go.core.model.NoteRegistry
 import com.eskerra.go.core.model.NoteSummary
 import com.eskerra.go.core.model.NoteToken
 import java.time.ZoneId
@@ -53,7 +54,21 @@ data class InboxScope(
     val datedNotes: List<UnreadDatedNote> = emptyList(),
     /** Folders of all Noteflows; null while unknown, which holds reminders back. */
     val noteflowFolders: List<String>? = null
-)
+) {
+    /** Commit times arrive after the hub was loaded; [registry] may know them already. */
+    fun withCommitTimes(registry: NoteRegistry?): InboxScope {
+        val undated = datedNotes.filter { it.note.committedAtEpochMillis == 0L }
+            .mapTo(mutableSetOf()) { it.note.id }
+        if (registry == null || undated.isEmpty()) return this
+        val known = registry.notes.filter { it.id in undated }.associateBy { it.id }
+        return copy(
+            datedNotes = datedNotes.map { dated ->
+                known[dated.note.id]?.takeIf { it.isSameRevisionAs(dated.note) }
+                    ?.let { dated.copy(note = it) } ?: dated
+            }
+        )
+    }
+}
 
 /** The single definition of what is in an inbox. Mirrors Studio's `projectInboxEntries.ts`. */
 object ProjectInboxEntries {

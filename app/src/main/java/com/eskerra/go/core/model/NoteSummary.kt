@@ -30,4 +30,8 @@ data class NoteSummary(
     }
 
     val fileName: String get() = id.value.substringAfterLast('/')
+
+    fun isSameRevisionAs(other: NoteSummary): Boolean = id == other.id &&
+        lastModifiedEpochMillis == other.lastModifiedEpochMillis &&
+        sizeBytes == other.sizeBytes
 }
