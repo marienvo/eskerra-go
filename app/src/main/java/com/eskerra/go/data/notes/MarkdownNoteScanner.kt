@@ -2,6 +2,7 @@ package com.eskerra.go.data.notes
 
 import com.eskerra.go.core.inbox.InboxNotePath
 import com.eskerra.go.core.inbox.InboxNotePreview
+import com.eskerra.go.core.inbox.NoteTokens
 import com.eskerra.go.core.model.NoteId
 import com.eskerra.go.core.model.NoteIndexError
 import com.eskerra.go.core.model.NoteIndexException
@@ -26,7 +27,7 @@ interface NoteWorkspaceScanner {
 
 /**
  * Scans a workspace directory for markdown notes and builds a [NoteRegistry].
- * Only reads enough of each file to extract a title and snippet.
+ * A changed file is read once for its title, snippet and inbox tokens.
  */
 class MarkdownNoteScanner : NoteWorkspaceScanner {
 
@@ -77,17 +78,11 @@ class MarkdownNoteScanner : NoteWorkspaceScanner {
                         val mtime = attrs.lastModifiedTime().toMillis()
                         val size = attrs.size()
                         val previous = previousByPath[relativePath]
-                        val (title, snippet) = if (
-                            previous != null &&
-                            previous.lastModifiedEpochMillis == mtime &&
-                            previous.sizeBytes == size &&
-                            previous.previewVersion == PREVIEW_VERSION
-                        ) {
-                            previous.title to previous.snippet
-                        } else {
-                            reReadCount++
-                            extractTitleAndSnippet(file, isInbox)
-                        }
+                        val derived = previous?.takeIf {
+                            it.lastModifiedEpochMillis == mtime &&
+                                it.sizeBytes == size &&
+                                it.derivedVersion == DERIVED_VERSION
+                        } ?: derive(file, isInbox).also { reReadCount++ }
 
                         val snoozedUntil = if (!isInbox) {
                             0L
@@ -115,14 +110,15 @@ class MarkdownNoteScanner : NoteWorkspaceScanner {
 
                         summaries += NoteSummary(
                             id = NoteId(notePath.value),
-                            title = title,
-                            snippet = snippet,
+                            title = derived.title,
+                            snippet = derived.snippet,
                             isInbox = isInbox,
                             lastModifiedEpochMillis = mtime,
                             sizeBytes = size,
                             snoozedUntilEpochMillis = snoozedUntil,
                             inboxContentSha256 = contentHash,
-                            previewVersion = PREVIEW_VERSION
+                            tokens = derived.tokens,
+                            derivedVersion = DERIVED_VERSION
                         )
                         return FileVisitResult.CONTINUE
                     }
@@ -162,36 +158,31 @@ class MarkdownNoteScanner : NoteWorkspaceScanner {
         }
     }
 
-    /** An inbox row takes its title from the preview; other notes keep their first H1 line. */
-    private fun extractTitleAndSnippet(file: File, isInbox: Boolean): Pair<String, String> {
-        val preview = InboxNotePreview.derive(readHead(file))
-        val title = if (isInbox) preview.title else firstH1Line(file)
-        return (title ?: file.nameWithoutExtension) to preview.snippet
+    /** What is read from the file's content. An inbox row takes its title from the preview. */
+    private fun derive(file: File, isInbox: Boolean): NoteSummary {
+        val markdown = file.readText()
+        val preview = InboxNotePreview.derive(markdown.take(PREVIEW_HEAD_CHARS))
+        val title = if (isInbox) preview.title else firstH1Line(markdown)
+        return NoteSummary(
+            id = NoteId(file.name),
+            title = title ?: file.nameWithoutExtension,
+            snippet = preview.snippet,
+            isInbox = isInbox,
+            tokens = NoteTokens.scan(markdown)
+        )
     }
 
-    private fun readHead(file: File): String = file.reader().use { reader ->
-        val buffer = CharArray(PREVIEW_HEAD_CHARS)
-        var length = 0
-        while (length < buffer.size) {
-            val read = reader.read(buffer, length, buffer.size - length)
-            if (read < 0) break
-            length += read
-        }
-        String(buffer, 0, length)
-    }
-
-    private fun firstH1Line(file: File): String? = file.useLines { lines ->
-        lines.map { it.trim() }
-            .firstOrNull { it.startsWith(H1_PREFIX) && it.length > H1_PREFIX.length }
-            ?.removePrefix(H1_PREFIX)
-            ?.trim()
-    }
+    private fun firstH1Line(markdown: String): String? = markdown.lineSequence()
+        .map { it.trim() }
+        .firstOrNull { it.startsWith(H1_PREFIX) && it.length > H1_PREFIX.length }
+        ?.removePrefix(H1_PREFIX)
+        ?.trim()
 
     companion object {
         private const val MARKDOWN_EXTENSION = "md"
         private const val MARKDOWN_ALT_EXTENSION = "markdown"
         private const val H1_PREFIX = "# "
-        private const val PREVIEW_VERSION = 1
+        private const val DERIVED_VERSION = 2
         private const val PREVIEW_HEAD_CHARS = 16_384
     }
 }

@@ -13,6 +13,10 @@ data class NoteRegistry(val notes: List<NoteSummary>) {
                     .thenBy(String.CASE_INSENSITIVE_ORDER) { it.fileName }
             )
 
+    /** Every note that can put a row in an inbox. */
+    val inboxSourceNotes: List<NoteSummary> get() =
+        inboxSummaries + notes.filter { !it.isInbox && it.tokens.isNotEmpty() }
+
     companion object {
         fun fromNotes(unsorted: List<NoteSummary>): NoteRegistry =
             NoteRegistry(unsorted.sortedBy { it.id.value })

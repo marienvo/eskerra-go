@@ -17,6 +17,7 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
+import com.eskerra.go.core.inbox.InboxScope
 import com.eskerra.go.core.inbox.UnreadDatedNote
 import com.eskerra.go.core.model.NoteId
 import com.eskerra.go.core.model.WorkspaceConfig
@@ -27,7 +28,6 @@ import com.eskerra.go.core.usecase.LoadInboxSummariesCached
 import com.eskerra.go.core.usecase.SnoozeInboxNotes
 import com.eskerra.go.core.usecase.TouchVaultSearchPaths
 import com.eskerra.go.core.usecase.WarmNote
-import com.eskerra.go.feature.inbox.InboxHub
 import com.eskerra.go.feature.inbox.InboxScreen
 import com.eskerra.go.feature.inbox.InboxUiState
 import com.eskerra.go.feature.inbox.InboxViewModel
@@ -128,7 +128,7 @@ internal fun AppInboxRoute(
     LaunchedEffect(inboxViewModel, todayHubViewModel) {
         inboxViewModel.followHub(
             todayHubViewModel.uiState.filterIsInstance<TodayHubUiState.Content>()
-                .map(::inboxHubOf)
+                .map(::inboxScopeOf)
         )
     }
 
@@ -219,14 +219,15 @@ internal fun AppInboxRoute(
     }
 }
 
-private fun inboxHubOf(hub: TodayHubUiState.Content): InboxHub {
+private fun inboxScopeOf(hub: TodayHubUiState.Content): InboxScope {
     val unread = hub.datedLinks.filter { it.isIncomplete }
     val notes = hub.registry.notes.associateBy { it.id }
-    return InboxHub(
-        folder = TodayHubDiscovery.directoryOf(hub.activeHubId.value),
+    return InboxScope(
+        hubFolder = TodayHubDiscovery.directoryOf(hub.activeHubId.value),
         datedNotes = unread.mapNotNull { link ->
             notes[link.noteId]?.let { UnreadDatedNote(link.folder, it) }
-        }
+        },
+        noteflowFolders = hub.hubs.map { TodayHubDiscovery.directoryOf(it.noteId.value) }
     )
 }
 

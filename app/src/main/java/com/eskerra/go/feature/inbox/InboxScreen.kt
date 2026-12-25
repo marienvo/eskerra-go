@@ -223,7 +223,7 @@ fun InboxScreen(
                         val id = entry.noteId
                         InboxRow(
                             entry = entry,
-                            isSelected = id in selectedNoteIds,
+                            isSelected = entry is InboxEntry.Note && id in selectedNoteIds,
                             enabled = !isDeleting,
                             onTileClick = { onAvatarClick(id) }
                                 .takeIf { entry is InboxEntry.Note },

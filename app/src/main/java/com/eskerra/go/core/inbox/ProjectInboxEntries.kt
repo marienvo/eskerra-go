@@ -2,6 +2,8 @@ package com.eskerra.go.core.inbox
 
 import com.eskerra.go.core.model.NoteId
 import com.eskerra.go.core.model.NoteSummary
+import com.eskerra.go.core.model.NoteToken
+import java.time.ZoneId
 
 /** A dated-folder note that still waits to be read. */
 data class UnreadDatedNote(val folder: String, val note: NoteSummary)
@@ -26,7 +28,25 @@ sealed interface InboxEntry {
         override val sortMillis get() = note.lastModifiedEpochMillis.takeIf { it > 0L }
         override val sortTitle get() = note.fileName
     }
+
+    /** An action or a due reminder: a line in any note of the vault. */
+    data class Token(
+        override val noteId: NoteId,
+        val token: NoteToken,
+        override val sortMillis: Long?
+    ) : InboxEntry {
+        override val sortTitle get() = token.display
+        override val ordinal get() = token.position
+    }
 }
+
+/** What decides which entries the shown Noteflow holds. */
+data class InboxScope(
+    val hubFolder: String = "",
+    val datedNotes: List<UnreadDatedNote> = emptyList(),
+    /** Folders of all Noteflows; null while unknown, which holds reminders back. */
+    val noteflowFolders: List<String>? = null
+)
 
 /** The single definition of what is in an inbox. Mirrors Studio's `projectInboxEntries.ts`. */
 object ProjectInboxEntries {
@@ -40,17 +60,59 @@ object ProjectInboxEntries {
 
     fun project(
         notes: List<NoteSummary>,
-        datedNotes: List<UnreadDatedNote>,
-        hubFolder: String,
-        nowEpochMillis: Long
+        scope: InboxScope,
+        nowEpochMillis: Long,
+        zone: ZoneId = ZoneId.systemDefault()
     ): List<InboxEntry> {
         val inbox = notes.filter {
-            InboxNotePath.inboxHubFolderOf(it.id.value) == hubFolder &&
+            it.isInbox &&
+                InboxNotePath.inboxHubFolderOf(it.id.value) == scope.hubFolder &&
                 it.snoozedUntilEpochMillis <= nowEpochMillis
         }.map { InboxEntry.Note(it) }
-        val dated = datedNotes.map { InboxEntry.DatedNote(it.note, it.folder) }
-        return (inbox + dated).sortedWith(order)
+        val dated = scope.datedNotes.map { InboxEntry.DatedNote(it.note, it.folder) }
+        return (inbox + dated + tokens(notes, scope, nowEpochMillis, zone)).sortedWith(order)
     }
+
+    /** The next moment at which time alone changes the list. */
+    fun nextChange(
+        notes: List<NoteSummary>,
+        nowEpochMillis: Long,
+        zone: ZoneId = ZoneId.systemDefault()
+    ): Long? = notes.asSequence()
+        .flatMap { note ->
+            note.tokens.asSequence()
+                .filter { it.kind == NoteToken.Kind.REMINDER }
+                .mapNotNull { NoteTokens.dueMillis(it, zone) } +
+                note.snoozedUntilEpochMillis
+        }
+        .filter { it > nowEpochMillis }
+        .minOrNull()
+
+    private fun tokens(
+        notes: List<NoteSummary>,
+        scope: InboxScope,
+        now: Long,
+        zone: ZoneId
+    ): List<InboxEntry.Token> {
+        val slug = NoteTokens.workspaceSlug(scope.hubFolder.substringAfterLast('/'))
+        return notes.flatMap { note ->
+            val ownsReminders = scope.noteflowFolders?.let { folders ->
+                val owner = folders.filter { isIn(note.id, it) }.maxByOrNull { it.length }
+                owner == null || owner == scope.hubFolder
+            } ?: false
+            note.tokens.mapNotNull { token ->
+                val due = NoteTokens.dueMillis(token, zone)
+                val shown = when (token.kind) {
+                    NoteToken.Kind.ACTION -> token.slug == slug
+                    NoteToken.Kind.REMINDER -> ownsReminders && due != null && due <= now
+                }
+                if (shown) InboxEntry.Token(note.id, token, due) else null
+            }
+        }
+    }
+
+    private fun isIn(noteId: NoteId, folder: String): Boolean =
+        folder.isEmpty() || noteId.value.startsWith("$folder/")
 
     private inline fun Int.orElse(next: () -> Int): Int = if (this != 0) this else next()
 }

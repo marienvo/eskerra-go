@@ -26,6 +26,7 @@ import com.eskerra.go.core.datetime.RelativeCalendarLabel
 import com.eskerra.go.core.inbox.DatedInboxTitle
 import com.eskerra.go.core.inbox.InboxEntry
 import com.eskerra.go.core.inbox.InboxTileColor
+import com.eskerra.go.core.model.NoteToken
 import com.eskerra.go.ui.markdown.VaultMarkdownTokens
 import com.eskerra.go.ui.theme.EskerraChromeTokens
 import java.time.LocalDate
@@ -47,7 +48,19 @@ private fun InboxEntry.rowText(): RowText {
             snippet = note.snippet,
             date = "$label \uD83D\uDCEC"
         )
+        is InboxEntry.Token -> tokenText(label)
     }
+}
+
+private fun InboxEntry.Token.tokenText(label: String): RowText {
+    val action = token.kind == NoteToken.Kind.ACTION
+    val fallback = if (action) {
+        "Untitled action"
+    } else {
+        noteId.value.substringAfterLast('/').removeSuffix(".md")
+    }
+    val icon = if (action) "\u203C\uFE0F" else "\uD83D\uDD14"
+    return RowText(token.display.ifBlank { fallback }, "", "$label $icon")
 }
 
 /** The tile selects, the rest of the row opens. [onTileClick] is null when nothing can be done. */

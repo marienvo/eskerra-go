@@ -27,10 +27,10 @@ class ProjectInboxEntriesTest {
                 note("Work/Inbox/unknown.md", 0),
                 note("Work/Inbox/old.md", 1)
             ),
-            datedNotes = listOf(
-                UnreadDatedNote("Journal", note("Work/Journal/2026-01-01.md", 2))
+            scope = InboxScope(
+                "Work",
+                listOf(UnreadDatedNote("Journal", note("Work/Journal/2026-01-01.md", 2)))
             ),
-            hubFolder = "Work",
             nowEpochMillis = 10
         )
 
@@ -49,8 +49,7 @@ class ProjectInboxEntriesTest {
     fun breaksTiesNumerically() {
         val entries = ProjectInboxEntries.project(
             notes = listOf("note10", "Note2", "note1").map { note("Inbox/$it.md", 5) },
-            datedNotes = emptyList(),
-            hubFolder = "",
+            scope = InboxScope(),
             nowEpochMillis = 10
         )
 
@@ -64,8 +63,7 @@ class ProjectInboxEntriesTest {
     fun leavesOutSnoozedNotesAndOtherHubs() {
         val entries = ProjectInboxEntries.project(
             notes = listOf(note("Inbox/later.md", 1, 20), note("Work/Inbox/other.md", 1)),
-            datedNotes = emptyList(),
-            hubFolder = "",
+            scope = InboxScope(),
             nowEpochMillis = 10
         )
 

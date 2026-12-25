@@ -1,5 +1,6 @@
 package com.eskerra.go.feature.inbox
 
+import com.eskerra.go.core.inbox.InboxScope
 import com.eskerra.go.core.model.NoteId
 import com.eskerra.go.core.model.NoteSummary
 import com.eskerra.go.core.model.WorkspaceConfig
@@ -48,7 +49,7 @@ class InboxSteadyStateTest {
 
         model.setSnoozeActive(false)
         model.setSnoozeActive(true)
-        model.setActiveHub("Work")
+        model.setScope(InboxScope("Work"))
         assertFalse(model.uiState.value is InboxUiState.Empty)
 
         loader.onLaunchSettled()
@@ -79,7 +80,7 @@ class InboxSteadyStateTest {
         val work = NoteSummary(NoteId("Work/Inbox/b.md"), "B", "", true)
         val model = model(loader(FakeNoteRegistryRepository.withInboxNotes(home, work)))
         val hub = MutableStateFlow("Home")
-        model.followHub(hub.map { InboxHub(it, emptyList()) })
+        model.followHub(hub.map { InboxScope(it) })
         assertEquals(listOf(home), (model.uiState.value as InboxUiState.Content).notes)
 
         hub.value = "Work"
@@ -97,7 +98,7 @@ class InboxSteadyStateTest {
         }
         val model = model(loader(FakeNoteRegistryRepository.withInboxNotes(work)), store)
 
-        model.setActiveHub("Work")
+        model.setScope(InboxScope("Work"))
         stored.complete("Home/.flow")
 
         assertEquals(listOf(work), (model.uiState.value as InboxUiState.Content).notes)

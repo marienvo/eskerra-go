@@ -418,7 +418,7 @@ class InboxViewModelTest {
         assertEquals(1, repository.refreshCount)
         assertEquals(listOf(dailyNote), viewModel.shownNotes())
 
-        viewModel.setActiveHub("Weekly")
+        viewModel.showHub("Weekly")
 
         // Re-filter happens in memory; no extra scan.
         assertEquals(1, repository.refreshCount)

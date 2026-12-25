@@ -52,9 +52,13 @@ When indexing markdown files for the Inbox list:
 - Rationale: a cloned workspace must not read app-private files outside the workspace via symlinks (for example credentials stored under the same app-private `filesDir`).
 
 The Inbox shows the active Noteflow's `Inbox/` notes and the unread current note of each dated
-folder, as Studio does (`inbox-on-noteflow.md` in notebox). Order: oldest first; a missing time
+folder, live action tokens `@[workspace]YYYY-MM-DD_HHMM` for that Noteflow and due date-token
+reminders, as Studio does (`inbox-on-noteflow.md` and `action-tokens.md` in notebox). A workspace
+is named by the slug of its folder. Actions in fenced code are ignored. A reminder below a Noteflow
+folder shows only there; any other shows in every Noteflow. Action and reminder rows open their note.
+The order is that of Studio. Order: oldest first; a missing time
 sorts on top; then file name (numeric, ignoring case) and path. A row shows the title, a snippet
-without frontmatter or Markdown syntax, a relative date and its kind (🗒️ note, 📬 dated note).
+without frontmatter or Markdown syntax, a relative date and its kind (🗒️ note, 📬 dated note, ‼️ action, 🔔 reminder).
 A dated row is titled after its folder and can only be opened.
 
 Inbox cold start may show the last cached inbox list briefly while the workspace rescan runs in the background (see [boot-optimization.md](boot-optimization.md)).

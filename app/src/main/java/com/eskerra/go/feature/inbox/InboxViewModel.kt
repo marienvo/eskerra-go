@@ -4,9 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.eskerra.go.core.inbox.InboxEntry
+import com.eskerra.go.core.inbox.InboxScope
 import com.eskerra.go.core.inbox.InboxSnooze
 import com.eskerra.go.core.inbox.ProjectInboxEntries
-import com.eskerra.go.core.inbox.UnreadDatedNote
 import com.eskerra.go.core.model.DeleteInboxNoteError
 import com.eskerra.go.core.model.DeleteInboxNoteException
 import com.eskerra.go.core.model.NoteId
@@ -77,15 +77,14 @@ class InboxViewModel(
      */
     private var rawSummaries: List<NoteSummary>? = null
 
-    /** Hub folder whose inbox is currently shown: `""` for the root hub. */
-    private var activeHubFolder: String = ""
-    private var hubFolderChosen = false
-    private var datedNotes: List<UnreadDatedNote> = emptyList()
+    /** What the shown hub contributes; folder `""` is the root hub. */
+    private var scope = InboxScope()
+    private var hubChosen = false
 
     init {
         viewModelScope.launch {
             val stored = activeTodayHubStore?.read()?.let { TodayHubDiscovery.directoryOf(it) }
-            if (!hubFolderChosen) activeHubFolder = stored.orEmpty()
+            if (!hubChosen) scope = InboxScope(stored.orEmpty())
             val cached = loadInboxSummaries.readCached(config, filesDir)
             if (cached != null) {
                 rawSummaries = cached
@@ -106,7 +105,7 @@ class InboxViewModel(
         viewModelScope.launch {
             loadInboxSummaries.registryUpdates.collect { registry ->
                 if (registry != null) {
-                    applyExternalInboxSummaries(registry.inboxSummaries)
+                    applyExternalInboxSummaries(registry.inboxSourceNotes)
                 }
             }
         }
@@ -125,15 +124,14 @@ class InboxViewModel(
     }
 
     /**
-     * Switches the inbox to show [hubFolder]'s slice (driven by the Today Hub picker). Re-filters
-     * the already-loaded notes without rescanning and drops any selection from the previous hub.
+     * Switches the inbox to [next] (driven by the Today Hub). Re-filters the already-loaded notes
+     * without rescanning and drops any selection from a previous hub.
      */
-    fun setActiveHub(hubFolder: String, dated: List<UnreadDatedNote> = emptyList()) {
-        hubFolderChosen = true
-        val switched = hubFolder != activeHubFolder
-        if (!switched && dated == datedNotes) return
-        activeHubFolder = hubFolder
-        datedNotes = dated
+    fun setScope(next: InboxScope) {
+        hubChosen = true
+        if (next == scope) return
+        val switched = next.hubFolder != scope.hubFolder
+        scope = next
         if (switched) {
             _selectedNoteIds.value = emptySet()
             _deleteError.value = null
@@ -147,17 +145,14 @@ class InboxViewModel(
      * Follows the hub shown on Home from this scope rather than from an effect after composition:
      * both states then change before the next frame, and the inbox never trails the hub.
      */
-    fun followHub(hubs: Flow<InboxHub>) {
+    fun followHub(scopes: Flow<InboxScope>) {
         hubFolderJob?.cancel()
-        hubFolderJob = viewModelScope.launch {
-            hubs.collect { setActiveHub(it.folder, it.datedNotes) }
-        }
+        hubFolderJob = viewModelScope.launch { scopes.collect(::setScope) }
     }
 
     private fun visibleEntries(): List<InboxEntry> = ProjectInboxEntries.project(
         notes = rawSummaries.orEmpty(),
-        datedNotes = datedNotes,
-        hubFolder = activeHubFolder,
+        scope = scope,
         nowEpochMillis = System.currentTimeMillis()
     )
 
@@ -181,8 +176,7 @@ class InboxViewModel(
         snoozeWakeJob?.cancel()
         if (!snoozeActive) return
         val now = System.currentTimeMillis()
-        val next = rawSummaries.orEmpty().map { it.snoozedUntilEpochMillis }
-            .filter { it > now }.minOrNull() ?: return
+        val next = ProjectInboxEntries.nextChange(rawSummaries.orEmpty(), now) ?: return
         snoozeWakeJob = viewModelScope.launch {
             delay((next - now).coerceAtMost(60_000L))
             rawSummaries?.let(::applyExternalInboxSummaries)
@@ -216,7 +210,7 @@ class InboxViewModel(
         }
         if (_isDeleting.value || _selectedNoteIds.value.isEmpty()) return
         val selected = _selectedNoteIds.value
-        val hubFolder = activeHubFolder
+        val hubFolder = scope.hubFolder
         val ids = selected.toList()
         val notes = currentNotes()
         viewModelScope.launch {
@@ -236,7 +230,7 @@ class InboxViewModel(
                     }
                     outcome
                 }
-                if (activeHubFolder == hubFolder && _selectedNoteIds.value == selected) {
+                if (scope.hubFolder == hubFolder && _selectedNoteIds.value == selected) {
                     _selectedNoteIds.value = result.failed.toSet()
                 }
                 if (result.failed.isNotEmpty() || result.refreshFailed) {

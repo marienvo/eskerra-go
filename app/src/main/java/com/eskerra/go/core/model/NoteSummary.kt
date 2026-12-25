@@ -13,8 +13,9 @@ data class NoteSummary(
     val sizeBytes: Long = 0L,
     val snoozedUntilEpochMillis: Long = 0L,
     val inboxContentSha256: String? = null,
-    /** How [snippet] was derived; an older one is read again. */
-    val previewVersion: Int = 0
+    val tokens: List<NoteToken> = emptyList(),
+    /** How [snippet] and [tokens] were derived; an older version is read again. */
+    val derivedVersion: Int = 0
 ) {
     val fileName: String get() = id.value.substringAfterLast('/')
 }
