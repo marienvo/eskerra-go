@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.eskerra.go.app.ShellTopScrimReveal
 import com.eskerra.go.app.shellScrollContentPadding
 import com.eskerra.go.core.model.SafeSyncDiagnostic
 import com.eskerra.go.core.model.SyncAttemptOutcome
@@ -38,10 +39,12 @@ fun SyncScreen(
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val scrollState = rememberScrollState()
+    ShellTopScrimReveal { scrollState.value.toFloat() }
     Column(
         modifier = modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scrollState)
             .padding(shellScrollContentPadding()),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
