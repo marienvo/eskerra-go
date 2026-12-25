@@ -1,5 +1,7 @@
 package com.eskerra.go.core.markdown
 
+import com.eskerra.go.core.attachments.AttachmentPaths
+
 /**
  * Pure preprocessing for the read-only vault markdown renderer (spec §8.1).
  *
@@ -11,7 +13,7 @@ object VaultMarkdownPreprocess {
     /** Synthetic scheme consumed by the vault readonly markdown link rules (not a real URL). */
     const val VAULT_READONLY_WIKI_LINK_SCHEME = "eskerra-wiki:"
 
-    private val WIKI_LINK_RE = Regex("""\[\[([^\[\]]+)\]\]""")
+    private val WIKI_LINK_RE = Regex("""(!?)\[\[([^\[\]]+)\]\]""")
     private val FENCE_RE = Regex("""```[\s\S]*?```""")
 
     /** A code span: a backtick run up to the next run of equal length, within one paragraph. */
@@ -85,11 +87,21 @@ object VaultMarkdownPreprocess {
     /** Rewrites `[[inner]]` to a markdown inline link so the parser produces a link node. */
     fun wikiLinksToSyntheticMarkdownLinks(chunk: String): String =
         WIKI_LINK_RE.replace(chunk) { match ->
-            val inner = match.groupValues[1]
+            val embed = match.groupValues[1].isNotEmpty()
+            val inner = match.groupValues[2]
             val label = escapeMarkdownLinkText(wikiLinkMarkdownLabel(inner))
-            val href = VAULT_READONLY_WIKI_LINK_SCHEME + encodeUriComponent(inner.trim())
-            "[$label]($href)"
+            val target = inner.substringBefore('|').trim()
+            if (embed && AttachmentPaths.hasAllowedImageExtension(target)) {
+                "![$label](${embedSrc(target)})"
+            } else {
+                val href = VAULT_READONLY_WIKI_LINK_SCHEME + encodeUriComponent(inner.trim())
+                // A note embed is not supported: keep its "!" as text instead of a broken image.
+                (if (embed) "\\!" else "") + "[$label]($href)"
+            }
         }
+
+    /** The image `src` for a `![[target]]` embed, resolved by [AttachmentPaths]. */
+    fun embedSrc(target: String): String = AttachmentPaths.EMBED_SCHEME + encodeUriComponent(target)
 
     /** Full §8.1 step 3: rewrite wiki links outside fenced blocks and code spans. */
     fun preprocessVaultReadonlyMarkdownBody(markdown: String): String =
