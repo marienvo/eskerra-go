@@ -14,13 +14,15 @@ import com.eskerra.go.data.notes.FakeNoteWriteRepository
 import com.eskerra.go.data.notes.NoteRegistryCache
 import com.eskerra.go.data.workspace.WorkspacePaths
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
-import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -29,8 +31,8 @@ import org.junit.rules.TemporaryFolder
 /**
  * Pins the feedback-loop safety automatic sync depends on: auto-sync success calls
  * `markInboxNotesChanged`, and the inbox route answers that with a plain `refresh()`. If `refresh()`
- * ever called `onInboxMutated`, that would loop (refresh -> onInboxMutated -> another sync trigger ->
- * another refresh -> ...). `onInboxMutated` must fire only from `deleteSelected()`'s success path.
+ * ever called `mutations`, that would loop (refresh -> mutations -> another sync trigger ->
+ * another refresh -> ...). `mutations` must fire only from `deleteSelected()`'s success path.
  */
 class InboxViewModelFeedbackLoopTest {
 
@@ -65,7 +67,6 @@ class InboxViewModelFeedbackLoopTest {
             isInbox = true
         )
         val repository = FakeNoteRegistryRepository.withInboxNotes(note)
-        val mutations = mutableListOf<List<String>>()
         val cache = NoteRegistryCache(repository)
         val viewModel = InboxViewModel(
             config = config,
@@ -79,8 +80,7 @@ class InboxViewModelFeedbackLoopTest {
                 writeRepository = FakeNoteWriteRepository(),
                 registryCache = cache,
                 loadGitStatusSummary = LoadGitStatusSummary(JGitWorkspaceRepository())
-            ),
-            onInboxMutated = { mutations += it }
+            )
         )
 
         viewModel.refresh()
@@ -88,6 +88,6 @@ class InboxViewModelFeedbackLoopTest {
         viewModel.refresh()
         advanceUntilIdle()
 
-        assertTrue(mutations.isEmpty())
+        assertNull(withTimeoutOrNull(1) { viewModel.mutations.first() })
     }
 }

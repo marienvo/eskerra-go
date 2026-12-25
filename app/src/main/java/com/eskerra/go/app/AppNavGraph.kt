@@ -182,12 +182,10 @@ internal fun NavGraphBuilder.sharedDestinations(ctx: AppNavGraphContext) {
                 loadRemoteSyncSettings = ctx.loadRemoteSyncSettings,
                 saveRemoteSyncSettings = ctx.saveRemoteSyncSettings,
                 clearRemoteSyncSettings = ctx.clearRemoteSyncSettings,
-                testRemoteConnection = ctx.testRemoteConnection,
-                onConfigUpdated = { updated ->
-                    ctx.onConfigUpdated(updated)
-                }
+                testRemoteConnection = ctx.testRemoteConnection
             )
         )
+        CollectEvents(settingsViewModel.configUpdates, ctx.onConfigUpdated)
         val vaultSettingsViewModel: VaultSettingsViewModel = viewModel(
             factory = VaultSettingsViewModel.factory(
                 config = ctx.currentConfig,

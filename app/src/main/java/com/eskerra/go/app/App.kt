@@ -147,15 +147,17 @@ fun App(
             buildSafeSyncDiagnostic = { cfg -> buildSafeSyncDiagnostic(cfg, filesDir) },
             syncStateRepository = syncStateRepository,
             vaultSyncScheduler = vaultSyncScheduler,
-            readConfig = readConfig,
-            onSyncSuccess = markInboxNotesChanged,
-            onConfigUpdated = {
-                currentConfig = it
-                onConfigUpdated(it)
-            }
+            readConfig = readConfig
         )
     )
     val syncState by appSyncViewModel.uiState.collectAsState()
+    CollectEvents(appSyncViewModel.syncCompletions) { updated ->
+        if (updated != currentConfig) {
+            currentConfig = updated
+            onConfigUpdated(updated)
+        }
+        markInboxNotesChanged()
+    }
     val remoteConfigured = !currentConfig.remoteUri.isNullOrBlank()
     val todayHubViewModel: TodayHubViewModel = viewModel(
         key = todayHubViewModelKey(currentConfig.remoteUri),

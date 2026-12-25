@@ -77,17 +77,7 @@ internal fun AppInboxRoute(
             filesDir = filesDir,
             loadInboxSummaries = loadInboxSummaries,
             deleteInboxNotes = deleteInboxNotes,
-            activeTodayHubStore = activeTodayHubStore,
-            onInboxMutated = { paths ->
-                entry.savedStateHandle[NOTES_CHANGED_KEY] = true
-                appSyncViewModel.requestAutoSync()
-                scope.touchVaultSearchPathsAsync(
-                    touchVaultSearchPaths,
-                    currentConfig,
-                    filesDir,
-                    paths
-                )
-            }
+            activeTodayHubStore = activeTodayHubStore
         )
     )
     inboxViewModel.configureSnooze(snoozeInboxNotes)
@@ -113,6 +103,12 @@ internal fun AppInboxRoute(
             lifecycle.removeObserver(observer)
             inboxViewModel.setSnoozeActive(false)
         }
+    }
+
+    CollectEvents(inboxViewModel.mutations) { paths ->
+        entry.savedStateHandle[NOTES_CHANGED_KEY] = true
+        appSyncViewModel.requestAutoSync()
+        scope.touchVaultSearchPathsAsync(touchVaultSearchPaths, currentConfig, filesDir, paths)
     }
 
     val inboxState by inboxViewModel.uiState.collectAsState()

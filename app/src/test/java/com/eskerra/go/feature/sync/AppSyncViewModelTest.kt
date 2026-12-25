@@ -23,13 +23,16 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -102,7 +105,6 @@ class AppSyncViewModelTest {
         val ioDispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         try {
-            var inboxRefreshed = false
             val syncStateRepo = FakeSyncStateRepository()
             lateinit var scheduler: FakeVaultSyncScheduler
             scheduler = FakeVaultSyncScheduler(syncStateRepo) {
@@ -124,8 +126,7 @@ class AppSyncViewModelTest {
             val viewModel = createViewModel(
                 ioDispatcher = ioDispatcher,
                 syncStateRepository = syncStateRepo,
-                vaultSyncScheduler = scheduler,
-                onSyncSuccess = { inboxRefreshed = true }
+                vaultSyncScheduler = scheduler
             )
 
             viewModel.refreshRemoteStatus(force = true)
@@ -135,7 +136,7 @@ class AppSyncViewModelTest {
             advanceUntilIdle()
 
             assertTrue(viewModel.uiState.value is SyncUiState.Success)
-            assertTrue(inboxRefreshed)
+            assertNotNull(withTimeoutOrNull(1) { viewModel.syncCompletions.first() })
             assertEquals(1, scheduler.scheduledCount)
         } finally {
             Dispatchers.resetMain()
@@ -279,11 +280,10 @@ class AppSyncViewModelTest {
     }
 
     @Test
-    fun transitionToSynced_withUpdatedConfig_callsOnConfigUpdated() = runTest {
+    fun transitionToSynced_withUpdatedConfig_reportsItOnCompletion() = runTest {
         val ioDispatcher = StandardTestDispatcher(testScheduler)
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         try {
-            var updatedConfigReceived: WorkspaceConfig? = null
             val syncStateRepo = FakeSyncStateRepository()
             val scheduler = FakeVaultSyncScheduler(syncStateRepo)
 
@@ -294,8 +294,7 @@ class AppSyncViewModelTest {
                 ioDispatcher = ioDispatcher,
                 syncStateRepository = syncStateRepo,
                 vaultSyncScheduler = scheduler,
-                readConfig = { newConfig },
-                onConfigUpdated = { updatedConfigReceived = it }
+                readConfig = { newConfig }
             )
             viewModel.reconcileOnBoot()
             testScheduler.runCurrent()
@@ -312,7 +311,7 @@ class AppSyncViewModelTest {
             )
             advanceUntilIdle()
 
-            assertEquals("synced-branch", updatedConfigReceived?.branch)
+            assertEquals("synced-branch", viewModel.syncCompletions.first().branch)
             assertTrue(viewModel.uiState.value is SyncUiState.Success)
         } finally {
             Dispatchers.resetMain()
@@ -324,8 +323,6 @@ class AppSyncViewModelTest {
         syncStateRepository: SyncStateRepository = FakeSyncStateRepository(),
         vaultSyncScheduler: VaultSyncScheduler = FakeVaultSyncScheduler(syncStateRepository),
         readConfig: suspend () -> WorkspaceConfig? = { null },
-        onSyncSuccess: () -> Unit = {},
-        onConfigUpdated: (WorkspaceConfig) -> Unit = {},
         clock: () -> Long = { 0L },
         remoteSyncRepository: com.eskerra.go.core.repository.RemoteSyncRepository? = null,
         lastSyncStore: LastSyncStatusStore = FakeWorkspaceStore()
@@ -361,8 +358,6 @@ class AppSyncViewModelTest {
             syncStateRepository = syncStateRepository,
             vaultSyncScheduler = vaultSyncScheduler,
             readConfig = readConfig,
-            onSyncSuccess = onSyncSuccess,
-            onConfigUpdated = onConfigUpdated,
             refreshDebounceMs = 30_000L,
             clock = clock
         )

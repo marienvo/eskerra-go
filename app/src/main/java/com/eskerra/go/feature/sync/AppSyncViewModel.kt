@@ -14,10 +14,12 @@ import com.eskerra.go.core.model.WorkspaceConfig
 import com.eskerra.go.core.repository.SyncStateRepository
 import com.eskerra.go.core.repository.VaultSyncScheduler
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 
 /** App-scoped sync state for the shell indicator and sync screen. */
@@ -30,8 +32,6 @@ class AppSyncViewModel(
     private val syncStateRepository: SyncStateRepository,
     private val vaultSyncScheduler: VaultSyncScheduler,
     private val readConfig: suspend () -> WorkspaceConfig? = { null },
-    private val onSyncSuccess: () -> Unit = {},
-    private val onConfigUpdated: (WorkspaceConfig) -> Unit = {},
     private val refreshDebounceMs: Long = DEFAULT_REFRESH_DEBOUNCE_MS,
     private val clock: () -> Long = System::currentTimeMillis
 ) : ViewModel() {
@@ -39,6 +39,13 @@ class AppSyncViewModel(
     private val _uiState = MutableStateFlow<SyncUiState>(SyncUiState.Loading)
     val uiState: StateFlow<SyncUiState> = _uiState.asStateFlow()
     val durableSyncRecord: Flow<DurableSyncRecord> = syncStateRepository.record
+
+    /**
+     * One event per finished sync, carrying the config as it is afterwards. A flow rather than a
+     * callback: this ViewModel outlives the composition, so it must not hold on to its state.
+     */
+    private val completionChannel = Channel<WorkspaceConfig>(Channel.CONFLATED)
+    val syncCompletions: Flow<WorkspaceConfig> = completionChannel.receiveAsFlow()
 
     /** Shell-only spinner intent. */
     private val syncSpinnerRequested = MutableStateFlow(false)
@@ -59,7 +66,7 @@ class AppSyncViewModel(
     private var loadJob: Job? = null
     private var lastRemoteRefreshAtMs: Long = -1L
     private var lastStatusSummary: SyncStatusSummary? = null
-    private var previousDurableStatus: DurableSyncStatus? = null
+    private var previousRecord: DurableSyncRecord? = null
     private var observeJob: Job? = null
 
     init {
@@ -86,8 +93,14 @@ class AppSyncViewModel(
     }
 
     private suspend fun handleDurableSyncRecord(record: DurableSyncRecord) {
-        val prevStatus = previousDurableStatus
-        previousDurableStatus = record.status
+        val previous = previousRecord
+        previousRecord = record
+        // DataStore conflates, so judge by what changed, not by which states were seen in between.
+        val finished = previous != null && record.finishedSince(previous)
+        if (finished) {
+            readConfig()?.let { config = it }
+            completionChannel.trySend(config)
+        }
 
         when (val status = record.status) {
             is DurableSyncStatus.Running -> {
@@ -117,15 +130,7 @@ class AppSyncViewModel(
                 val freshSummary = loadSyncStatus(config).also {
                     lastStatusSummary = it
                 }
-                if (prevStatus is DurableSyncStatus.Running ||
-                    prevStatus is DurableSyncStatus.Pending
-                ) {
-                    val updated = readConfig()
-                    if (updated != null && updated != config) {
-                        this.config = updated
-                        onConfigUpdated(updated)
-                    }
-                    onSyncSuccess()
+                if (finished) {
                     _uiState.value = SyncUiState.Success(
                         status = freshSummary,
                         committed = true,
@@ -166,6 +171,10 @@ class AppSyncViewModel(
             }
         }
     }
+
+    private fun DurableSyncRecord.finishedSince(previous: DurableSyncRecord): Boolean =
+        completedGeneration > previous.completedGeneration ||
+            (status is DurableSyncStatus.Synced && status != previous.status)
 
     private suspend fun currentOrLoadedSummary(): SyncStatusSummary =
         lastStatusSummary ?: loadSyncStatus(config).also { lastStatusSummary = it }
@@ -317,9 +326,7 @@ class AppSyncViewModel(
             buildSafeSyncDiagnostic: suspend (WorkspaceConfig) -> SafeSyncDiagnostic,
             syncStateRepository: SyncStateRepository,
             vaultSyncScheduler: VaultSyncScheduler,
-            readConfig: suspend () -> WorkspaceConfig? = { null },
-            onSyncSuccess: () -> Unit = {},
-            onConfigUpdated: (WorkspaceConfig) -> Unit = {}
+            readConfig: suspend () -> WorkspaceConfig? = { null }
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T = AppSyncViewModel(
@@ -330,9 +337,7 @@ class AppSyncViewModel(
                 buildSafeSyncDiagnostic = buildSafeSyncDiagnostic,
                 syncStateRepository = syncStateRepository,
                 vaultSyncScheduler = vaultSyncScheduler,
-                readConfig = readConfig,
-                onSyncSuccess = onSyncSuccess,
-                onConfigUpdated = onConfigUpdated
+                readConfig = readConfig
             ) as T
         }
     }

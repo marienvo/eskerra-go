@@ -1,5 +1,6 @@
 package com.eskerra.go.app
 
+import android.content.Context
 import android.widget.Toast
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -15,6 +16,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import com.eskerra.go.core.model.NoteId
+import com.eskerra.go.data.sync.SyncRuntimeProvider
 import com.eskerra.go.feature.note.LocalDatedHeader
 import com.eskerra.go.feature.note.NoteReaderUiState
 import com.eskerra.go.feature.note.NoteReaderViewModel
@@ -22,6 +24,8 @@ import com.eskerra.go.feature.note.NoteScreen
 import com.eskerra.go.feature.todayhub.TodayHubUiState
 import com.eskerra.go.ui.markdown.AmbiguousWikiLinkSheet
 import com.eskerra.go.ui.markdown.LocalParsedMarkdownCache
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 
 internal fun NavGraphBuilder.noteReaderGraph(ctx: AppNavGraphContext) {
     opaqueComposable(
@@ -38,6 +42,7 @@ internal fun NavGraphBuilder.noteReaderGraph(ctx: AppNavGraphContext) {
         val raw = entry.arguments?.getString(AppRoute.NOTE_ARG).orEmpty()
         val noteId = AppRoute.decodeNoteId(raw)
         val parsedMarkdownCache = LocalParsedMarkdownCache.current
+        val noteReaderContext = LocalContext.current
         val noteReaderViewModel: NoteReaderViewModel = viewModel(
             factory = NoteReaderViewModel.factory(
                 config = ctx.currentConfig,
@@ -47,7 +52,7 @@ internal fun NavGraphBuilder.noteReaderGraph(ctx: AppNavGraphContext) {
                 parsedMarkdownCache = parsedMarkdownCache,
                 notePrefetchScheduler = ctx.notePrefetchScheduler,
                 setDatedNoteReadStatus = ctx.setDatedNoteReadStatus,
-                operationScope = ctx.scope
+                operationScope = dataWriteScope(noteReaderContext)
             )
         )
         val readerState by noteReaderViewModel.uiState.collectAsState()
@@ -59,7 +64,6 @@ internal fun NavGraphBuilder.noteReaderGraph(ctx: AppNavGraphContext) {
             }
         }
 
-        val noteReaderContext = LocalContext.current
         var ambiguousCandidates by remember { mutableStateOf<List<NoteId>?>(null) }
         var readStatusSyncGeneration by remember(noteId) { mutableStateOf<Long?>(null) }
         val durableSyncRecord by ctx.appSyncViewModel.durableSyncRecord.collectAsState(
@@ -165,4 +169,10 @@ internal fun NavGraphBuilder.noteReaderGraph(ctx: AppNavGraphContext) {
             )
         }
     }
+}
+
+/** Outlives the reader and the Activity, so a started write always finishes. Main-confined. */
+private fun dataWriteScope(context: Context): CoroutineScope {
+    val runtime = (context.applicationContext as SyncRuntimeProvider).syncRuntime
+    return CoroutineScope(runtime.applicationScope.coroutineContext + Dispatchers.Main.immediate)
 }

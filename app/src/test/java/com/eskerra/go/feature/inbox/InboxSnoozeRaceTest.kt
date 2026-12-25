@@ -23,11 +23,14 @@ import java.time.LocalDate
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -95,7 +98,6 @@ class InboxSnoozeRaceTest {
                 return Result.success(Unit)
             }
         }
-        val mutations = mutableListOf<List<String>>()
         val model = InboxViewModel(
             WorkspaceConfig("Test", "vault", null, "main", 1),
             File("."),
@@ -104,8 +106,7 @@ class InboxSnoozeRaceTest {
                 FakeNoteWriteRepository(),
                 cache,
                 LoadGitStatusSummary(JGitWorkspaceRepository())
-            ),
-            onInboxMutated = { mutations += it }
+            )
         )
         val store = ViewModelStore()
         store.put("inbox", model)
@@ -116,6 +117,6 @@ class InboxSnoozeRaceTest {
         model.snoozeSelected(LocalDate.now().plusDays(1))
         store.clear()
         done.complete(Unit)
-        assertTrue(mutations == listOf(listOf("Inbox/note.md")))
+        assertEquals(listOf("Inbox/note.md"), withTimeoutOrNull(1) { model.mutations.first() })
     }
 }

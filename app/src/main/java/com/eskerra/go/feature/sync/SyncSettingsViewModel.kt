@@ -10,9 +10,12 @@ import com.eskerra.go.core.usecase.LoadRemoteSyncSettings
 import com.eskerra.go.core.usecase.SaveRemoteSyncSettings
 import com.eskerra.go.core.usecase.TestRemoteConnection
 import java.io.File
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 
 class SyncSettingsViewModel(
@@ -21,9 +24,11 @@ class SyncSettingsViewModel(
     private val loadRemoteSyncSettings: LoadRemoteSyncSettings,
     private val saveRemoteSyncSettings: SaveRemoteSyncSettings,
     private val clearRemoteSyncSettings: ClearRemoteSyncSettings,
-    private val testRemoteConnection: TestRemoteConnection,
-    private val onConfigUpdated: (WorkspaceConfig) -> Unit
+    private val testRemoteConnection: TestRemoteConnection
 ) : ViewModel() {
+
+    private val configChannel = Channel<WorkspaceConfig>(Channel.CONFLATED)
+    val configUpdates: Flow<WorkspaceConfig> = configChannel.receiveAsFlow()
 
     private val _uiState =
         MutableStateFlow<RemoteSyncSettingsUiState>(RemoteSyncSettingsUiState.Loading)
@@ -138,7 +143,7 @@ class SyncSettingsViewModel(
 
     private fun applyConfig(updated: WorkspaceConfig) {
         config = updated
-        onConfigUpdated(updated)
+        configChannel.trySend(updated)
     }
 
     private fun buildReadyFromSettings(
@@ -180,8 +185,7 @@ class SyncSettingsViewModel(
             loadRemoteSyncSettings: LoadRemoteSyncSettings,
             saveRemoteSyncSettings: SaveRemoteSyncSettings,
             clearRemoteSyncSettings: ClearRemoteSyncSettings,
-            testRemoteConnection: TestRemoteConnection,
-            onConfigUpdated: (WorkspaceConfig) -> Unit
+            testRemoteConnection: TestRemoteConnection
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T = SyncSettingsViewModel(
@@ -190,8 +194,7 @@ class SyncSettingsViewModel(
                 loadRemoteSyncSettings = loadRemoteSyncSettings,
                 saveRemoteSyncSettings = saveRemoteSyncSettings,
                 clearRemoteSyncSettings = clearRemoteSyncSettings,
-                testRemoteConnection = testRemoteConnection,
-                onConfigUpdated = onConfigUpdated
+                testRemoteConnection = testRemoteConnection
             ) as T
         }
     }
