@@ -25,9 +25,10 @@ import com.eskerra.go.core.repository.ActiveTodayHubStore
 import com.eskerra.go.core.todayhub.TodayHubDiscovery
 import com.eskerra.go.core.usecase.DeleteInboxNotes
 import com.eskerra.go.core.usecase.LoadInboxSummariesCached
-import com.eskerra.go.core.usecase.SnoozeInboxNotes
 import com.eskerra.go.core.usecase.TouchVaultSearchPaths
 import com.eskerra.go.core.usecase.WarmNote
+import com.eskerra.go.feature.inbox.InboxDoneActions
+import com.eskerra.go.feature.inbox.InboxDoneViewModel
 import com.eskerra.go.feature.inbox.InboxScreen
 import com.eskerra.go.feature.inbox.InboxUiState
 import com.eskerra.go.feature.inbox.InboxViewModel
@@ -49,7 +50,7 @@ internal fun AppInboxRoute(
     filesDir: File,
     loadInboxSummaries: LoadInboxSummariesCached,
     deleteInboxNotes: DeleteInboxNotes,
-    snoozeInboxNotes: SnoozeInboxNotes,
+    inboxWrites: InboxWrites,
     todayHubViewModel: TodayHubViewModel,
     todayHubState: TodayHubUiState,
     activeTodayHubStore: ActiveTodayHubStore,
@@ -82,7 +83,13 @@ internal fun AppInboxRoute(
             activeTodayHubStore = activeTodayHubStore
         )
     )
-    inboxViewModel.configureSnooze(snoozeInboxNotes)
+    inboxViewModel.configureSnooze(inboxWrites.snooze)
+    val doneViewModel: InboxDoneViewModel = viewModel(
+        key = "done:${inboxViewModelKey(currentConfig.remoteUri)}",
+        factory = InboxDoneViewModel.factory { entries ->
+            inboxWrites.markDone(currentConfig, filesDir, entries)
+        }
+    )
     LaunchedEffect(launchSettled) {
         if (launchSettled) {
             androidx.compose.runtime.withFrameNanos { }
@@ -113,6 +120,13 @@ internal fun AppInboxRoute(
         scope.touchVaultSearchPathsAsync(touchVaultSearchPaths, currentConfig, filesDir, paths)
     }
 
+    CollectEvents(doneViewModel.mutations) { paths ->
+        appSyncViewModel.requestAutoSync()
+        todayHubViewModel.retry()
+        scope.touchVaultSearchPathsAsync(touchVaultSearchPaths, currentConfig, filesDir, paths)
+    }
+
+    val done by doneViewModel.state.collectAsState()
     val inboxState by inboxViewModel.uiState.collectAsState()
     val selectedNoteIds by inboxViewModel.selectedNoteIds.collectAsState()
     val isDeleting by inboxViewModel.isDeleting.collectAsState()
@@ -201,6 +215,12 @@ internal fun AppInboxRoute(
         onClearSelection = inboxViewModel::clearSelection,
         onDeleteSelected = inboxViewModel::deleteSelected,
         onSnoozeSelected = inboxViewModel::snoozeSelected,
+        done = done,
+        doneActions = InboxDoneActions(
+            onToggle = doneViewModel::toggle,
+            onClear = doneViewModel::clear,
+            onMarkDone = doneViewModel::markDone
+        ),
         scrollToTopSignal = scrollResetSignal,
         todayHubItems = { todayHubItems(todayHubState, hubRenderers, hubActions) }
     )

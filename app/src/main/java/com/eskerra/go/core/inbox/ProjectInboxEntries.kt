@@ -14,6 +14,9 @@ sealed interface InboxEntry {
     val sortMillis: Long?
     val sortTitle: String
 
+    /** Identity for selection; stable while the note is edited elsewhere. */
+    val key: String
+
     /** Position within a note, for rows that share a time, title and path. */
     val ordinal: Int get() = 0
 
@@ -21,12 +24,14 @@ sealed interface InboxEntry {
         override val noteId get() = note.id
         override val sortMillis get() = note.lastModifiedEpochMillis.takeIf { it > 0L }
         override val sortTitle get() = note.fileName
+        override val key get() = "note:${note.id.value}"
     }
 
     data class DatedNote(val note: NoteSummary, val folder: String) : InboxEntry {
         override val noteId get() = note.id
         override val sortMillis get() = note.lastModifiedEpochMillis.takeIf { it > 0L }
         override val sortTitle get() = note.fileName
+        override val key get() = "dated-note:${note.id.value}"
     }
 
     /** An action or a due reminder: a line in any note of the vault. */
@@ -37,6 +42,8 @@ sealed interface InboxEntry {
     ) : InboxEntry {
         override val sortTitle get() = token.display
         override val ordinal get() = token.position
+        override val key get() =
+            "${token.kind}:${noteId.value}#${token.text}#${token.anchor}#${token.ordinal}"
     }
 }
 

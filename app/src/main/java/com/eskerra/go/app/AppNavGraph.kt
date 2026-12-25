@@ -34,7 +34,6 @@ import com.eskerra.go.core.usecase.SaveRemoteSyncSettings
 import com.eskerra.go.core.usecase.SaveVaultSettings
 import com.eskerra.go.core.usecase.SearchVault
 import com.eskerra.go.core.usecase.SetDatedNoteReadStatus
-import com.eskerra.go.core.usecase.SnoozeInboxNotes
 import com.eskerra.go.core.usecase.SyncBinaries
 import com.eskerra.go.core.usecase.TestRemoteConnection
 import com.eskerra.go.core.usecase.TouchVaultSearchPaths
@@ -83,7 +82,7 @@ internal data class AppNavGraphContext(
     val notePrefetchScheduler: NotePrefetchScheduler,
     val warmNote: WarmNote,
     val deleteInboxNotes: DeleteInboxNotes,
-    val snoozeInboxNotes: SnoozeInboxNotes,
+    val inboxWrites: InboxWrites,
     val loadEditableNote: LoadEditableNote,
     val saveNote: SaveNote,
     val setDatedNoteReadStatus: SetDatedNoteReadStatus,
@@ -122,7 +121,7 @@ internal fun NavGraphBuilder.homeGraph(ctx: AppNavGraphContext) {
                 filesDir = ctx.filesDir,
                 loadInboxSummaries = ctx.loadInboxSummaries,
                 deleteInboxNotes = ctx.deleteInboxNotes,
-                snoozeInboxNotes = ctx.snoozeInboxNotes,
+                inboxWrites = ctx.inboxWrites,
                 todayHubViewModel = ctx.todayHubViewModel,
                 todayHubState = ctx.todayHubUiState,
                 activeTodayHubStore = ctx.activeTodayHubStore,

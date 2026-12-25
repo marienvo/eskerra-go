@@ -20,6 +20,7 @@ import coil.ImageLoader
 import coil.disk.DiskCache
 import coil.memory.MemoryCache
 import com.eskerra.go.app.AppRoot
+import com.eskerra.go.app.InboxWrites
 import com.eskerra.go.app.NotificationOpenState
 import com.eskerra.go.app.ShareIntake
 import com.eskerra.go.core.usecase.ClearRemoteSyncSettings
@@ -38,6 +39,7 @@ import com.eskerra.go.core.usecase.LoadTodayHub
 import com.eskerra.go.core.usecase.LoadTodayHubRow
 import com.eskerra.go.core.usecase.LoadVaultSettings
 import com.eskerra.go.core.usecase.MaintainVaultSearchIndex
+import com.eskerra.go.core.usecase.MarkInboxEntriesDone
 import com.eskerra.go.core.usecase.NotePrefetchScheduler
 import com.eskerra.go.core.usecase.RepairVaultSearchIndex
 import com.eskerra.go.core.usecase.SaveLocalSettings
@@ -52,6 +54,7 @@ import com.eskerra.go.core.usecase.TouchVaultSearchPaths
 import com.eskerra.go.core.usecase.UpdateSyncToken
 import com.eskerra.go.core.usecase.WarmNote
 import com.eskerra.go.data.git.JGitWorkspaceRepository
+import com.eskerra.go.data.notes.FileInboxDoneRepository
 import com.eskerra.go.data.notes.FileInboxSnapshotStore
 import com.eskerra.go.data.notes.FileInboxSnoozeRepository
 import com.eskerra.go.data.notes.FileNoteWriteRepository
@@ -142,6 +145,11 @@ class MainActivity : ComponentActivity() {
         )
         val snoozeInboxNotes = SnoozeInboxNotes(
             FileInboxSnoozeRepository(syncRuntime.gitSyncMutex),
+            noteRegistryCache,
+            noteContentCache
+        )
+        val markInboxEntriesDone = MarkInboxEntriesDone(
+            FileInboxDoneRepository(syncRuntime.gitSyncMutex),
             noteRegistryCache,
             noteContentCache
         )
@@ -241,7 +249,7 @@ class MainActivity : ComponentActivity() {
                 warmNote = warmNote,
                 createInboxNote = createInboxNote,
                 deleteInboxNotes = deleteInboxNotes,
-                snoozeInboxNotes = snoozeInboxNotes,
+                inboxWrites = InboxWrites(snoozeInboxNotes, markInboxEntriesDone),
                 loadEditableNote = loadEditableNote,
                 saveNote = saveNote,
                 setDatedNoteReadStatus = setDatedNoteReadStatus,

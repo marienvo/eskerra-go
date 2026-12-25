@@ -63,13 +63,13 @@ private fun InboxEntry.Token.tokenText(label: String): RowText {
     return RowText(token.display.ifBlank { fallback }, "", "$label $icon")
 }
 
-/** The tile selects, the rest of the row opens. [onTileClick] is null when nothing can be done. */
+/** The tile selects, the rest of the row opens. */
 @Composable
 internal fun InboxRow(
     entry: InboxEntry,
     isSelected: Boolean,
     enabled: Boolean,
-    onTileClick: (() -> Unit)?,
+    onTileClick: () -> Unit,
     onClick: () -> Unit
 ) {
     val text = entry.rowText()
@@ -88,11 +88,7 @@ internal fun InboxRow(
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Box(
-                modifier = if (onTileClick != null) {
-                    tile.clickable(enabled = enabled, onClick = onTileClick)
-                } else {
-                    tile
-                },
+                modifier = tile.clickable(enabled = enabled, onClick = onTileClick),
                 contentAlignment = Alignment.Center
             ) {
                 if (isSelected) {
