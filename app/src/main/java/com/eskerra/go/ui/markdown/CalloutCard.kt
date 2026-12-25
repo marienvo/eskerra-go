@@ -20,8 +20,6 @@ import com.mikepenz.markdown.model.MarkdownAnnotator
 import com.mikepenz.markdown.model.MarkdownColors
 import com.mikepenz.markdown.model.MarkdownTypography
 import com.mikepenz.markdown.model.State
-import com.mikepenz.markdown.model.markdownAnnotator
-import com.mikepenz.markdown.model.markdownAnnotatorConfig
 import java.io.File
 
 /**
@@ -49,9 +47,7 @@ fun CalloutCard(
     colors = colors,
     typography = typography,
     modifier = modifier,
-    annotator = annotator ?: markdownAnnotator(
-        config = markdownAnnotatorConfig(eolAsNewLine = preserveLineBreaks)
-    ),
+    annotator = annotator ?: EskerraInlineNodes.annotator(preserveLineBreaks),
     components = vaultMarkdownComponents(workspaceRoot, sourceNoteId)
 )
 

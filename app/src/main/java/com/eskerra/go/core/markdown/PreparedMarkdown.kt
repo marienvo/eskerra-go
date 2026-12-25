@@ -4,7 +4,6 @@ import com.mikepenz.markdown.model.Input
 import com.mikepenz.markdown.model.MarkdownState
 import com.mikepenz.markdown.model.ReferenceLinkHandlerImpl
 import com.mikepenz.markdown.model.State
-import org.intellij.markdown.flavours.gfm.GFMFlavourDescriptor
 import org.intellij.markdown.parser.MarkdownParser
 
 /**
@@ -41,10 +40,11 @@ suspend fun prepareVaultMarkdown(
     preprocessWikiLinks: Boolean = true
 ): PreparedMarkdown {
     val split = VaultMarkdownPreprocess.splitYamlFrontmatter(markdown)
+    val isolated = VaultMarkdownPreprocess.isolateTodaySectionMarkers(split.body)
     val body = if (preprocessWikiLinks) {
-        VaultMarkdownPreprocess.preprocessVaultReadonlyMarkdownBody(split.body)
+        VaultMarkdownPreprocess.preprocessVaultReadonlyMarkdownBody(isolated)
     } else {
-        split.body
+        isolated
     }
     val segments = CalloutBlocks.segment(body).map { segment ->
         when (segment) {
@@ -64,7 +64,7 @@ suspend fun prepareVaultMarkdown(
 
 /** Parses a single markdown run into a renderer [State] (off the main thread; matches library defaults). */
 private suspend fun parseMarkdown(content: String): State {
-    val flavour = GFMFlavourDescriptor()
+    val flavour = EskerraFlavourDescriptor()
     return MarkdownState(
         Input(
             content = content,

@@ -50,6 +50,7 @@ fun InboxDetailMarkdownView(markdown: String, modifier: Modifier = Modifier) {
                     segment.state,
                     colors = colors,
                     typography = typography,
+                    annotator = EskerraInlineNodes.annotator(),
                     modifier = Modifier.fillMaxWidth()
                 )
 

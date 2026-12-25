@@ -17,6 +17,10 @@ object VaultMarkdownTokens {
     val CodeBackground = Color(0x14FFFFFF) // rgba(255,255,255,0.08)
     val CodeBorder = Color(0x1FFFFFFF) // rgba(255,255,255,0.12)
 
+    // Desktop `==highlight==` and `%%muted%%`, tuned for the dark background
+    val Highlight = Color(0x59E6C200)
+    val PercentMuted = Color(0xFF8A8A8A)
+
     // §8.3 link colours
     val InternalNote = Color(0xFFFF8A82)
     val ExternalSite = Color(0xFF7DCCFF)
