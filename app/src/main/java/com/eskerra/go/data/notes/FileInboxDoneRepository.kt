@@ -44,8 +44,10 @@ class FileInboxDoneRepository(private val syncMutex: GitSyncMutex) : InboxDoneRe
         }.map { unresolved }
     }
 
+    // Read the time as the scanner does: on Android, File.lastModified() can drop the milliseconds.
     private fun File.isRevision(note: NoteSummary) =
-        lastModified() == note.lastModifiedEpochMillis && length() == note.sizeBytes
+        Files.getLastModifiedTime(toPath()).toMillis() == note.lastModifiedEpochMillis &&
+            length() == note.sizeBytes
 
     private suspend fun rewrite(
         config: WorkspaceConfig,
