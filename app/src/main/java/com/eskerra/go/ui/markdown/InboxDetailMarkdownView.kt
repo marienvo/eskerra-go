@@ -23,7 +23,7 @@ import com.mikepenz.markdown.m3.markdownColor
  * Inbox-detail renderer (spec §5.2): a deliberately limited renderer that strips frontmatter and
  * supports callouts only. Links are flat blue ([VaultMarkdownTokens.InboxDetailLink]) with **no**
  * wiki resolution, vault rules, reminder pills, or images — do not route this through
- * [VaultMarkdownView]. The body is pre-parsed off the main thread and rendered atomically.
+ * [VaultMarkdownRenderer]. The body is pre-parsed off the main thread and rendered atomically.
  */
 @Composable
 fun InboxDetailMarkdownView(markdown: String, modifier: Modifier = Modifier) {

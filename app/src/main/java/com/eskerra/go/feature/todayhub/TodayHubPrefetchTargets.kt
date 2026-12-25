@@ -12,9 +12,9 @@ import com.eskerra.go.core.repository.ParsedMarkdownCachePort
  * note immediately supersedes it.
  *
  * Uses [PreparedMarkdownLinks] against the *parsed* body — the same AST
- * [com.eskerra.go.ui.markdown.VaultMarkdownView] renders these cells from — so a link that is
+ * [HubMarkdown] holds for these cells — so a link that is
  * tappable on the home screen is always among the candidates. [parsedMarkdownCache] is the same
- * shared instance the renderer already populated, so this is a cache hit, not a re-parse.
+ * shared instance the hub was loaded through, so this is normally a cache hit, not a re-parse.
  */
 object TodayHubPrefetchTargets {
 

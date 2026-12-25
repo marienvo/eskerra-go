@@ -35,7 +35,10 @@ sealed interface TodayHubUiState {
         val row: TodayHubRow?,
         /** True when a slow (>200 ms) row fetch is in flight (spec §11.4). */
         val rowLoading: Boolean,
-        val datedLinks: List<TodayHubDatedLink> = emptyList()
+        val datedLinks: List<TodayHubDatedLink> = emptyList(),
+        /** [introMarkdown] and the columns of [row], ready to paint. */
+        val intro: HubMarkdown = HubMarkdown.EMPTY,
+        val columns: List<HubMarkdown> = emptyList()
     ) : TodayHubUiState {
         val showHubPicker: Boolean get() = hubs.size > 1
     }

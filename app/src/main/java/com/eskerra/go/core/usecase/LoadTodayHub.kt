@@ -1,5 +1,6 @@
 package com.eskerra.go.core.usecase
 
+import com.eskerra.go.core.markdown.PreparedMarkdown
 import com.eskerra.go.core.model.NoteContentError
 import com.eskerra.go.core.model.NoteContentException
 import com.eskerra.go.core.model.NoteId
@@ -58,6 +59,10 @@ class LoadTodayHub(
 
     suspend fun currentRegistry(config: WorkspaceConfig, filesDir: File): NoteRegistry? =
         registryCache.current(config, filesDir)
+
+    /** [markdown] as the screen draws it. Without a cache, as in tests, there is nothing to draw. */
+    suspend fun parsed(markdown: String): PreparedMarkdown =
+        parsedMarkdownCache?.get(markdown) ?: PreparedMarkdown(emptyList())
 
     /** Parses everything [snapshot] shows, so it paints complete in its first frame. */
     suspend fun prepare(snapshot: TodayHubSnapshot) {

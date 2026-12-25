@@ -192,8 +192,8 @@ private fun NoteReaderContent(
             is VaultReadonlyLink.LinkTarget.External -> onOpenExternalUrl(target.url)
             is VaultReadonlyLink.LinkTarget.Ambiguous ->
                 onAmbiguousWikiLink(target.candidates, target.inner)
-            // The reader always opens with a ready registry (see LoadNoteForReading), so unlike
-            // VaultMarkdownView's other callers this never needs to distinguish a loading/error index.
+            // The reader always opens with a ready registry (see LoadNoteForReading), so there is
+            // no loading or failed index to tell apart here.
             VaultReadonlyLink.LinkTarget.Unresolved -> onNoteNotFound("Note not found")
         }
     }
