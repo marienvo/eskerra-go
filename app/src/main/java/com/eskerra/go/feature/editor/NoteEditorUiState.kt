@@ -13,7 +13,8 @@ sealed interface NoteEditorUiState {
         val isSaving: Boolean,
         val saveMessage: String?,
         val errorMessage: String?,
-        val gitStatus: GitStatusSummary
+        /** `null` until it is known; the note is editable before that. */
+        val gitStatus: GitStatusSummary?
     ) : NoteEditorUiState
 
     data object NotFound : NoteEditorUiState
