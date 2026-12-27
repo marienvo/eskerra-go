@@ -265,7 +265,7 @@ internal fun NavGraphBuilder.sharedDestinations(ctx: AppNavGraphContext) {
         )
     ) { entry ->
         val raw = entry.arguments?.getString(AppRoute.EDITOR_ARG).orEmpty()
-        val noteId = AppRoute.decodeEditorNoteId(raw)
+        val noteId = AppRoute.noteIdOf(raw)
         val editorViewModel: NoteEditorViewModel = viewModel(
             factory = NoteEditorViewModel.factory(
                 config = ctx.currentConfig,

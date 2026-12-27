@@ -10,8 +10,8 @@ enum class NoteOpenSource(val routeValue: String) {
 
 /**
  * Single, centralized place that defines every navigation route in the app.
- * Note ids are encoded/decoded here at the route boundary so callers never deal
- * with URL escaping themselves.
+ * Values are encoded here at the route boundary. Navigation decodes them before it hands them out
+ * as arguments, so an argument is used as it is: decoding it again breaks names with `%` or `+`.
  */
 object AppRoute {
     const val HOME_GRAPH = "home-graph"
@@ -51,14 +51,11 @@ object AppRoute {
     /** Builds a concrete editor route, encoding the id for safe use in a URL path. */
     fun editor(id: NoteId): String = "editor/${NoteRouteCodec.encode(id.value)}"
 
-    /** Decodes the raw route argument back into a [NoteId]. */
-    fun decodeNoteId(raw: String): NoteId = NoteId(NoteRouteCodec.decode(raw))
+    /** The note a route argument names; Navigation has already decoded it. */
+    fun noteIdOf(argument: String): NoteId = NoteId(argument)
 
     fun isNotificationNoteSource(raw: String?): Boolean =
         raw == NoteOpenSource.NOTIFICATION.routeValue
-
-    /** Decodes the raw editor route argument back into a [NoteId]. */
-    fun decodeEditorNoteId(raw: String): NoteId = NoteId(NoteRouteCodec.decode(raw))
 
     /** Whether [route] is the vault search destination. */
     internal fun isSearchRoute(route: String?): Boolean = route == SEARCH

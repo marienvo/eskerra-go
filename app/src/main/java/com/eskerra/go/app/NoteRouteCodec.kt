@@ -1,11 +1,10 @@
 package com.eskerra.go.app
 
-import java.net.URLDecoder
 import java.net.URLEncoder
 
 /**
- * Pure Kotlin codec for note route arguments. Encodes slash-containing note ids into
- * a single safe route segment and decodes them back deterministically.
+ * Encodes a value, slashes included, into a single safe route segment. There is no counterpart:
+ * Navigation decodes arguments itself.
  */
 object NoteRouteCodec {
 
@@ -13,6 +12,4 @@ object NoteRouteCodec {
 
     fun encode(noteIdValue: String): String =
         URLEncoder.encode(noteIdValue, UTF_8).replace("+", "%20")
-
-    fun decode(encoded: String): String = URLDecoder.decode(encoded, UTF_8)
 }

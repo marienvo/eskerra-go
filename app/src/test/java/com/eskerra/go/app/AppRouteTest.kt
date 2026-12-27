@@ -38,15 +38,10 @@ class AppRouteTest {
     }
 
     @Test
-    fun decodeNoteIdDelegatesToNoteRouteCodec() {
-        val raw = NoteRouteCodec.encode("Inbox/First.md")
-        assertEquals(NoteId("Inbox/First.md"), AppRoute.decodeNoteId(raw))
-    }
-
-    @Test
-    fun decodeEditorNoteIdDelegatesToNoteRouteCodec() {
-        val raw = NoteRouteCodec.encode("Inbox/First.md")
-        assertEquals(NoteId("Inbox/First.md"), AppRoute.decodeEditorNoteId(raw))
+    fun aRouteArgumentIsUsedAsNavigationDecodedIt() {
+        listOf("Inbox/First.md", "Inbox/50% off + more.md", "Inbox/a%2Fb.md").forEach {
+            assertEquals(NoteId(it), AppRoute.noteIdOf(it))
+        }
     }
 
     @Test
@@ -56,14 +51,6 @@ class AppRouteTest {
         val noteRoute = AppRoute.note(noteId)
         val editorRoute = AppRoute.editor(noteId)
 
-        assertEquals(
-            NoteId("Projects/My App/Meeting Notes.md"),
-            AppRoute.decodeNoteId(encoded)
-        )
-        assertEquals(
-            NoteId("Projects/My App/Meeting Notes.md"),
-            AppRoute.decodeEditorNoteId(encoded)
-        )
         assertEquals("note/$encoded", noteRoute)
         assertEquals("editor/$encoded", editorRoute)
     }
@@ -109,7 +96,7 @@ class AppRouteTest {
 
     @Test
     fun invalidRouteIdsDoNotCrash() {
-        val decoded = AppRoute.decodeNoteId("")
+        val decoded = AppRoute.noteIdOf("")
         assertEquals(NoteId(""), decoded)
     }
 }

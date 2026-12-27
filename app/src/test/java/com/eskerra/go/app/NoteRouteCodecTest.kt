@@ -1,50 +1,30 @@
 package com.eskerra.go.app
 
-import com.eskerra.go.core.model.NoteId
+import java.net.URI
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NoteRouteCodecTest {
 
-    @Test
-    fun noteRouteRoundTripsNestedNotePath() {
-        val noteId = NoteId("Inbox/First.md")
-        val encoded = NoteRouteCodec.encode(noteId.value)
-        val decoded = NoteRouteCodec.decode(encoded)
-        assertEquals(noteId.value, decoded)
-    }
+    /** Decoded once as a URI path, which is what Navigation does with a route. */
+    private fun decodedOnce(encoded: String): String = URI("x:/$encoded").path.removePrefix("/")
 
     @Test
-    fun noteRouteRoundTripsSpacesAndSymbols() {
-        val values = listOf(
+    fun anyNameIsOneSegmentThatDecodesOnceToItself() {
+        listOf(
+            "Inbox/First.md",
             "Inbox/My Note.md",
             "Notes/v1.0 (draft).md",
-            "Projects/foo+bar.md"
-        )
-        values.forEach { value ->
-            val encoded = NoteRouteCodec.encode(value)
-            val decoded = NoteRouteCodec.decode(encoded)
-            assertEquals(value, decoded)
-        }
-    }
-
-    @Test
-    fun blankValuesRoundTripForReaderValidation() {
-        val encoded = NoteRouteCodec.encode("")
-        val decoded = NoteRouteCodec.decode(encoded)
-        assertEquals("", decoded)
-    }
-
-    @Test
-    fun traversalLikeDecodedValuesRoundTripForReaderValidation() {
-        val values = listOf(
+            "Projects/foo+bar.md",
+            "Projects/50% off.md",
+            "Projects/a%2Fb.md",
             "../secret.md",
-            "Inbox/../secret.md"
-        )
-        values.forEach { value ->
+            ""
+        ).forEach { value ->
             val encoded = NoteRouteCodec.encode(value)
-            val decoded = NoteRouteCodec.decode(encoded)
-            assertEquals(value, decoded)
+            assertTrue(encoded, encoded.none { it in "/?#+ " })
+            assertEquals(value, decodedOnce(encoded))
         }
     }
 }

@@ -57,7 +57,7 @@ class AppNavigationHardeningTest {
 
     @Test
     fun blankRouteArgument_mapsToInvalidReaderState() = runTest {
-        val noteId = AppRoute.decodeNoteId("")
+        val noteId = AppRoute.noteIdOf("")
         val viewModel = readerViewModel(noteId)
 
         assertEquals(NoteReaderUiState.InvalidNoteId, viewModel.uiState.value)
@@ -65,7 +65,7 @@ class AppNavigationHardeningTest {
 
     @Test
     fun traversalLikeRouteArgument_mapsToInvalidReaderState() = runTest {
-        val noteId = AppRoute.decodeNoteId(NoteRouteCodec.encode("../secret.md"))
+        val noteId = AppRoute.noteIdOf("../secret.md")
         val viewModel = readerViewModel(noteId)
 
         assertEquals(NoteReaderUiState.InvalidNoteId, viewModel.uiState.value)
@@ -73,7 +73,7 @@ class AppNavigationHardeningTest {
 
     @Test
     fun blankEditorRouteArgument_mapsToInvalidEditorState() = runTest {
-        val noteId = AppRoute.decodeEditorNoteId("")
+        val noteId = AppRoute.noteIdOf("")
         val viewModel = editorViewModel(noteId)
 
         assertEquals(NoteEditorUiState.InvalidNoteId, viewModel.uiState.value)
@@ -81,7 +81,7 @@ class AppNavigationHardeningTest {
 
     @Test
     fun traversalLikeEditorRouteArgument_mapsToInvalidEditorState() = runTest {
-        val noteId = AppRoute.decodeEditorNoteId(NoteRouteCodec.encode("Inbox/../secret.md"))
+        val noteId = AppRoute.noteIdOf("Inbox/../secret.md")
         val viewModel = editorViewModel(noteId)
 
         assertEquals(NoteEditorUiState.InvalidNoteId, viewModel.uiState.value)
