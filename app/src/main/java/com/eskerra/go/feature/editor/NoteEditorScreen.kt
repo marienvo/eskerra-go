@@ -132,7 +132,7 @@ private fun EditorContent(
                 modifier = Modifier.padding(bottom = 4.dp)
             )
             Text(
-                text = state.gitStatus.formatLabel(),
+                text = state.gitStatus?.formatLabel().orEmpty(),
                 style = MaterialTheme.typography.labelSmall,
                 color = gitStatusColor(state.gitStatus),
                 modifier = Modifier.padding(bottom = 12.dp)
@@ -220,7 +220,8 @@ private fun editorBottomActionPadding() =
     }
 
 @Composable
-private fun gitStatusColor(status: GitStatusSummary) = when (status.state) {
+private fun gitStatusColor(status: GitStatusSummary?) = when (status?.state) {
+    null,
     GitStatusSummary.State.Clean -> MaterialTheme.colorScheme.onSurfaceVariant
     GitStatusSummary.State.Dirty -> MaterialTheme.colorScheme.primary
     GitStatusSummary.State.Unavailable,

@@ -149,7 +149,7 @@ class AppNavigationHardeningTest {
         filesDir = temp.newFolder("files"),
         noteId = noteId,
         loadEditableNote = LoadEditableNote(
-            FakeNoteRegistryRepository(),
+            NoteRegistryCache(FakeNoteRegistryRepository()),
             FakeNoteContentRepository()
         ),
         saveNote = SaveNote(

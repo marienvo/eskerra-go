@@ -111,7 +111,6 @@ class MainActivity : ComponentActivity() {
             gitSyncMutex = syncRuntime.gitSyncMutex
         )
 
-        val noteRegistryRepository = syncRuntime.noteRegistryRepository
         val noteContentCache = syncRuntime.noteContentCache
         val parsedMarkdownCache = ParsedMarkdownCache()
         val noteWriteRepository = FileNoteWriteRepository(gitRepository, syncRuntime.gitSyncMutex)
@@ -160,7 +159,7 @@ class MainActivity : ComponentActivity() {
             loadGitStatusSummary = loadGitStatusSummary
         )
         val loadEditableNote = LoadEditableNote(
-            registryRepository = noteRegistryRepository,
+            registryCache = noteRegistryCache,
             contentRepository = noteContentCache
         )
         val saveNote = SaveNote(

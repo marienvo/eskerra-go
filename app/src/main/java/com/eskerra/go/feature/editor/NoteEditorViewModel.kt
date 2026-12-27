@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class NoteEditorViewModel(
@@ -110,7 +111,6 @@ class NoteEditorViewModel(
             _uiState.value = NoteEditorUiState.Loading
             loadEditableNote(config, filesDir, noteId).fold(
                 onSuccess = { note ->
-                    val gitStatus = loadGitStatusSummary(config, filesDir)
                     _uiState.value = NoteEditorUiState.Content(
                         note = note,
                         draftMarkdown = persistedMarkdownToDraft(note.markdown, note.isInbox),
@@ -118,13 +118,26 @@ class NoteEditorViewModel(
                         isSaving = false,
                         saveMessage = null,
                         errorMessage = null,
-                        gitStatus = gitStatus
+                        gitStatus = null
                     )
+                    showGitStatus()
                 },
                 onFailure = { error ->
                     _uiState.value = mapLoadFailure(error)
                 }
             )
+        }
+    }
+
+    /** Walks the whole working tree, so it follows the note. Never replaces a save's own status. */
+    private suspend fun showGitStatus() {
+        val gitStatus = loadGitStatusSummary(config, filesDir)
+        _uiState.update {
+            if (it is NoteEditorUiState.Content && it.gitStatus == null) {
+                it.copy(gitStatus = gitStatus)
+            } else {
+                it
+            }
         }
     }
 

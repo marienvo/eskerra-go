@@ -25,6 +25,8 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -147,7 +149,7 @@ class NoteEditorViewModelTest {
             config = config,
             filesDir = temp.newFolder("files"),
             noteId = noteId,
-            loadEditableNote = LoadEditableNote(registry, content),
+            loadEditableNote = LoadEditableNote(NoteRegistryCache(registry), content),
             saveNote = saveNote,
             loadGitStatusSummary = loadGitStatusSummary()
         )
@@ -179,7 +181,7 @@ class NoteEditorViewModelTest {
             config = config,
             filesDir = temp.newFolder("files"),
             noteId = noteId,
-            loadEditableNote = LoadEditableNote(registry, content),
+            loadEditableNote = LoadEditableNote(NoteRegistryCache(registry), content),
             saveNote = saveNote,
             loadGitStatusSummary = loadGitStatusSummary()
         )
@@ -222,7 +224,7 @@ class NoteEditorViewModelTest {
             config = config,
             filesDir = filesDir,
             noteId = noteId,
-            loadEditableNote = LoadEditableNote(registry, content),
+            loadEditableNote = LoadEditableNote(NoteRegistryCache(registry), content),
             saveNote = SaveNote(
                 writeRepository = FakeNoteWriteRepository(),
                 registryCache = NoteRegistryCache(registry),
@@ -235,9 +237,40 @@ class NoteEditorViewModelTest {
         assertEquals("First", state.draftMarkdown)
         assertEquals(
             com.eskerra.go.core.model.GitStatusSummary.State.Error,
-            state.gitStatus.state
+            state.gitStatus?.state
         )
-        assertEquals("Git status unavailable", state.gitStatus.formatLabel())
+        assertEquals("Git status unavailable", state.gitStatus?.formatLabel())
+    }
+
+    @Test
+    fun noteIsEditableWhileGitStatusIsStillLoading() = runTest {
+        val noteId = NoteId("Inbox/First.md")
+        val registry = FakeNoteRegistryRepository.withInboxNotes(summary(noteId, "First"))
+        val content = FakeNoteContentRepository.withContent(noteId, "# First")
+        val viewModel = NoteEditorViewModel(
+            config = config,
+            filesDir = temp.newFolder("files"),
+            noteId = noteId,
+            loadEditableNote = LoadEditableNote(NoteRegistryCache(registry), content),
+            saveNote = SaveNote(
+                writeRepository = FakeNoteWriteRepository(),
+                registryCache = NoteRegistryCache(registry),
+                loadGitStatusSummary = loadGitStatusSummary()
+            ),
+            loadGitStatusSummary = LoadGitStatusSummary(
+                JGitWorkspaceRepository(),
+                StandardTestDispatcher(testScheduler)
+            )
+        )
+
+        assertNull((viewModel.uiState.value as NoteEditorUiState.Content).gitStatus)
+        viewModel.updateDraft("First\n\nTyped early")
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value as NoteEditorUiState.Content
+        assertNotNull(state.gitStatus)
+        assertEquals("First\n\nTyped early", state.draftMarkdown)
+        assertTrue(state.isDirty)
     }
 
     @Test
@@ -261,7 +294,7 @@ class NoteEditorViewModelTest {
         config = config,
         filesDir = temp.newFolder("files"),
         noteId = noteId,
-        loadEditableNote = LoadEditableNote(registry, content),
+        loadEditableNote = LoadEditableNote(NoteRegistryCache(registry), content),
         saveNote = SaveNote(
             writeRepository = writeRepository,
             registryCache = NoteRegistryCache(registry),

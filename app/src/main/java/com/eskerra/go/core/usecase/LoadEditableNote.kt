@@ -9,15 +9,17 @@ import com.eskerra.go.core.model.NoteIndexException
 import com.eskerra.go.core.model.NotePath
 import com.eskerra.go.core.model.WorkspaceConfig
 import com.eskerra.go.core.repository.NoteContentRepository
-import com.eskerra.go.core.repository.NoteRegistryRepository
+import com.eskerra.go.core.repository.NoteRegistryCachePort
 import java.io.File
 
 /**
- * Loads note content for the editor and derives editability from refreshed
- * registry metadata.
+ * Loads note content for the editor and derives editability from registry metadata.
+ *
+ * Uses the cached registry, so opening the editor does not wait for a vault scan. It scans only
+ * when nothing is cached yet, or when the cache does not know the note.
  */
 class LoadEditableNote(
-    private val registryRepository: NoteRegistryRepository,
+    private val registryCache: NoteRegistryCachePort,
     private val contentRepository: NoteContentRepository
 ) {
 
@@ -30,13 +32,10 @@ class LoadEditableNote(
             return Result.failure(NoteContentException(NoteContentError.InvalidNoteId))
         }
 
-        val registryResult = registryRepository.refresh(config, filesDir)
-        if (registryResult.isFailure) {
-            return Result.failure(registryFailure(registryResult.exceptionOrNull()))
-        }
-
-        val registry = registryResult.getOrThrow()
-        val summary = registry.notes.find { it.id == noteId }
+        val cached = registryCache.current(config, filesDir)?.notes?.find { it.id == noteId }
+        val summary = cached ?: registryCache.refresh(config, filesDir)
+            .getOrElse { return Result.failure(registryFailure(it)) }
+            .notes.find { it.id == noteId }
             ?: return Result.failure(NoteContentException(NoteContentError.NotFound))
 
         val contentResult = contentRepository.load(config, filesDir, noteId)

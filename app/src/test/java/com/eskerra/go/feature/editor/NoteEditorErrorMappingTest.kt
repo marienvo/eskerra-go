@@ -67,7 +67,7 @@ class NoteEditorErrorMappingTest {
             config = config,
             filesDir = temp.newFolder("files"),
             noteId = noteId,
-            loadEditableNote = LoadEditableNote(loadRegistry, content),
+            loadEditableNote = LoadEditableNote(NoteRegistryCache(loadRegistry), content),
             saveNote = SaveNote(
                 writeRepository = FakeNoteWriteRepository(),
                 registryCache = NoteRegistryCache(saveRegistry),
@@ -101,7 +101,7 @@ class NoteEditorErrorMappingTest {
             config = config,
             filesDir = temp.newFolder("files"),
             noteId = noteId,
-            loadEditableNote = LoadEditableNote(loadRegistry, content),
+            loadEditableNote = LoadEditableNote(NoteRegistryCache(loadRegistry), content),
             saveNote = SaveNote(
                 writeRepository = FakeNoteWriteRepository(),
                 registryCache = NoteRegistryCache(saveRegistry),
