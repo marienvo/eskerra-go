@@ -1,6 +1,8 @@
 package com.eskerra.go.core.repository
 
+import com.eskerra.go.core.model.NoteId
 import com.eskerra.go.core.model.NoteRegistry
+import com.eskerra.go.core.model.NoteSummary
 import com.eskerra.go.core.model.WorkspaceConfig
 import java.io.File
 
@@ -23,4 +25,15 @@ interface NoteRegistryRepository {
         filesDir: File,
         previousRegistry: NoteRegistry?
     ): Result<NoteRegistry> = refresh(config, filesDir, previousRegistry)
+
+    /**
+     * Reads one note without walking the workspace. A success holding `null` means a scan would not
+     * list it; a failure means only a full [refresh] can tell.
+     */
+    suspend fun summarize(
+        config: WorkspaceConfig,
+        filesDir: File,
+        noteId: NoteId,
+        previous: NoteSummary?
+    ): Result<NoteSummary?> = Result.failure(UnsupportedOperationException())
 }

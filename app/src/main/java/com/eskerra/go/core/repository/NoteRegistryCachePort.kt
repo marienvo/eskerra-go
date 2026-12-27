@@ -13,6 +13,16 @@ interface NoteRegistryCachePort {
 
     suspend fun current(config: WorkspaceConfig, filesDir: File): NoteRegistry?
     suspend fun refresh(config: WorkspaceConfig, filesDir: File): Result<NoteRegistry>
+
+    /**
+     * Publishes the current state of just these notes, without waiting for a running scan. Falls
+     * back to [refresh] when nothing is cached yet.
+     */
+    suspend fun patch(
+        config: WorkspaceConfig,
+        filesDir: File,
+        noteIds: Set<NoteId>
+    ): Result<NoteRegistry> = refresh(config, filesDir)
     suspend fun refreshAffected(
         config: WorkspaceConfig,
         filesDir: File,

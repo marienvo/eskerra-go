@@ -3,16 +3,11 @@ package com.eskerra.go.feature.editor
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.eskerra.go.core.model.CreateNoteError
-import com.eskerra.go.core.model.CreateNoteException
 import com.eskerra.go.core.model.InboxNoteDraft
-import com.eskerra.go.core.model.NoteContentError
-import com.eskerra.go.core.model.NoteContentException
 import com.eskerra.go.core.model.NoteId
-import com.eskerra.go.core.model.SaveNoteError
-import com.eskerra.go.core.model.SaveNoteException
 import com.eskerra.go.core.model.WorkspaceConfig
 import com.eskerra.go.core.repository.ActiveTodayHubStore
+import com.eskerra.go.core.repository.DraftStore
 import com.eskerra.go.core.share.SharePrefill
 import com.eskerra.go.core.share.SharePrefillMerge
 import com.eskerra.go.core.todayhub.TodayHubDiscovery
@@ -45,10 +40,34 @@ class NoteEditorViewModel(
     private val _noteSavedEvents = Channel<Unit>(Channel.BUFFERED)
     val noteSavedEvents = _noteSavedEvents.receiveAsFlow()
 
+    /** Saves made on leaving the app: they must sync, but not navigate. */
+    private val _autoSavedEvents = Channel<Unit>(Channel.BUFFERED)
+    val autoSavedEvents = _autoSavedEvents.receiveAsFlow()
+
     private var loadJob: Job? = null
+    private var drafts = EditorDrafts(null, noteId)
+    private var draftsAttached = false
 
     init {
         load()
+    }
+
+    /** Attaches draft storage; a note that already loaded gets its draft back now. */
+    fun useDrafts(store: DraftStore) {
+        if (draftsAttached) return
+        draftsAttached = true
+        drafts = EditorDrafts(store, noteId)
+        viewModelScope.launch {
+            val loaded = _uiState.value as? NoteEditorUiState.Content ?: return@launch
+            val restored = drafts.restore(loaded.note) ?: return@launch
+            _uiState.update {
+                if (it is NoteEditorUiState.Content && !it.isDirty) {
+                    restored.copy(gitStatus = it.gitStatus)
+                } else {
+                    it
+                }
+            }
+        }
     }
 
     fun retry() {
@@ -80,6 +99,7 @@ class NoteEditorViewModel(
             val markdown = draftMarkdownToPersisted(current.draftMarkdown, current.note.isInbox)
             saveNote(config, filesDir, noteId, markdown).fold(
                 onSuccess = { result ->
+                    drafts.clear()
                     // A Git status still being read predates this save.
                     loadJob?.cancel()
                     _uiState.value = NoteEditorUiState.Content(
@@ -107,13 +127,49 @@ class NoteEditorViewModel(
         }
     }
 
+    /**
+     * Saves the draft when the app is left, without leaving the editor. It never replaces a version
+     * of the note the editor has not seen; the text is then kept as a draft instead.
+     */
+    fun saveOnLeave() {
+        val current = _uiState.value
+        if (current !is NoteEditorUiState.Content || !current.note.canEdit || current.isSaving) {
+            return
+        }
+        _uiState.value = current.copy(isSaving = true)
+        viewModelScope.launch {
+            val markdown = draftMarkdownToPersisted(current.draftMarkdown, current.note.isInbox)
+            if (!drafts.keep(current) || current.draftMarkdown.isBlank()) {
+                _uiState.value = current
+                return@launch
+            }
+            saveNote(config, filesDir, noteId, markdown, current.note.markdown).fold(
+                onSuccess = { result ->
+                    drafts.clear()
+                    loadJob?.cancel()
+                    _uiState.value = current.copy(
+                        note = result.note,
+                        isDirty = false,
+                        saveMessage = SAVED_MESSAGE,
+                        errorMessage = null,
+                        gitStatus = null
+                    )
+                    _autoSavedEvents.trySend(Unit)
+                },
+                onFailure = { error ->
+                    _uiState.value = current.copy(errorMessage = mapSaveFailure(error))
+                }
+            )
+        }
+    }
+
     private fun load() {
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
             _uiState.value = NoteEditorUiState.Loading
             loadEditableNote(config, filesDir, noteId).fold(
                 onSuccess = { note ->
-                    _uiState.value = NoteEditorUiState.Content(
+                    _uiState.value = drafts.restore(note) ?: NoteEditorUiState.Content(
                         note = note,
                         draftMarkdown = persistedMarkdownToDraft(note.markdown, note.isInbox),
                         isDirty = false,
@@ -139,39 +195,6 @@ class NoteEditorViewModel(
         }
     }
 
-    private fun mapLoadFailure(error: Throwable): NoteEditorUiState {
-        val contentError = (error as? NoteContentException)?.error
-        return when (contentError) {
-            NoteContentError.InvalidNoteId -> NoteEditorUiState.InvalidNoteId
-            NoteContentError.NotFound -> NoteEditorUiState.NotFound
-            NoteContentError.InvalidWorkspacePath ->
-                NoteEditorUiState.Error(WORKSPACE_UNAVAILABLE_MESSAGE)
-            NoteContentError.WorkspaceMissing ->
-                NoteEditorUiState.Error(WORKSPACE_MISSING_MESSAGE)
-            is NoteContentError.ReadFailed,
-            null -> NoteEditorUiState.Error(LOAD_ERROR_MESSAGE)
-        }
-    }
-
-    private fun mapSaveFailure(error: Throwable): String {
-        val saveError = (error as? SaveNoteException)?.error
-        return when (saveError) {
-            SaveNoteError.ReadOnlyNote -> "This note is read-only."
-            SaveNoteError.NotFound -> "This note is no longer in the workspace."
-            SaveNoteError.InvalidNoteId -> "This note path is not valid."
-            SaveNoteError.InvalidWorkspacePath -> WORKSPACE_UNAVAILABLE_MESSAGE
-            SaveNoteError.WorkspaceMissing -> WORKSPACE_MISSING_MESSAGE
-            is SaveNoteError.RegistryRefreshFailed -> REGISTRY_REFRESH_ERROR_MESSAGE
-            is SaveNoteError.WriteFailed, null -> SAVE_ERROR_MESSAGE
-        }
-    }
-
-    private fun persistedMarkdownToDraft(markdown: String, isInbox: Boolean): String =
-        if (isInbox) InboxNoteDraft.fromMarkdownToComposeInput(markdown) else markdown
-
-    private fun draftMarkdownToPersisted(draft: String, isInbox: Boolean): String =
-        if (isInbox) InboxNoteDraft.toMarkdown(draft) else draft
-
     companion object {
         const val LOAD_ERROR_MESSAGE = "Could not open this note."
         const val SAVE_ERROR_MESSAGE = "Could not save this note."
@@ -179,6 +202,11 @@ class NoteEditorViewModel(
         const val WORKSPACE_UNAVAILABLE_MESSAGE = "Workspace is not available."
         const val WORKSPACE_MISSING_MESSAGE = "Workspace files are missing."
         const val SAVED_MESSAGE = "Saved"
+        const val CHANGED_ON_DISK_MESSAGE =
+            "This note changed elsewhere. Your text is kept as a draft."
+        const val RESTORED_DRAFT_MESSAGE = "Restored your unsaved text."
+        const val OUTDATED_DRAFT_MESSAGE =
+            "Restored your unsaved text. The note changed since; saving replaces it."
 
         fun factory(
             config: WorkspaceConfig,
@@ -282,6 +310,21 @@ class CreateInboxNoteViewModel(
         prefillFromShare(pending)
     }
 
+    private var composerDraft: ComposerDraft? = null
+
+    /** Attaches draft storage; call once per instance, repeats are ignored. */
+    fun useDrafts(store: DraftStore) {
+        if (composerDraft != null) return
+        val draft = ComposerDraft(store, _uiState)
+        composerDraft = draft
+        viewModelScope.launch { draft.keep() }
+    }
+
+    /** Writes the draft without waiting for typing to pause: the app is being left. */
+    fun persistDraft() {
+        composerDraft?.let { viewModelScope.launch { it.persistNow() } }
+    }
+
     fun updateDraft(draft: String) {
         val current = _uiState.value
         if (current !is CreateInboxUiState.Content || current.isSaving) {
@@ -329,18 +372,6 @@ class CreateInboxNoteViewModel(
                     replayPendingPrefill()
                 }
             )
-        }
-    }
-
-    private fun mapCreateFailure(error: Throwable): String {
-        val createError = (error as? CreateNoteException)?.error
-        return when (createError) {
-            CreateNoteError.InvalidWorkspacePath,
-            CreateNoteError.WorkspaceMissing,
-            is CreateNoteError.WriteFailed,
-            is CreateNoteError.RegistryRefreshFailed,
-            is CreateNoteError.VerificationFailed,
-            null -> CREATE_ERROR_MESSAGE
         }
     }
 

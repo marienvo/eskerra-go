@@ -23,6 +23,9 @@ sealed interface SaveNoteError {
 
     data object ReadOnlyNote : SaveNoteError
 
+    /** The file is no longer what the editor opened. */
+    data object ChangedOnDisk : SaveNoteError
+
     data object InvalidWorkspacePath : SaveNoteError
 
     data object WorkspaceMissing : SaveNoteError
@@ -41,10 +44,6 @@ sealed interface CreateNoteError {
     data object WorkspaceMissing : CreateNoteError
 
     data class WriteFailed(val detail: String?) : CreateNoteError
-
-    data class RegistryRefreshFailed(val detail: String?) : CreateNoteError
-
-    data class VerificationFailed(val detail: String?) : CreateNoteError
 }
 
 class CreateNoteException(val error: CreateNoteError) : Exception(error.toString())

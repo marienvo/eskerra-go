@@ -45,8 +45,7 @@ class DeleteInboxNotesTest {
         val gitRepository = JGitWorkspaceRepository()
         val useCase = DeleteInboxNotes(
             writeRepository = FileNoteWriteRepository(gitRepository),
-            registryCache = NoteRegistryCache(FileNoteRegistryRepository()),
-            loadGitStatusSummary = LoadGitStatusSummary(gitRepository)
+            registryCache = NoteRegistryCache(FileNoteRegistryRepository())
         )
         val note = summary(NoteId("Inbox/delete-me.md"))
 
@@ -62,8 +61,7 @@ class DeleteInboxNotesTest {
         gitWorkspace(filesDir)
         val useCase = DeleteInboxNotes(
             writeRepository = FakeNoteWriteRepository(),
-            registryCache = NoteRegistryCache(FakeNoteRegistryRepository()),
-            loadGitStatusSummary = LoadGitStatusSummary(JGitWorkspaceRepository())
+            registryCache = NoteRegistryCache(FakeNoteRegistryRepository())
         )
 
         val result = useCase(
@@ -90,8 +88,7 @@ class DeleteInboxNotesTest {
 
         val useCase = DeleteInboxNotes(
             writeRepository = FakeNoteWriteRepository(),
-            registryCache = cache,
-            loadGitStatusSummary = LoadGitStatusSummary(JGitWorkspaceRepository())
+            registryCache = cache
         )
 
         useCase(config, filesDir, listOf(note.id), listOf(note))
@@ -107,8 +104,7 @@ class DeleteInboxNotesTest {
         val writeRepository = FakeNoteWriteRepository()
         val useCase = DeleteInboxNotes(
             writeRepository = writeRepository,
-            registryCache = NoteRegistryCache(FakeNoteRegistryRepository()),
-            loadGitStatusSummary = LoadGitStatusSummary(JGitWorkspaceRepository())
+            registryCache = NoteRegistryCache(FakeNoteRegistryRepository())
         )
         val note = NoteSummary(
             id = NoteId("General/read-only.md"),

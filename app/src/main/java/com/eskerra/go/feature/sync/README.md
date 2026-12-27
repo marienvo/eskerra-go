@@ -4,18 +4,18 @@
 
 Syncing, as the user meets it: the manual sync screen, the merged Sync settings
 screen (remote/branch/token, vault R2 config, this-device name, downloaded
-binaries), the shell's spinner rule, and the orchestration that decides *when*
-an automatic sync runs. The slice runs no Git itself — the engine and the
-process-wide mutex live in `data/git`, reached through `core/usecase`; see
+binaries), and the app-facing entry points that request a sync. *When* it runs is
+decided by `core/usecase/VaultSyncCoordinator`. The slice runs no Git itself — the engine and the
+process-wide locks live in `data/git`, reached through `core/usecase`; see
 [`specs/architecture/sync-hardening-and-recovery.md`](../../../../../../../../../specs/architecture/sync-hardening-and-recovery.md).
 
 ## Key files
 
-- `AppSyncViewModel.kt` — app-scoped sync state: runs vault sync, feeds the
-  shell indicator, and owns `requestAutoSync()`, the single entry point for
-  every automatic trigger (boot, foreground return, note write). Its optional
-  generation and unavailable callbacks let the dated-note reader track its own
-  write through durable sync completion without owning sync state itself.
+- `AppSyncViewModel.kt` — app-scoped sync state: feeds the sync screen and the
+  shell's status dot, and owns `requestAutoSync()` (boot, foreground return) and
+  `requestSyncAfterWrite()` (bundled). The latter's generation and unavailable
+  callbacks let the dated-note reader track its own write through durable sync
+  completion without owning sync state itself.
 - `BinariesViewModel.kt` — the "Downloaded binaries" tile: lists on-device
   binaries and runs their manual sync.
 - `SyncSettingsViewModel.kt` — remote URI, branch, and replacement token;
@@ -24,20 +24,17 @@ process-wide mutex live in `data/git`, reached through `core/usecase`; see
   display and device names; splits one form across two stores.
 - `SyncScreen.kt` / `SyncSettingsScreen.kt` / `SyncSettingsSections.kt` /
   `BinariesTile.kt` — stateless screens and tiles; one `*UiState.kt` each.
-- `SyncSpinnerVisibility.kt` — `holdTrueAtLeast`, the shell spinner's
-  anti-flash operator.
+- `SyncSpinnerVisibility.kt` — `holdTrueAtLeast`, the anti-flash operator of the
+  pull-to-refresh indicator.
+- `SyncWarningPermission.kt` — asks for the notification permission.
 
 ## State owner
 
 Each ViewModel owns its own `StateFlow` and nothing else's. Since Q1 batch 6
 the *sync operation* state lives here too: `AppSyncViewModel` is the single
-source of truth for sync progress and the shell's spinner, and `app/` keeps
-only the composition-root wiring that constructs it. Do not introduce a second
-holder of sync progress anywhere.
-
-The sync screen reflects every `SyncUiState.Syncing` transition. The shell spinner is deliberately
-narrower: manual sync starts it immediately, while automatic sync keeps a clean fetch quiet until
-known or newly discovered local/remote work needs committing, integration, or pushing.
+source of truth for sync progress, and `app/` keeps only the composition-root
+wiring that constructs it. Do not introduce a second holder of sync progress
+anywhere. The shell dot derives from the durable sync record (`core/model/SyncDot.kt`).
 
 **Settings slice decision (2026-08-08):** there is deliberately **no
 `feature/settings/`**. Settings today are sync-centric — remote, token, R2,
@@ -56,17 +53,9 @@ tests yet** — a known gap, tracked under Follow-ups in
 
 ## What not to touch
 
-- **`requestAutoSync()` is the sole entry point for automatic sync, and its
-  coalescing is load-bearing.** A request arriving while a sync runs sets
-  `pendingAutoSync` and is replayed once in the `finally` block — never queued
-  twice, never dropped. The local-only branch (blank `remoteUri`) must keep
-  refreshing status, or a vault with no remote is stuck in `Loading` forever
-  with no retry affordance.
-- **Losing the race for the shared git mutex is not an error.** After
-  `MAX_AUTO_SYNC_CONTENTION_RETRIES` the code deliberately records nothing,
-  shows no error, and just clears `Syncing` so the shell stops spinning; the
-  next write or foreground return syncs again. Do not "fix" this into a
-  user-visible failure.
+- **Requests are recorded before the preflight.** A blocked sync stays pending
+  and the worker reports why. A vault with a blank `remoteUri` only refreshes its
+  status.
 - **Secrets must not leak into displayed state.** `RemoteSyncSettingsUiState`
   exposes `hasStoredCredential`, never the stored token — `replacementToken`
   is write-only input, and `saveSettings()` resets it to `""` from freshly
@@ -80,10 +69,9 @@ tests yet** — a known gap, tracked under Follow-ups in
   `EskerraSettings` inline — that silently drops fields written by another
   client.
 - **`holdTrueAtLeast` delays only the `true` → `false` edge.** `false` passes
-  through immediately. Inverting that would either flash the spinner on fast
-  syncs or leave it stuck; the behavior is pinned by `SyncSpinnerVisibilityTest`.
+  through immediately; the behavior is pinned by `SyncSpinnerVisibilityTest`.
 - No Git from this slice — no JGit calls, no direct file writes. Every mutation
-  goes through a use case, so the process-wide git mutex stays the only writer.
+  goes through a use case, so the process-wide git locks stay in charge.
 
 See [`specs/adr/001-hybrid-layering-and-feature-slices.md`](../../../../../../../../../specs/adr/001-hybrid-layering-and-feature-slices.md)
 for the placement rules this slice follows.

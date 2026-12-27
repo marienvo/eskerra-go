@@ -156,7 +156,6 @@ fun App(
         }
         markInboxNotesChanged()
     }
-    val remoteConfigured = !currentConfig.remoteUri.isNullOrBlank()
     val todayHubViewModel: TodayHubViewModel = viewModel(
         key = todayHubViewModelKey(currentConfig.remoteUri),
         factory = TodayHubViewModel.factory(
@@ -194,7 +193,7 @@ fun App(
     )
     AppForegroundSyncEffect(appSyncViewModel)
 
-    val syncIndicator = rememberShellSyncIndicator(appSyncViewModel, remoteConfigured)
+    val syncIndicator = rememberShellSyncIndicator(appSyncViewModel, currentConfig, filesDir)
     val shellInputState = rememberShellInput(
         currentConfig = currentConfig,
         filesDir = filesDir,
@@ -225,7 +224,6 @@ fun App(
     }
     AppShell(
         syncIndicator = syncIndicator,
-        pullToRefreshActive = onInbox && pullRefreshing,
         shellInput = shellInputState.presentation,
         onMenuClick = { menuOpen = true },
         onBack = if (AppRoute.isNoteReaderRoute(currentRoute)) {
@@ -326,6 +324,7 @@ fun App(
     if (menuOpen) {
         AppMenuSheet(
             items = buildMenuEntries(),
+            syncIndicator = syncIndicator,
             onDismiss = { menuOpen = false },
             onItemClick = { id ->
                 when (id) {

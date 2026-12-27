@@ -2,6 +2,7 @@ package com.eskerra.go.data.notes
 
 import com.eskerra.go.core.model.NoteId
 import com.eskerra.go.core.model.NoteRegistry
+import com.eskerra.go.core.model.NoteSummary
 import com.eskerra.go.core.model.WorkspaceConfig
 import com.eskerra.go.core.repository.NoteRegistryCachePort
 import com.eskerra.go.core.repository.NoteRegistryRepository
@@ -49,6 +50,13 @@ class NoteRegistryCache(
     private val datingMutex = Mutex()
     private val _registry = MutableStateFlow<NoteRegistry?>(null)
 
+    /** Guards publication, so a patch never waits for the scan that holds [mutex]. */
+    private val publishLock = Any()
+    private val patches = mutableMapOf<NoteId, Patch>()
+    private var patchSequence = 0L
+
+    private class Patch(val sequence: Long, val summary: NoteSummary?)
+
     /** Shared in-memory registry; `null` until the first successful [current] or [refresh]. */
     override val registry: StateFlow<NoteRegistry?> = _registry.asStateFlow()
 
@@ -81,6 +89,45 @@ class NoteRegistryCache(
     override suspend fun refresh(config: WorkspaceConfig, filesDir: File): Result<NoteRegistry> =
         refreshAffected(config, filesDir, emptySet())
 
+    override suspend fun patch(
+        config: WorkspaceConfig,
+        filesDir: File,
+        noteIds: Set<NoteId>
+    ): Result<NoteRegistry> {
+        val cached = _registry.value ?: return refresh(config, filesDir)
+        val previous = cached.notes.associateBy { it.id }
+        val read = noteIds.map { id ->
+            id to repository.summarize(config, filesDir, id, previous[id]).getOrElse {
+                return refreshAffected(config, filesDir, noteIds)
+            }
+        }
+        val patched = synchronized(publishLock) {
+            read.forEach { (id, summary) -> patches[id] = Patch(++patchSequence, summary) }
+            val current = _registry.value ?: cached
+            current.with(read.toMap()).also { _registry.value = it }
+        }
+        persist(config, filesDir, patched)
+        addCommitTimes(config, filesDir, patched)
+        return Result.success(patched)
+    }
+
+    private fun NoteRegistry.with(changes: Map<NoteId, NoteSummary?>): NoteRegistry =
+        NoteRegistry.fromNotes(
+            notes.filterNot { it.id in changes } + changes.values.filterNotNull()
+        )
+
+    /** Publishes a scan, keeping the patches that landed after it began. */
+    private fun publishScan(scanned: NoteRegistry, startSequence: Long): NoteRegistry =
+        synchronized(publishLock) {
+            patches.entries.removeAll { it.value.sequence <= startSequence }
+            val merged = if (patches.isEmpty()) {
+                scanned
+            } else {
+                scanned.with(patches.mapValues { it.value.summary })
+            }
+            merged.also { _registry.value = it }
+        }
+
     override suspend fun refreshAffected(
         config: WorkspaceConfig,
         filesDir: File,
@@ -93,13 +140,19 @@ class NoteRegistryCache(
         } else {
             original?.let { NoteRegistry(it.notes.filterNot { note -> note.id in noteIds }) }
         }
-        val result = if (noteIds.isEmpty()) {
-            repository.refresh(config, filesDir, memoBase)
-        } else {
-            repository.refreshFresh(config, filesDir, memoBase)
+        val startSequence: Long
+        val needsOwnScan: Boolean
+        synchronized(publishLock) {
+            startSequence = patchSequence
+            // A scan that was already running may predate a patched note.
+            needsOwnScan = noteIds.isNotEmpty() || patches.isNotEmpty()
         }
+        val result = if (needsOwnScan) {
+            repository.refreshFresh(config, filesDir, memoBase)
+        } else {
+            repository.refresh(config, filesDir, memoBase)
+        }.map { publishScan(it, startSequence) }
         result.onSuccess { fresh ->
-            _registry.value = fresh
             if (original == null || fresh != original) persist(config, filesDir, fresh)
             addCommitTimes(config, filesDir, fresh)
         }.also {
@@ -124,20 +177,21 @@ class NoteRegistryCache(
                 val dated = lookup.dated(config, filesDir, _registry.value ?: return@launch)
                 if (dated.isEmpty()) return@launch
                 mutex.withLock {
-                    val current = _registry.value ?: return@launch
-                    val updated = NoteRegistry(
-                        current.notes.map { note ->
-                            dated[note.id]?.takeIf { it.isSameRevisionAs(note) }
-                                ?.let {
-                                    note.copy(committedAtEpochMillis = it.committedAtEpochMillis)
-                                }
-                                ?: note
-                        }
-                    )
-                    if (updated != current) {
-                        _registry.value = updated
-                        persist(config, filesDir, updated)
+                    val updated = synchronized(publishLock) {
+                        val current = _registry.value ?: return@launch
+                        NoteRegistry(
+                            current.notes.map { note ->
+                                dated[note.id]?.takeIf { it.isSameRevisionAs(note) }
+                                    ?.let {
+                                        note.copy(
+                                            committedAtEpochMillis = it.committedAtEpochMillis
+                                        )
+                                    }
+                                    ?: note
+                            }
+                        ).takeIf { it != current }?.also { _registry.value = it }
                     }
+                    if (updated != null) persist(config, filesDir, updated)
                 }
             }
         }

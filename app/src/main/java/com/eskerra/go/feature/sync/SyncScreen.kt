@@ -26,6 +26,7 @@ import com.eskerra.go.core.model.SyncRecoveryAction
 import com.eskerra.go.core.model.SyncStatusState
 import com.eskerra.go.core.model.SyncStatusSummary
 import com.eskerra.go.core.model.hasSyncWork
+import com.eskerra.go.ui.DelayedProgressIndicator
 
 /**
  * Minimal manual sync screen. Receives state and callbacks only; it does not
@@ -59,7 +60,7 @@ fun SyncScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    CircularProgressIndicator()
+                    DelayedProgressIndicator()
                     Text(
                         text = "Loading sync status…",
                         modifier = Modifier.padding(top = 12.dp)
@@ -92,6 +93,7 @@ fun SyncScreen(
                 ) {
                     Text("Sync now")
                 }
+                SyncWarningPermissionButton()
                 Button(
                     onClick = onOpenSettings,
                     modifier = Modifier.fillMaxWidth()

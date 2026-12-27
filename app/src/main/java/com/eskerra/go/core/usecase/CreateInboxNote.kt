@@ -16,7 +16,7 @@ import com.eskerra.go.core.repository.NoteRegistryCachePort
 import com.eskerra.go.core.repository.NoteWriteRepository
 import java.io.File
 
-/** Creates a new inbox markdown note from compose draft text, and refreshes the registry. */
+/** Creates a new inbox markdown note from compose draft text, and adds it to the registry. */
 class CreateInboxNote(
     private val writeRepository: NoteWriteRepository,
     private val registryCache: NoteRegistryCachePort,
@@ -44,33 +44,20 @@ class CreateInboxNote(
             return Result.failure(mapWriteFailure(error))
         }
 
-        val registryResult = registryCache.refresh(config, filesDir)
-        if (registryResult.isFailure) {
-            return Result.failure(
-                CreateNoteException(
-                    CreateNoteError.RegistryRefreshFailed(
-                        registryResult.exceptionOrNull()?.message
-                    )
-                )
-            )
-        }
-
-        val summary = registryResult.getOrThrow().notes.find { it.id == NoteId(notePath.value) }
-            ?: return Result.failure(
-                CreateNoteException(
-                    CreateNoteError.VerificationFailed("Created note missing from registry")
-                )
-            )
+        // The note is on disk now: failing here would invite a second copy of it.
+        val noteId = NoteId(notePath.value)
+        val summary = registryCache.patch(config, filesDir, setOf(noteId)).getOrNull()
+            ?.notes?.find { it.id == noteId }
 
         return Result.success(
             CreateInboxNoteResult(
                 note = EditableNote(
-                    id = summary.id,
+                    id = noteId,
                     path = notePath,
-                    title = summary.title,
+                    title = summary?.title ?: InboxNoteDraft.extractTitleLine(draft),
                     markdown = markdown,
-                    isInbox = summary.isInbox,
-                    canEdit = summary.isInbox
+                    isInbox = true,
+                    canEdit = true
                 )
             )
         )

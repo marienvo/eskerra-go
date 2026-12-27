@@ -1,14 +1,20 @@
 package com.eskerra.go.data.git
 
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
- * Process-wide lock serializing every JGit working-tree mutation.
+ * Process-wide locks around the vault repository. A single instance must be shared by all users.
  *
- * Vault sync operations acquire this mutex so their stage/commit/fetch/fast-forward/push
- * sequences never interleave on the same repository. A single instance must be shared between
- * all sync use cases.
+ * [mutex] serializes every working-tree and index mutation and is held only for local work, so
+ * saving a note never waits for the network. [syncRun] keeps one sync (or one change of branch,
+ * remote or workspace) running at a time. Take [syncRun] before [mutex], never the other way round.
  */
 class GitSyncMutex {
     val mutex = Mutex()
+    val syncRun = Mutex()
+
+    /** For changes that must not happen while a sync is between two of its local phases. */
+    suspend inline fun <T> exclusive(block: () -> T): T =
+        syncRun.withLock { mutex.withLock { block() } }
 }

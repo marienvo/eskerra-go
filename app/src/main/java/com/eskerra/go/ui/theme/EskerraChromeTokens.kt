@@ -11,4 +11,6 @@ object EskerraChromeTokens {
     val ModalBackground = Color(0xFF1D1D1D)
     val ModalTitle = Color(0xFFF5F5F5)
     val Subtitle = Color(0xFFB0B0B0)
+    val SyncUncertain = Color(0xFFF2C744)
+    val SyncActionRequired = Color(0xFFFF5449)
 }

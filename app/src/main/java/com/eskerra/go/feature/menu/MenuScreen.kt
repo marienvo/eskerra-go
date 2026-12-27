@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -28,7 +29,8 @@ data class MenuEntry(val id: String, val label: String)
 fun MenuScreen(
     items: List<MenuEntry>,
     onItemClick: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    status: MenuEntry? = null
 ) {
     LazyColumn(
         modifier = modifier
@@ -42,6 +44,17 @@ fun MenuScreen(
                 style = MaterialTheme.typography.headlineMedium,
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
             )
+        }
+        if (status != null) {
+            item {
+                ListItem(
+                    headlineContent = { Text(status.label) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onItemClick(status.id) }
+                )
+                HorizontalDivider()
+            }
         }
         items(items) { entry ->
             ListItem(

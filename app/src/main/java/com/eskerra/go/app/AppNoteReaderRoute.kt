@@ -123,7 +123,7 @@ internal fun NavGraphBuilder.noteReaderGraph(ctx: AppNavGraphContext) {
                             ctx.filesDir,
                             listOf(noteId.value)
                         )
-                        ctx.appSyncViewModel.requestAutoSync(
+                        ctx.appSyncViewModel.requestSyncAfterWrite(
                             onGenerationRequested = { generation ->
                                 readStatusSyncGeneration = generation
                             },

@@ -71,6 +71,20 @@ class FakeNoteWriteRepository(
         return writeResult
     }
 
+    /** What the file holds now, for [writeIfUnchanged]; `null` accepts any expectation. */
+    var onDisk: String? = null
+
+    override suspend fun writeIfUnchanged(
+        config: WorkspaceConfig,
+        filesDir: File,
+        notePath: NotePath,
+        expected: String,
+        markdown: String
+    ): Result<Boolean> {
+        if (onDisk != null && onDisk != expected) return Result.success(false)
+        return write(config, filesDir, notePath, markdown).map { true }
+    }
+
     override suspend fun exists(
         config: WorkspaceConfig,
         filesDir: File,

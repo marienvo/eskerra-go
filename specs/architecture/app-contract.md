@@ -11,7 +11,7 @@ Product behavior and boundaries for the native Android app. Non-obvious rules th
 - Full-text vault search (SQLite FTS5).
 - HTTPS remote sync: commits all local vault changes; integrates remote via fast-forward or auto-merge with conflict sidecars. Runs on the sync button and automatically on note writes, boot, and foreground return — always foreground work, never a background scheduler.
 - R2 binary downloads with a downloaded-binaries tile in sync settings.
-- Floating shell chrome with a menu and sync indicator.
+- Floating shell chrome with a menu and sync status dot.
 
 ## Share target (other apps → inbox draft)
 
@@ -85,27 +85,38 @@ All JGit mutations share one process-wide mutex. Details: [sync-hardening-and-re
 
 | Channel | Trigger | Staged paths | Integration | Push |
 | --- | --- | --- | --- | --- |
-| Vault sync | User taps sync, **any note write** (inbox create, editor save, inbox delete), **boot**, or **foreground return** | All safe local changes | FF when behind; auto-merge on divergence | Yes, with retry |
+| Vault sync | User taps sync, **any note write** (inbox create, editor save, inbox delete), **boot**, **foreground return**, **leaving the app**, or **network restored** | All safe local changes | FF when behind; auto-merge on divergence | Yes, with retry |
 
-**Sync moments.** Note writes, app boot, and every foreground return always start a vault sync — the
-same code path as the button, with coalescing so rapid triggers collapse to one follow-up. Automatic
-syncs fail **silently**: the `"!"` shell badge and the sync screen carry the detail; there are no
-toasts. Trigger rules (coalescing, blocked preflight, mutex contention) are in
-[sync-hardening-and-recovery.md](sync-hardening-and-recovery.md#automatic-vault-sync-triggers).
+**Sync moments.** App boot and every foreground return start a vault sync at once, the same code
+path as the button, with coalescing so rapid triggers collapse to one follow-up. Note writes are
+bundled and leaving the app delivers them; see
+[sync-hardening-and-recovery.md](sync-hardening-and-recovery.md#delivery). Automatic syncs show
+**no toasts**: the shell dot, the menu status line and the sync screen carry the detail.
 Boot's sync waits until launch has settled and one frame has been drawn, keeping Git and network work
 off the startup path ([boot-optimization.md](boot-optimization.md)); the first `ON_START` of the
 process is boot's, so it does not sync twice.
 
-All of this is foreground work tied to user actions, never a background scheduler.
+Delivery uses WorkManager, so it continues after the app is left.
 
 Vault sync auto-merges diverged histories with conflict sidecars.
 
 ## Shell sync indicator
 
-One badge slot on the hamburger carries the whole sync story, and it never changes size — the pending-change count, the `"!"` after a failure, and the spinner all occupy the same 16×16 dp `Badge` inside the existing `BadgedBox`, so nothing shifts as the state changes. While a sync runs, the spinner **replaces** the count; the count returns when the spinner stops.
+A fixed dot on the hamburger; the button never moves or changes shape. The first matching rule wins,
+and the menu's top line spells it out ([SyncDot.kt](app/src/main/java/com/eskerra/go/core/model/SyncDot.kt)).
 
-- The spinner is drawn ([SyncSpinner.kt](app/src/main/java/com/eskerra/go/feature/sync/SyncSpinner.kt)), not a rotated asset: every coordinate derives from the draw scope's `center` and one radius, and rotation uses `rotate(pivot = center)` rather than `Modifier.graphicsLayer { rotationZ }`, whose pivot is the layer's center and drifts when the composable is not perfectly square. A rotated vector icon wobbles because its drawn centroid is not its viewport center; that wobble is the reason this composable exists.
-- Spinner visibility is held for a minimum duration (`holdTrueAtLeast`) so a sync that finishes in 200 ms does not flash it. The hold is a Flow operator, not a UI timer, so it is unit-testable with virtual time.
+| State | Dot |
+| --- | --- |
+| No remote configured | none |
+| The user has to act (token, unsafe path, manual repair) | red |
+| Something open and offline, or an attempt failed | yellow |
+| Something open, 15 s past its planned push | yellow |
+| Something open, within that margin | none |
+| Everything confirmed | none |
+
+No dot means: equal to GitHub at the last check, whose time the menu shows. Opening the app requests a
+check, so a failed fetch turns yellow even with nothing to push. Loading spinners elsewhere appear
+only after 300 ms.
 
 ## Sync branch alignment
 

@@ -119,12 +119,12 @@ internal fun AppInboxRoute(
 
     CollectEvents(inboxViewModel.mutations) { paths ->
         entry.savedStateHandle[NOTES_CHANGED_KEY] = true
-        appSyncViewModel.requestAutoSync()
+        appSyncViewModel.requestSyncAfterWrite()
         scope.touchVaultSearchPathsAsync(touchVaultSearchPaths, currentConfig, filesDir, paths)
     }
 
     CollectEvents(doneViewModel.mutations) { paths ->
-        appSyncViewModel.requestAutoSync()
+        appSyncViewModel.requestSyncAfterWrite()
         todayHubViewModel.retry()
         scope.touchVaultSearchPathsAsync(touchVaultSearchPaths, currentConfig, filesDir, paths)
     }

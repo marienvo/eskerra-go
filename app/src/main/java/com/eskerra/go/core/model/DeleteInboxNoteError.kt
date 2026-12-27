@@ -15,5 +15,3 @@ sealed interface DeleteInboxNoteError {
 }
 
 class DeleteInboxNoteException(val error: DeleteInboxNoteError) : Exception(error.toString())
-
-data class DeleteInboxNotesResult(val gitStatus: GitStatusSummary)

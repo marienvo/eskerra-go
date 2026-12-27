@@ -85,7 +85,7 @@ class NoteEditorErrorMappingTest {
     }
 
     @Test
-    fun registryRefreshFailureMapsToSafeMessage() = runTest {
+    fun writtenNoteIsSavedEvenWhenTheScanFails() = runTest {
         val noteId = NoteId("Inbox/First.md")
         val summary = NoteSummary(noteId, "First", "", isInbox = true)
         val loadRegistry = FakeNoteRegistryRepository.withInboxNotes(summary)
@@ -113,8 +113,8 @@ class NoteEditorErrorMappingTest {
         advanceUntilIdle()
 
         val state = viewModel.uiState.value as NoteEditorUiState.Content
-        assertEquals(NoteEditorViewModel.REGISTRY_REFRESH_ERROR_MESSAGE, state.errorMessage)
-        assertEquals("First\n\nEdited", state.draftMarkdown)
+        assertEquals(NoteEditorViewModel.SAVED_MESSAGE, state.saveMessage)
+        assertEquals(null, state.errorMessage)
     }
 
     private class CountingRegistryRepository(private val responses: List<Result<NoteRegistry>>) :

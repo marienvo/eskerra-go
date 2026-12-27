@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.onStart
 
 /**
  * Holds each `true` value for at least [minMs] before it is allowed to flip back to `false`, so a
- * sync that finishes almost instantly does not flash the shell's sync spinner on and off. A `false`
+ * sync that finishes almost instantly does not flash the pull-to-refresh indicator. A `false`
  * passes through immediately — only the transition away from `true` is delayed.
  */
 @OptIn(ExperimentalCoroutinesApi::class)

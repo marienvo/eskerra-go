@@ -4,12 +4,16 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.eskerra.go.core.model.DurableSyncRecord
 import com.eskerra.go.core.model.DurableSyncStatus
+import com.eskerra.go.core.model.completed
+import com.eskerra.go.core.model.requested
+import com.eskerra.go.core.model.withStatus
 import com.eskerra.go.core.repository.SyncStateRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -30,42 +34,30 @@ class DataStoreSyncStateRepository(private val dataStore: DataStore<Preferences>
 
     override suspend fun getRecord(): DurableSyncRecord = record.first()
 
-    override suspend fun markGenerationRequested(): Long {
-        var newRequested = 0L
-        dataStore.edit { prefs ->
-            val currentRequested = prefs[KEY_REQUESTED_GENERATION] ?: 0L
-            newRequested = currentRequested + 1L
-            prefs[KEY_REQUESTED_GENERATION] = newRequested
+    override suspend fun markGenerationRequested(nowEpochMs: Long, delayMs: Long): Long =
+        transition { it.requested(nowEpochMs, delayMs) }.requestedGeneration
 
-            val currentStatus = prefs.toDurableSyncRecord().status
-            if (currentStatus !is DurableSyncStatus.Running &&
-                currentStatus !is DurableSyncStatus.Retrying
-            ) {
-                prefs.writeStatus(DurableSyncStatus.Pending)
-            }
-        }
-        return newRequested
-    }
-
-    override suspend fun markGenerationCompleted(snapshot: Long, completedAtEpochMs: Long) {
-        dataStore.edit { prefs ->
-            val currentCompleted = prefs[KEY_COMPLETED_GENERATION] ?: 0L
-            val newCompleted = maxOf(currentCompleted, snapshot)
-            prefs[KEY_COMPLETED_GENERATION] = newCompleted
-
-            val requested = prefs[KEY_REQUESTED_GENERATION] ?: 0L
-            if (newCompleted >= requested) {
-                prefs.writeStatus(DurableSyncStatus.Synced(completedAtEpochMs))
-            } else {
-                prefs.writeStatus(DurableSyncStatus.Pending)
-            }
-        }
+    override suspend fun markGenerationCompleted(
+        snapshot: Long,
+        completedAtEpochMs: Long,
+        confirmed: Boolean
+    ) {
+        transition { it.completed(snapshot, completedAtEpochMs, confirmed) }
     }
 
     override suspend fun updateStatus(status: DurableSyncStatus) {
+        transition { it.withStatus(status) }
+    }
+
+    private suspend fun transition(
+        change: (DurableSyncRecord) -> DurableSyncRecord
+    ): DurableSyncRecord {
+        lateinit var next: DurableSyncRecord
         dataStore.edit { prefs ->
-            prefs.writeStatus(status)
+            next = change(prefs.toDurableSyncRecord())
+            prefs.writeRecord(next)
         }
+        return next
     }
 
     override suspend fun updateRunningStep(step: String) {
@@ -93,6 +85,12 @@ class DataStoreSyncStateRepository(private val dataStore: DataStore<Preferences>
         val KEY_STATUS_PARAM_STRING = stringPreferencesKey("status_param_string")
         val KEY_STATUS_PARAM_LONG = longPreferencesKey("status_param_long")
 
+        val KEY_FIRST_UNSYNCED_AT = longPreferencesKey("first_unsynced_at")
+        val KEY_PUSH_DUE_AT = longPreferencesKey("push_due_at")
+        val KEY_LAST_SYNCED_AT = longPreferencesKey("last_synced_at")
+        val KEY_ACTION_REQUIRED = stringPreferencesKey("action_required")
+        val KEY_ATTEMPT_FAILED = booleanPreferencesKey("attempt_failed")
+
         const val TYPE_PENDING = "PENDING"
         const val TYPE_RUNNING = "RUNNING"
         const val TYPE_RETRYING = "RETRYING"
@@ -116,8 +114,29 @@ class DataStoreSyncStateRepository(private val dataStore: DataStore<Preferences>
             return DurableSyncRecord(
                 requestedGeneration = requested,
                 completedGeneration = completed,
-                status = status
+                status = status,
+                firstUnsyncedAtEpochMs = this[KEY_FIRST_UNSYNCED_AT] ?: 0L,
+                pushDueAtEpochMs = this[KEY_PUSH_DUE_AT] ?: 0L,
+                lastSyncedAtEpochMs = this[KEY_LAST_SYNCED_AT] ?: 0L,
+                actionRequired = this[KEY_ACTION_REQUIRED],
+                attemptFailed = this[KEY_ATTEMPT_FAILED] ?: false
             )
+        }
+
+        fun MutablePreferences.writeRecord(record: DurableSyncRecord) {
+            this[KEY_REQUESTED_GENERATION] = record.requestedGeneration
+            this[KEY_COMPLETED_GENERATION] = record.completedGeneration
+            this[KEY_FIRST_UNSYNCED_AT] = record.firstUnsyncedAtEpochMs
+            this[KEY_PUSH_DUE_AT] = record.pushDueAtEpochMs
+            this[KEY_LAST_SYNCED_AT] = record.lastSyncedAtEpochMs
+            val action = record.actionRequired
+            if (action == null) {
+                remove(KEY_ACTION_REQUIRED)
+            } else {
+                this[KEY_ACTION_REQUIRED] = action
+            }
+            this[KEY_ATTEMPT_FAILED] = record.attemptFailed
+            writeStatus(record.status)
         }
 
         fun MutablePreferences.writeStatus(status: DurableSyncStatus) {

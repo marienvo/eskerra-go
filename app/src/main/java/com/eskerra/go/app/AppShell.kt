@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -15,26 +14,24 @@ import androidx.compose.material.icons.filled.UnfoldMore
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.eskerra.go.core.model.SyncDot
+import com.eskerra.go.core.model.dot
 import com.eskerra.go.data.perf.ColdStartTrace
-import com.eskerra.go.feature.sync.SyncSpinner
+import com.eskerra.go.ui.theme.EskerraChromeTokens
 
 /**
  * Floating navigation shell. It overlays controls on top of the current screen:
  * - top and bottom edge scrims so content fades under the floating chrome
  * - a bottom new-note input while reading the vault
- * - a top-right hamburger Menu button carrying the sync count/attention badge; while a sync is
- *   spinning (and pull-to-refresh isn't already showing its own indicator), the Menu glyph itself
- *   is swapped for the rotating sync glyph, same color, same button — no separate badge dot
+ * - a top-right hamburger Menu button with a sync dot: none when all is pushed, yellow when that
+ *   is not certain, red when the user has to act
  * - an optional top-left floating Back button (note reader) or workspace switcher (home) sharing
  *   the hamburger's center line
  *
@@ -46,7 +43,6 @@ import com.eskerra.go.feature.sync.SyncSpinner
 @Composable
 fun AppShell(
     syncIndicator: ShellSyncIndicatorState?,
-    pullToRefreshActive: Boolean = false,
     shellInput: ShellInputPresentation? = null,
     onMenuClick: () -> Unit,
     onBack: (() -> Unit)? = null,
@@ -98,31 +94,29 @@ fun AppShell(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                val showSpinner = syncIndicator?.spinning == true && !pullToRefreshActive
+                val dot = syncIndicator?.situation?.dot ?: SyncDot.None
                 BadgedBox(
                     badge = {
-                        val badgeText = syncIndicator?.badgeText
-                        if (syncIndicator?.spinning != true && badgeText != null) {
-                            Badge { Text(badgeText) }
+                        if (dot != SyncDot.None) {
+                            Badge(
+                                containerColor = if (dot == SyncDot.Red) {
+                                    EskerraChromeTokens.SyncActionRequired
+                                } else {
+                                    EskerraChromeTokens.SyncUncertain
+                                }
+                            )
                         }
                     }
                 ) {
                     ShellChromeButton(onClick = onMenuClick) {
-                        Box(
-                            modifier = Modifier.size(24.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (showSpinner) {
-                                SyncSpinner(
-                                    modifier = Modifier
-                                        .size(20.dp)
-                                        .semantics { contentDescription = "Menu, syncing" },
-                                    strokeWidth = 2.dp
-                                )
-                            } else {
-                                Icon(Icons.Filled.Menu, contentDescription = "Menu")
+                        Icon(
+                            Icons.Filled.Menu,
+                            contentDescription = when (dot) {
+                                SyncDot.None -> "Menu"
+                                SyncDot.Yellow -> "Menu, not in sync"
+                                SyncDot.Red -> "Menu, sync needs attention"
                             }
-                        }
+                        )
                     }
                 }
             }

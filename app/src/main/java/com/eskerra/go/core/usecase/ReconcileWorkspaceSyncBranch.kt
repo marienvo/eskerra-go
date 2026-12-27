@@ -13,7 +13,6 @@ import com.eskerra.go.data.workspace.WorkspaceStore
 import java.io.File
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -33,7 +32,7 @@ class ReconcileWorkspaceSyncBranch(
         filesDir: File,
         fetchIfNeeded: Boolean = true
     ): Result<WorkspaceConfig> = withContext(dispatcher) {
-        gitSyncMutex.mutex.withLock { reconcile(config, filesDir, fetchIfNeeded) }
+        gitSyncMutex.exclusive { reconcile(config, filesDir, fetchIfNeeded) }
     }
 
     suspend fun reconcileWithoutLock(

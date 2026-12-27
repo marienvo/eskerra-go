@@ -3,7 +3,6 @@ package com.eskerra.go.data.workspace
 import com.eskerra.go.core.model.WorkspaceConfig
 import com.eskerra.go.data.credentials.CredentialStore
 import com.eskerra.go.data.git.GitSyncMutex
-import kotlinx.coroutines.sync.withLock
 
 /**
  * Completes Git setup and persists workspace metadata plus optional credentials.
@@ -34,7 +33,7 @@ class DefaultWorkspaceSetupCompletion(
         remoteUri: String?,
         credential: String?,
         filesDir: java.io.File
-    ): Result<WorkspaceConfig> = gitSyncMutex.mutex.withLock {
+    ): Result<WorkspaceConfig> = gitSyncMutex.exclusive {
         val config = setupRepository.completeSetup(
             mode = mode,
             name = name,
@@ -42,7 +41,7 @@ class DefaultWorkspaceSetupCompletion(
             remoteUri = remoteUri,
             credential = credential,
             filesDir = filesDir
-        ).getOrElse { return@withLock Result.failure(it) }
+        ).getOrElse { return@exclusive Result.failure(it) }
 
         val trimmedCredential = if (mode == WorkspaceSetupMode.Clone) {
             credential?.trim().orEmpty()
@@ -53,7 +52,7 @@ class DefaultWorkspaceSetupCompletion(
         if (trimmedCredential.isNotEmpty()) {
             credentialStore.saveToken(config.relativePath, trimmedCredential).getOrElse { _ ->
                 rollbackWorkspace(filesDir, config)
-                return@withLock Result.failure(
+                return@exclusive Result.failure(
                     WorkspaceSetupException(WorkspaceSetupError.CredentialSaveFailed)
                 )
             }
@@ -61,7 +60,7 @@ class DefaultWorkspaceSetupCompletion(
         } else {
             credentialStore.clear(config.relativePath).getOrElse { _ ->
                 rollbackWorkspace(filesDir, config)
-                return@withLock Result.failure(
+                return@exclusive Result.failure(
                     WorkspaceSetupException(WorkspaceSetupError.CredentialSaveFailed)
                 )
             }

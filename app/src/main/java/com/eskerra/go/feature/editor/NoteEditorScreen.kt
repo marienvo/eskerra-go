@@ -17,7 +17,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -31,6 +30,7 @@ import com.eskerra.go.app.LocalShellChromeInsets
 import com.eskerra.go.core.model.GitStatusSummary
 import com.eskerra.go.feature.todayhub.WorkspaceHeaderBar
 import com.eskerra.go.feature.todayhub.workspaceHeaderTopPadding
+import com.eskerra.go.ui.DelayedProgressIndicator
 
 /**
  * Stateless markdown editor. Receives [NoteEditorUiState] and reports user actions
@@ -96,7 +96,7 @@ private fun EditorLoading() {
             .padding(bottom = chrome.bottom, start = 16.dp, end = 16.dp),
         contentAlignment = Alignment.Center
     ) {
-        CircularProgressIndicator()
+        DelayedProgressIndicator()
     }
 }
 

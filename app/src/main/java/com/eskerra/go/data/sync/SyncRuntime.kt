@@ -13,6 +13,7 @@ import com.eskerra.go.core.usecase.ManualSyncNow
 import com.eskerra.go.core.usecase.ReconcileWorkspaceSyncBranch
 import com.eskerra.go.core.usecase.RecordLastSyncAttempt
 import com.eskerra.go.core.usecase.RefreshRemoteSyncStatus
+import com.eskerra.go.core.usecase.VaultSyncCoordinator
 import com.eskerra.go.data.credentials.AndroidKeystoreTokenCipher
 import com.eskerra.go.data.credentials.CredentialStore
 import com.eskerra.go.data.credentials.EncryptedCredentialStore
@@ -68,6 +69,8 @@ class SyncRuntime(
     val notificationAlarmCoordinator: NotificationAlarmCoordinator? = null
 ) {
     val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    val coordinator by lazy { VaultSyncCoordinator(syncStateRepository, vaultSyncScheduler) }
 
     companion object {
         fun create(context: Context, filesDir: File = context.filesDir): SyncRuntime {

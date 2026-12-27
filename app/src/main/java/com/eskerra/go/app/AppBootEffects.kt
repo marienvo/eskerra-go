@@ -117,9 +117,15 @@ internal fun AppForegroundSyncEffect(appSyncViewModel: AppSyncViewModel) {
         // already covers cold start — so ignore events until addObserver returns.
         var accepting = false
         val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_START || event == Lifecycle.Event.ON_RESUME) {
+                appSyncViewModel.onEnteredApp()
+            }
             if (shouldAutoSyncOnLifecycleEvent(event, accepting)) {
                 appSyncViewModel.reconcileOnBoot()
                 appSyncViewModel.requestAutoSync()
+            }
+            if (accepting && shouldFlushOnLifecycleEvent(event)) {
+                appSyncViewModel.onLeftApp()
             }
         }
         ProcessLifecycleOwner.get().lifecycle.addObserver(observer)
@@ -133,6 +139,10 @@ internal fun AppForegroundSyncEffect(appSyncViewModel: AppSyncViewModel) {
 /** Auto-sync on ON_START only after the observer is fully registered ([accepting]). */
 internal fun shouldAutoSyncOnLifecycleEvent(event: Lifecycle.Event, accepting: Boolean): Boolean =
     accepting && event == Lifecycle.Event.ON_START
+
+/** Losing focus is the last reliable moment to push; stopping covers a missed pause. */
+internal fun shouldFlushOnLifecycleEvent(event: Lifecycle.Event): Boolean =
+    event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP
 
 /**
  * Boot fires the auto-sync once per ViewModel instance, and only once launch has settled.

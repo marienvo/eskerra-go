@@ -13,17 +13,24 @@ interface SyncStateRepository {
     suspend fun getRecord(): DurableSyncRecord
 
     /**
-     * Atomically increments requestedGeneration by 1 and transitions to Pending if not currently Running/Retrying.
-     * Returns the incremented requestedGeneration.
+     * Atomically records a new request and returns its generation. It is due [delayMs] from now;
+     * see [com.eskerra.go.core.model.requested].
      */
-    suspend fun markGenerationRequested(): Long
+    suspend fun markGenerationRequested(
+        nowEpochMs: Long = System.currentTimeMillis(),
+        delayMs: Long = 0L
+    ): Long
 
     /**
      * Updates completedGeneration up to [snapshot].
      * If completedGeneration >= requestedGeneration, transitions status to Synced([completedAtEpochMs]).
      * Otherwise transitions status to Pending.
      */
-    suspend fun markGenerationCompleted(snapshot: Long, completedAtEpochMs: Long)
+    suspend fun markGenerationCompleted(
+        snapshot: Long,
+        completedAtEpochMs: Long,
+        confirmed: Boolean = true
+    )
 
     /**
      * Updates durable execution status directly (e.g. Running, Retrying, Blocked).
