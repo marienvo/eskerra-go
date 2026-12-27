@@ -143,7 +143,7 @@ class NoteEditorAutosaveTest {
             noteId = noteId,
             loadEditableNote = LoadEditableNote(NoteRegistryCache(registry), content),
             saveNote = SaveNote(writes, NoteRegistryCache(registry)),
-            loadGitStatusSummary = LoadGitStatusSummary(JGitWorkspaceRepository())
+            loadGitStatusSummary = LoadGitStatusSummary(JGitWorkspaceRepository(), dispatcher)
         )
         viewModel.useDrafts(drafts)
         advanceUntilIdle()
