@@ -80,6 +80,8 @@ class NoteEditorViewModel(
             val markdown = draftMarkdownToPersisted(current.draftMarkdown, current.note.isInbox)
             saveNote(config, filesDir, noteId, markdown).fold(
                 onSuccess = { result ->
+                    // A Git status still being read predates this save.
+                    loadJob?.cancel()
                     _uiState.value = NoteEditorUiState.Content(
                         note = result.note,
                         draftMarkdown = persistedMarkdownToDraft(
@@ -90,7 +92,7 @@ class NoteEditorViewModel(
                         isSaving = false,
                         saveMessage = SAVED_MESSAGE,
                         errorMessage = null,
-                        gitStatus = result.gitStatus
+                        gitStatus = null
                     )
                     _noteSavedEvents.trySend(Unit)
                 },
@@ -129,15 +131,11 @@ class NoteEditorViewModel(
         }
     }
 
-    /** Walks the whole working tree, so it follows the note. Never replaces a save's own status. */
+    /** Walks the whole working tree, so it follows the note. */
     private suspend fun showGitStatus() {
         val gitStatus = loadGitStatusSummary(config, filesDir)
         _uiState.update {
-            if (it is NoteEditorUiState.Content && it.gitStatus == null) {
-                it.copy(gitStatus = gitStatus)
-            } else {
-                it
-            }
+            if (it is NoteEditorUiState.Content) it.copy(gitStatus = gitStatus) else it
         }
     }
 

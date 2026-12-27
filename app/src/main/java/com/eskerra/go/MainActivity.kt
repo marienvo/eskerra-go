@@ -140,8 +140,7 @@ class MainActivity : ComponentActivity() {
         val notePrefetchScheduler = NotePrefetchScheduler(warmNote = warmNote)
         val createInboxNote = CreateInboxNote(
             writeRepository = noteWriteRepository,
-            registryCache = noteRegistryCache,
-            loadGitStatusSummary = loadGitStatusSummary
+            registryCache = noteRegistryCache
         )
         val snoozeInboxNotes = SnoozeInboxNotes(
             FileInboxSnoozeRepository(syncRuntime.gitSyncMutex),
@@ -165,7 +164,6 @@ class MainActivity : ComponentActivity() {
         val saveNote = SaveNote(
             writeRepository = noteWriteRepository,
             registryCache = noteRegistryCache,
-            loadGitStatusSummary = loadGitStatusSummary,
             contentCache = noteContentCache
         )
         val setDatedNoteReadStatus = SetDatedNoteReadStatus(

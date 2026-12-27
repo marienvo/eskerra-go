@@ -154,8 +154,7 @@ class AppNavigationHardeningTest {
         ),
         saveNote = SaveNote(
             writeRepository = FakeNoteWriteRepository(),
-            registryCache = NoteRegistryCache(FakeNoteRegistryRepository()),
-            loadGitStatusSummary = loadGitStatusSummary()
+            registryCache = NoteRegistryCache(FakeNoteRegistryRepository())
         ),
         loadGitStatusSummary = loadGitStatusSummary()
     )

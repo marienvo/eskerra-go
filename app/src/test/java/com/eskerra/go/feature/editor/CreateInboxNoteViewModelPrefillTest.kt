@@ -5,8 +5,6 @@ import com.eskerra.go.core.model.NoteSummary
 import com.eskerra.go.core.model.WorkspaceConfig
 import com.eskerra.go.core.share.SharePrefill
 import com.eskerra.go.core.usecase.CreateInboxNote
-import com.eskerra.go.core.usecase.LoadGitStatusSummary
-import com.eskerra.go.data.git.JGitWorkspaceRepository
 import com.eskerra.go.data.notes.FakeNoteRegistryRepository
 import com.eskerra.go.data.notes.FakeNoteWriteRepository
 import com.eskerra.go.data.notes.NoteRegistryCache
@@ -242,11 +240,7 @@ class CreateInboxNoteViewModelPrefillTest {
             writeRepository = FakeNoteWriteRepository().apply {
                 setWriteDelayMs(writeDelayMs)
             },
-            registryCache = NoteRegistryCache(registry),
-            loadGitStatusSummary = LoadGitStatusSummary(
-                JGitWorkspaceRepository(),
-                Dispatchers.Main
-            )
+            registryCache = NoteRegistryCache(registry)
         )
     )
 }

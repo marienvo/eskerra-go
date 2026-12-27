@@ -16,11 +16,10 @@ import com.eskerra.go.core.repository.NoteRegistryCachePort
 import com.eskerra.go.core.repository.NoteWriteRepository
 import java.io.File
 
-/** Creates a new inbox markdown note from compose draft text, refreshes registry, returns Git status. */
+/** Creates a new inbox markdown note from compose draft text, and refreshes the registry. */
 class CreateInboxNote(
     private val writeRepository: NoteWriteRepository,
     private val registryCache: NoteRegistryCachePort,
-    private val loadGitStatusSummary: LoadGitStatusSummary,
     private val maxCollisionAttempts: Int = 100
 ) {
 
@@ -63,7 +62,6 @@ class CreateInboxNote(
                 )
             )
 
-        val gitStatus = loadGitStatusSummary(config, filesDir)
         return Result.success(
             CreateInboxNoteResult(
                 note = EditableNote(
@@ -73,8 +71,7 @@ class CreateInboxNote(
                     markdown = markdown,
                     isInbox = summary.isInbox,
                     canEdit = summary.isInbox
-                ),
-                gitStatus = gitStatus
+                )
             )
         )
     }
