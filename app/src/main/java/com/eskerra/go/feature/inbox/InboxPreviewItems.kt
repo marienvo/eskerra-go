@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -33,6 +34,8 @@ data class InboxPreviewState(
     val rows: List<InboxEntry> = emptyList()
 )
 
+private val RowsBottomGap = 16.dp
+
 /**
  * The inbox on Home. Rows only open; working through them is the inbox page's job. Each has a key
  * of its own, so a row arriving above the reader does not move what is being read.
@@ -48,6 +51,10 @@ fun LazyListScope.inboxPreviewItems(
     }
     items(state.rows, key = { it.key }) { entry ->
         DisableSelection { InboxPreviewRow(entry, sideMargin) { onOpenEntry(entry) } }
+    }
+    // Sets the rows apart from what follows; without rows the inbox line needs no room.
+    if (state.rows.isNotEmpty()) {
+        item(key = "inbox-gap") { Spacer(Modifier.height(RowsBottomGap)) }
     }
 }
 
