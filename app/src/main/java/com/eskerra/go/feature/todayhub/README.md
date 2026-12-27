@@ -18,9 +18,10 @@ every read goes through `LoadTodayHub` / `LoadTodayHubRow`.
   `HubItemPositions` mirrors the items of `todayHubItems`; change both together.
 - `HubMarkdown.kt` — a hub text parsed and cut into blocks, carried by the state.
 - `NoteflowHomeScreen.kt` — Home: what the app gives it of the inbox, then the hub items.
-- `TodayHubScreen.kt` — week nav bar and hub columns, as separate items of Home's `LazyColumn`.
+- `WeekHeader.kt` — names the shown week, moves between weeks and returns to the current one.
+- `TodayHubScreen.kt` — week header and hub columns, as separate items of Home's `LazyColumn`.
   The title above them, which also switches hubs, is `app/ShellWorkspaceTitle.kt`.
-- `TodayHubWeekProgressStrip.kt` — the date-column bar; segment `widthPx` is
+- `TodayHubWeekProgressStrip.kt` — the week header's bar; segment `widthPx` is
   consumed as a layout **weight**, so the merged weekend is twice as wide.
 
 ## State owner

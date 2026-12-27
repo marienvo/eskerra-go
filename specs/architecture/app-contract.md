@@ -47,6 +47,10 @@ keeps its text.
 Each screen has one job: Home is for reading the week, the inbox is for working through what came
 in.
 
+- One **week header** names the shown week (`This week`, `Last week`, `3 weeks ago`, `Next week`,
+  …) with its date range, today's place in it and the previous/next arrows. The date column has no
+  heading of its own. Outside the current week a **Today** button before the arrows returns to it;
+  the arrows do not move.
 - A noteflow's Home starts with the **Inbox**, then the week. The Inbox line shows how many rows
   the inbox holds, is muted without a number when there are none, and keeps its height whatever it
   shows. While the inbox is not read yet it shows no number and no rows.

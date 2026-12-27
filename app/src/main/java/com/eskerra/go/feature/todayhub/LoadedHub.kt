@@ -22,14 +22,17 @@ internal data class LoadedHub(
         prepared: PreparedRow?
     ): TodayHubUiState.Content? {
         val weekStart = TodayHubWeeks.parseRowStem(selectedStem) ?: return null
+        val currentWeekStart = TodayHubWeeks.weekStartForDate(today, data.settings.start)
         return TodayHubUiState.Content(
             hubs = data.hubs,
             activeHubId = data.activeHubId,
             folderLabel = data.folderLabel,
             registry = data.registry,
-            columnHeaders = listOf(TodayHubLabels.weekDateLong(weekStart)) + data.settings.columns,
+            columnHeaders = listOf<String?>(null) + data.settings.columns,
             selectedWeekStem = selectedStem,
-            weekRangeLabel = TodayHubLabels.weekRangeShort(weekStart),
+            weekTitle = TodayHubLabels.weekTitle(weekStart, currentWeekStart),
+            isCurrentWeek = weekStart == currentWeekStart,
+            weekRangeLabel = TodayHubLabels.weekRangeShort(weekStart, today),
             canGoPrev = TodayHubNavigation.hasPrev(navigableStems, selectedStem),
             canGoNext = TodayHubNavigation.hasNext(navigableStems, selectedStem),
             progressSegments = TodayHubWeeks.weekProgressSegments(

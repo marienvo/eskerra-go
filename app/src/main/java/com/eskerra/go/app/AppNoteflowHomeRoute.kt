@@ -78,6 +78,7 @@ internal fun AppNoteflowHomeRoute(ctx: AppNavGraphContext, entry: NavBackStackEn
     val hubActions = TodayHubActions(
         onPreviousWeek = todayHubViewModel::previousWeek,
         onNextWeek = todayHubViewModel::nextWeek,
+        onShowCurrentWeek = { todayHubViewModel.resetToCurrentWeek() },
         onRetry = todayHubViewModel::retry
     )
 

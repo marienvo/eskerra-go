@@ -130,7 +130,7 @@ class TodayHubViewModelTest {
         val state = vm.uiState.value as TodayHubUiState.Content
         assertEquals("Daily hub", state.folderLabel)
         assertEquals("2026-04-06", state.selectedWeekStem)
-        assertEquals(listOf("Monday, April 6, 2026", "Tasks"), state.columnHeaders)
+        assertEquals(listOf(null, "Tasks"), state.columnHeaders)
         assertTrue(state.canGoPrev)
         assertFalse(state.canGoNext)
         assertFalse(state.rowLoading)
