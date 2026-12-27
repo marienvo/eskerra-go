@@ -111,7 +111,8 @@ fun rememberHomeListState(state: TodayHubUiState): LazyListState {
 fun LazyListScope.todayHubItems(
     state: TodayHubUiState,
     renderers: TodayHubRenderers?,
-    actions: TodayHubActions
+    actions: TodayHubActions,
+    highlight: HubHighlight? = null
 ) {
     when (state) {
         TodayHubUiState.Loading -> item(key = "hub-status") {
@@ -131,7 +132,7 @@ fun LazyListScope.todayHubItems(
             )
         }
         is TodayHubUiState.Content -> if (renderers != null) {
-            hubContentItems(state, renderers, actions)
+            hubContentItems(state, renderers, actions, highlight)
         }
     }
 }
@@ -139,11 +140,12 @@ fun LazyListScope.todayHubItems(
 private fun LazyListScope.hubContentItems(
     state: TodayHubUiState.Content,
     renderers: TodayHubRenderers,
-    actions: TodayHubActions
+    actions: TodayHubActions,
+    highlight: HubHighlight?
 ) {
     item(key = "hub-top") { Spacer(Modifier.height(8.dp)) }
     markdownItems("intro", state.intro, renderers.intro)
-    item(key = "hub-week") {
+    item(key = HUB_WEEK_KEY) {
         Column(Modifier.padding(horizontal = 16.dp)) {
             DateNavigationBar(
                 previousDescription = "Previous week",
@@ -173,7 +175,8 @@ private fun LazyListScope.hubContentItems(
                 empty = body.source.isBlank()
             )
         }
-        markdownItems("${state.selectedWeekStem}-$index", body, renderers.columns)
+        val name = columnTextName(state.selectedWeekStem, index)
+        markdownItems(name, body, renderers.columns, highlight)
     }
     item(key = "hub-bottom") { Spacer(Modifier.height(8.dp)) }
 }
@@ -181,13 +184,20 @@ private fun LazyListScope.hubContentItems(
 private fun LazyListScope.markdownItems(
     name: String,
     markdown: HubMarkdown,
-    renderer: VaultMarkdownRenderer
+    renderer: VaultMarkdownRenderer,
+    highlight: HubHighlight? = null
 ) = itemsIndexed(
     items = markdown.blocks,
-    key = { index, _ -> "hub-text-$name-$index" },
+    key = { index, _ -> hubTextKey(name, index) },
     contentType = { _, _ -> "hub-text" }
 ) { index, block ->
-    Box(Modifier.padding(horizontal = 16.dp).padding(top = if (index == 0) 8.dp else 0.dp)) {
+    val marked = highlight?.let { Modifier.hubHighlight(it, hubTextKey(name, index)) }
+    Box(
+        Modifier
+            .padding(horizontal = 16.dp)
+            .padding(top = if (index == 0) 8.dp else 0.dp)
+            .then(marked ?: Modifier)
+    ) {
         renderer.Block(block)
     }
 }

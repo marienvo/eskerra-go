@@ -13,7 +13,7 @@ class NotificationOpenState internal constructor(initial: NotificationOpenReques
         private set
 
     fun receive(intent: Intent) {
-        request = request.receive(intent.noteIds())
+        request = request.receive(intent.noteIds(), intent.anchors())
     }
 
     internal fun markHandled(requestId: Long) {
@@ -22,12 +22,14 @@ class NotificationOpenState internal constructor(initial: NotificationOpenReques
 
     fun save(outState: Bundle) {
         outState.putStringArrayList(KEY_NOTE_IDS, ArrayList(request.noteIds))
+        outState.putStringArrayList(KEY_ANCHORS, ArrayList(request.anchors))
         outState.putLong(KEY_REQUEST_ID, request.requestId)
         outState.putBoolean(KEY_HANDLED, request.handled)
     }
 
     companion object {
         private const val KEY_NOTE_IDS = "notificationOpen.noteIds"
+        private const val KEY_ANCHORS = "notificationOpen.anchors"
         private const val KEY_REQUEST_ID = "notificationOpen.requestId"
         private const val KEY_HANDLED = "notificationOpen.handled"
 
@@ -38,15 +40,20 @@ class NotificationOpenState internal constructor(initial: NotificationOpenReques
                     NotificationOpenRequest(
                         noteIds = it,
                         requestId = savedInstanceState.getLong(KEY_REQUEST_ID),
-                        handled = savedInstanceState.getBoolean(KEY_HANDLED)
+                        handled = savedInstanceState.getBoolean(KEY_HANDLED),
+                        anchors = savedInstanceState.getStringArrayList(KEY_ANCHORS).orEmpty()
                     )
                 },
                 intentNoteIds = intent.noteIds(),
-                fromHistory = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+                fromHistory = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0,
+                intentAnchors = intent.anchors()
             )
         )
 
         private fun Intent.noteIds(): List<String> =
             getStringArrayListExtra(NotificationDelivery.EXTRA_NOTE_IDS).orEmpty()
+
+        private fun Intent.anchors(): List<String> =
+            getStringArrayListExtra(NotificationDelivery.EXTRA_NOTE_ANCHORS).orEmpty()
     }
 }
