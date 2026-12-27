@@ -51,4 +51,25 @@ class ShellNewNoteInputCaretTest {
         assertEquals(TextRange(0), value.selection)
         assertEquals("\n\nhttps://example.com", value.text)
     }
+
+    @Test
+    fun selectAllCoversTheWholeTerm() {
+        assertEquals(TextRange(0, 7), selectAllFieldValue("meeting").selection)
+        assertEquals(TextRange(0), selectAllFieldValue("").selection)
+    }
+
+    @Test
+    fun pastedLineBreaksBecomeSpacesInASearchTerm() {
+        val value = singleLineFieldValue(TextFieldValue("one\r\n\ntwo", TextRange(9)))
+
+        assertEquals("one two", value.text)
+        assertEquals(TextRange(7), value.selection)
+    }
+
+    @Test
+    fun singleLineTermIsKeptAsIs() {
+        val value = TextFieldValue("one two", TextRange(3))
+
+        assertSame(value, singleLineFieldValue(value))
+    }
 }

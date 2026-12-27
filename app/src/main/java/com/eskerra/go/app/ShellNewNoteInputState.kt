@@ -35,6 +35,7 @@ internal data class ShellNewNoteInputState(
     val onDraftChange: (String) -> Unit,
     val onSave: () -> Unit,
     val fieldSignal: ShellFieldSignal?,
+    val onFieldSignalHandled: () -> Unit = {},
     val onTextSelected: (String) -> Unit = {},
     val onMissingLinkTapped: (String) -> Unit = {}
 )
@@ -131,6 +132,7 @@ internal fun rememberShellNewNoteInputState(
         onDraftChange = createInboxNoteViewModel::updateDraft,
         onSave = createInboxNoteViewModel::save,
         fieldSignal = fieldSignal,
+        onFieldSignalHandled = { fieldSignal = null },
         onTextSelected = onTextSelected,
         onMissingLinkTapped = onMissingLinkTapped
     )

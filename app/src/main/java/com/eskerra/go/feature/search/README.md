@@ -18,10 +18,16 @@ screen and its ViewModel; it does not own indexing infrastructure.
   `core/usecase`). No direct file I/O or JGit calls — those live in
   `data/notes` and `data/git` per the hybrid-layering ADR.
 
+## Entry and input
+
+The shell owns the input: a round search button beside the compose pill opens
+the search route and focuses the field. In search the pill has a back and a clear
+button (`app/ShellNewNoteInput.kt`, `app/ShellInputControls.kt`).
+
 ## State owner
 
 `SearchViewModel` is the single source of truth for query text and result
-state. The screen is stateless: it reads `StateFlow`s and calls ViewModel
+state; the search route carries no query argument. The screen is stateless: it reads `StateFlow`s and calls ViewModel
 methods, it never derives or caches search state itself.
 
 ## Tests to run

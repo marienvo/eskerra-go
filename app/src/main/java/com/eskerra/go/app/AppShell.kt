@@ -132,6 +132,7 @@ fun AppShell(
                     isSaving = shellInput.isSaving,
                     errorMessage = shellInput.errorMessage,
                     fieldSignal = shellInput.fieldSignal,
+                    onFieldSignalHandled = shellInput.onFieldSignalHandled,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()

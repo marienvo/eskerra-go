@@ -4,25 +4,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -41,6 +32,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 
@@ -51,18 +43,19 @@ private val SingleLineHeight = 56.dp
  *  once the input grows into multi-line mode (a taller card with the same rounded corners). */
 private val PillCorner = 28.dp
 
-private val ControlSize = 40.dp
 private val ControlSpacing = 8.dp
 private val HorizontalInset = 12.dp
 private val FieldMaxHeight = 180.dp
 
 /**
- * Bottom pill that doubles as the inbox-note composer and the live vault-search input. [searchMode]
- * (owned by the shell so it survives navigation) picks which: the caller wires [value]/[onValueChange]
- * to the inbox-note draft or the shared search query, and [onSubmit] to save-note or open results.
+ * Bottom pill that is the inbox-note composer at rest and the live vault-search field while
+ * [searchMode] is on (owned by the shell so it survives navigation). The caller wires
+ * [value]/[onValueChange] to the inbox-note draft or the search query. Search has its own round
+ * button beside the pill; inside search the pill shows back and clear instead of save.
  *
  * [fieldSignal] carries one-shot focus/caret instructions (a share prefilling the draft, a save
- * releasing the keyboard). The text remains owned by the caller; only the selection lives here.
+ * releasing the keyboard, the search button asking for the keyboard) and is handed back through
+ * [onFieldSignalHandled]. The text remains owned by the caller; only the selection lives here.
  */
 @Composable
 fun ShellNewNoteInput(
@@ -75,7 +68,8 @@ fun ShellNewNoteInput(
     isSaving: Boolean,
     errorMessage: String?,
     modifier: Modifier = Modifier,
-    fieldSignal: ShellFieldSignal? = null
+    fieldSignal: ShellFieldSignal? = null,
+    onFieldSignalHandled: () -> Unit = {}
 ) {
     var isMultiline by remember { mutableStateOf(false) }
 
@@ -88,7 +82,7 @@ fun ShellNewNoteInput(
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
 
-    LaunchedEffect(fieldSignal?.token) {
+    LaunchedEffect(fieldSignal) {
         when (val signal = fieldSignal) {
             is ShellFieldSignal.PlaceCaret -> {
                 fieldState = caretFieldValue(value, signal.offset)
@@ -99,152 +93,137 @@ fun ShellNewNoteInput(
                 focusManager.clearFocus(force = true)
                 keyboardController?.hide()
             }
-            null -> Unit
+            is ShellFieldSignal.FocusAndSelectAll -> {
+                fieldState = selectAllFieldValue(value)
+                focusRequester.requestFocus()
+                keyboardController?.show()
+            }
+            null -> return@LaunchedEffect
         }
+        onFieldSignalHandled()
     }
 
-    // Horizontal space the toggle + action button (and the gaps around them) claim from the field
-    // in single-line mode. In multi-line mode the field is full width, so this is exactly how much
+    // Leaving search hands the field back to the draft: do not keep typing into it unnoticed.
+    var wasSearchMode by remember { mutableStateOf(searchMode) }
+    LaunchedEffect(searchMode) {
+        val leftSearch = wasSearchMode && !searchMode
+        wasSearchMode = searchMode
+        if (leftSearch && fieldSignal !is ShellFieldSignal.PlaceCaret) {
+            focusManager.clearFocus(force = true)
+            keyboardController?.hide()
+        }
+    }
+    // A search term never wraps, whatever height the draft had.
+    val multiline = isMultiline && !searchMode
+
+    // Horizontal space the action button (and the gap before it) claims from the field in
+    // single-line mode. In multi-line mode the field is full width, so this is exactly how much
     // narrower the field becomes when collapsing back — used to keep the mode switch stable.
-    val reservedPx = with(LocalDensity.current) { (ControlSize * 2 + ControlSpacing * 2).toPx() }
+    val reservedPx = with(LocalDensity.current) { (ControlSize + ControlSpacing).toPx() }
     val onTextLayout: (TextLayoutResult) -> Unit = { result ->
-        isMultiline = when {
-            result.lineCount > 1 -> true
-            // Currently single-line and still one line at the narrow width: stay single-line.
-            !isMultiline -> false
-            // Currently multi-line and now one line at full width: collapse only if the text also
-            // fits the narrower single-line row. getLineRight(0) is the intrinsic text width, so
-            // this comparison is stable and does not oscillate at the wrap boundary.
-            else -> result.getLineRight(0) + reservedPx > result.size.width
+        if (!searchMode) {
+            isMultiline = when {
+                result.lineCount > 1 -> true
+                // Currently single-line and still one line at the narrow width: stay single-line.
+                !isMultiline -> false
+                // Currently multi-line and now one line at full width: collapse only if the text
+                // also fits the narrower single-line row. getLineRight(0) is the intrinsic text
+                // width, so this comparison is stable and does not oscillate at the wrap boundary.
+                else -> result.getLineRight(0) + reservedPx > result.size.width
+            }
         }
     }
 
-    val placeholder = if (searchMode) "Search in vault..." else "Write a new inbox note..."
+    val placeholder = if (searchMode) "Search in vault..." else "New inbox note..."
+    val actionButton: @Composable () -> Unit = {
+        ShellSaveNoteButton(isSaving = isSaving, enabled = submitEnabled, onClick = onSubmit)
+    }
 
-    Surface(
+    Row(
         modifier = modifier
             .fillMaxWidth()
             .imePadding(),
-        shape = RoundedCornerShape(PillCorner),
-        tonalElevation = 3.dp,
-        shadowElevation = 8.dp
+        horizontalArrangement = Arrangement.spacedBy(ControlSpacing),
+        verticalAlignment = Alignment.Bottom
     ) {
-        // The text field stays at one unconditional call site inside this persistent Row so its
-        // composition identity (and keyboard focus) survives the single-line <-> multi-line switch.
-        // Only the toggle and action button move: inline beside the field in single-line mode, or
-        // down into a separate action row in multi-line mode.
-        Column(modifier = Modifier.padding(vertical = if (isMultiline) 12.dp else 0.dp)) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .then(if (isMultiline) Modifier else Modifier.heightIn(min = SingleLineHeight))
-                    .padding(horizontal = HorizontalInset),
-                horizontalArrangement = Arrangement.spacedBy(ControlSpacing),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (!isMultiline) {
-                    SearchModeToggle(searchMode = searchMode, onToggle = onSearchModeChange)
-                }
-                NewNoteField(
-                    value = fieldValue,
-                    onValueChange = { next ->
-                        fieldState = next
-                        if (next.text != value) {
-                            onValueChange(next.text)
-                        }
-                    },
-                    readOnly = isSaving,
-                    placeholder = placeholder,
-                    onTextLayout = onTextLayout,
-                    focusRequester = focusRequester,
-                    modifier = Modifier.weight(1f)
-                )
-                if (!isMultiline) {
-                    ShellNewNoteActionButton(
-                        searchMode = searchMode,
-                        isSaving = isSaving,
-                        enabled = submitEnabled,
-                        onClick = onSubmit
-                    )
-                }
-            }
-            if (isMultiline) {
+        Surface(
+            modifier = Modifier.weight(1f),
+            shape = RoundedCornerShape(PillCorner),
+            tonalElevation = 3.dp,
+            shadowElevation = 8.dp
+        ) {
+            // The text field stays at one unconditional call site inside this persistent Row so its
+            // composition identity (and keyboard focus) survives both the single-line <->
+            // multi-line switch and the note <-> search switch. Only the buttons around it change.
+            Column(modifier = Modifier.padding(vertical = if (multiline) 12.dp else 0.dp)) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = HorizontalInset, vertical = 4.dp),
+                        .then(
+                            if (multiline) Modifier else Modifier.heightIn(min = SingleLineHeight)
+                        )
+                        .padding(horizontal = HorizontalInset),
+                    horizontalArrangement = Arrangement.spacedBy(ControlSpacing),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    SearchModeToggle(searchMode = searchMode, onToggle = onSearchModeChange)
-                    Spacer(modifier = Modifier.weight(1f))
-                    ShellNewNoteActionButton(
+                    if (searchMode) {
+                        ShellSearchCloseButton(onClick = { onSearchModeChange(false) })
+                    }
+                    NewNoteField(
+                        value = fieldValue,
+                        onValueChange = { typed ->
+                            val next = if (searchMode) singleLineFieldValue(typed) else typed
+                            fieldState = next
+                            if (next.text != value) {
+                                onValueChange(next.text)
+                            }
+                        },
                         searchMode = searchMode,
-                        isSaving = isSaving,
-                        enabled = submitEnabled,
-                        onClick = onSubmit
+                        readOnly = isSaving,
+                        placeholder = placeholder,
+                        onTextLayout = onTextLayout,
+                        focusRequester = focusRequester,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (searchMode && value.isNotEmpty()) {
+                        ShellSearchClearButton(
+                            onClick = {
+                                onValueChange("")
+                                focusRequester.requestFocus()
+                                keyboardController?.show()
+                            }
+                        )
+                    }
+                    if (!searchMode && !multiline) {
+                        actionButton()
+                    }
+                }
+                if (multiline) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = HorizontalInset, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        actionButton()
+                    }
+                }
+                errorMessage?.let {
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(
+                            start = HorizontalInset + 8.dp,
+                            end = HorizontalInset,
+                            bottom = 8.dp
+                        )
                     )
                 }
             }
-            errorMessage?.let {
-                Text(
-                    text = it,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(
-                        start = HorizontalInset + 8.dp,
-                        end = HorizontalInset,
-                        bottom = 8.dp
-                    )
-                )
-            }
         }
-    }
-}
-
-@Composable
-private fun SearchModeToggle(searchMode: Boolean, onToggle: (Boolean) -> Unit) {
-    IconToggleButton(
-        checked = searchMode,
-        onCheckedChange = onToggle,
-        modifier = Modifier.size(ControlSize)
-    ) {
-        Icon(
-            imageVector = Icons.Filled.Search,
-            contentDescription = if (searchMode) "Switch to note mode" else "Switch to search mode",
-            tint = if (searchMode) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            }
-        )
-    }
-}
-
-@Composable
-private fun ShellNewNoteActionButton(
-    searchMode: Boolean,
-    isSaving: Boolean,
-    enabled: Boolean,
-    onClick: () -> Unit
-) {
-    FilledIconButton(
-        onClick = onClick,
-        enabled = enabled,
-        shape = CircleShape,
-        modifier = Modifier.size(ControlSize),
-        colors = IconButtonDefaults.filledIconButtonColors(
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary
-        )
-    ) {
-        when {
-            isSaving -> CircularProgressIndicator(
-                modifier = Modifier.size(20.dp),
-                strokeWidth = 2.dp,
-                color = MaterialTheme.colorScheme.onPrimary
-            )
-            searchMode -> Icon(Icons.Filled.Search, contentDescription = "Search")
-            else -> Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Save note")
+        if (!searchMode) {
+            ShellSearchButton(size = SingleLineHeight, onClick = { onSearchModeChange(true) })
         }
     }
 }
@@ -253,6 +232,7 @@ private fun ShellNewNoteActionButton(
 private fun NewNoteField(
     value: TextFieldValue,
     onValueChange: (TextFieldValue) -> Unit,
+    searchMode: Boolean,
     readOnly: Boolean,
     placeholder: String,
     onTextLayout: (TextLayoutResult) -> Unit,
@@ -260,6 +240,7 @@ private fun NewNoteField(
     modifier: Modifier = Modifier
 ) {
     val scrollState = rememberScrollState()
+    val focusManager = LocalFocusManager.current
     val textStyle = MaterialTheme.typography.bodyLarge.copy(
         color = MaterialTheme.colorScheme.onSurface
     )
@@ -273,7 +254,14 @@ private fun NewNoteField(
             .verticalScroll(scrollState)
             .focusRequester(focusRequester),
         readOnly = readOnly,
-        maxLines = Int.MAX_VALUE,
+        singleLine = searchMode,
+        keyboardOptions = if (searchMode) {
+            KeyboardOptions(imeAction = ImeAction.Search)
+        } else {
+            KeyboardOptions.Default
+        },
+        // Results follow the typing, so the search key only has to get the keyboard out of the way.
+        keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
         textStyle = textStyle,
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         onTextLayout = onTextLayout,

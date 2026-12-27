@@ -43,6 +43,15 @@ Rules that follow from that:
 
 A completed inbox-note save releases the field's focus and lets the keyboard go — for every note, not only shared ones. A failed save keeps focus so the error can be fixed in place.
 
+## Search entry
+
+At rest the compose pill only writes a note. Search has its own round button beside it.
+
+- Tapping it focuses the field and raises the keyboard, with a previous term selected.
+- In search the pill shows back and clear. Results follow the typing; the keyboard's search key only hides the keyboard.
+- Returning from a result keeps the term and results and leaves the keyboard down.
+- Leaving search releases focus, so nothing lands in the draft unnoticed. The draft survives a search untouched.
+
 ## Selecting text → new inbox note
 
 Text in the note reader (title and body) and the Today Hub texts on Home (intro and week columns) is selectable by long-press. Controls are not: inbox rows, navigation, headers, index and link cards.
