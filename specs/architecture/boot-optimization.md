@@ -111,6 +111,11 @@ have left `Loading`, for at most 400 ms, and the hub snapshot's Markdown is pars
 registry read) before the hub is published. An inbox that has not been read yet is blank, never
 "No inbox notes yet".
 
+The stored choice between noteflow and [Board](boards.md) is read from the same DataStore as the
+active hub. Until it is known neither Home nor the compose pill is drawn, so the splash covers that
+read. On a Board the search button alone marks the input ready, and Home counts as ready after at
+most 400 ms.
+
 **Launch settled** means:
 
 1. App gate is not `Loading` (`NeedsSetup` or `Ready`).

@@ -10,12 +10,17 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import com.eskerra.go.core.board.BoardRef
 import com.eskerra.go.core.model.WorkspaceConfig
+import com.eskerra.go.core.repository.ActiveBoardStore
 import com.eskerra.go.core.usecase.DiscoverBoards
 import com.eskerra.go.core.usecase.LoadBoard
 import java.io.File
 
 /** The Board use cases; provided by the activity. */
-data class BoardUseCases(val discover: DiscoverBoards, val load: LoadBoard)
+data class BoardUseCases(
+    val discover: DiscoverBoards,
+    val load: LoadBoard,
+    val activeStore: ActiveBoardStore
+)
 
 val LocalBoardUseCases = staticCompositionLocalOf<BoardUseCases?> { null }
 

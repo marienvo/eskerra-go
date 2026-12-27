@@ -246,7 +246,7 @@ class MainActivity : ComponentActivity() {
             cacheDirectory = { File(cacheDir, "link-previews") }
         )
 
-        val boardUseCases = buildBoardUseCases(noteRegistryCache)
+        val boardUseCases = buildBoardUseCases(noteRegistryCache, activeTodayHubStore)
         ColdStartTrace.markDiBuilt()
         val syncObservers = SyncObservers(
             AndroidNetworkStatus(applicationContext),

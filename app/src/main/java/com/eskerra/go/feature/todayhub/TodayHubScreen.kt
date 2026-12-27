@@ -1,6 +1,5 @@
 package com.eskerra.go.feature.todayhub
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,38 +23,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.eskerra.go.core.model.NoteId
 import com.eskerra.go.core.todayhub.TodayHubWeeks
 import com.eskerra.go.ui.DateNavigationBar
 import com.eskerra.go.ui.DelayedProgressIndicator
 import com.eskerra.go.ui.markdown.VaultLinkActions
 import com.eskerra.go.ui.markdown.VaultMarkdownRenderer
 import com.eskerra.go.ui.markdown.rememberVaultMarkdownRenderer
-import com.eskerra.go.ui.theme.EskerraHeadingH1
 import java.io.File
-
-/**
- * Scrollable hub folder title. Tapping it returns to the active hub's home.
- */
-@Composable
-fun TodayHubHeader(
-    header: WorkspaceHeader?,
-    onSelectHub: ((NoteId) -> Unit)?,
-    modifier: Modifier = Modifier
-) {
-    val hubId = header?.hubId
-    HubHeader(
-        folderLabel = header?.label.orEmpty(),
-        onClick = if (hubId != null && onSelectHub != null) {
-            { onSelectHub(hubId) }
-        } else {
-            null
-        },
-        modifier = modifier
-    )
-}
 
 /** What the hub part of Home can ask for. */
 @Immutable
@@ -105,7 +80,7 @@ fun rememberHomeListState(state: TodayHubUiState): LazyListState {
 
 /**
  * Home below the inbox list (spec §11): hub intro, week selector, and week columns, or an inline
- * loading/empty/error state when the hub isn't ready. Top chrome lives in [TodayHubHeader].
+ * loading/empty/error state when the hub isn't ready. The title above it belongs to the shell.
  *
  * Every block of text is an item of its own, so opening Home costs what is on screen and not what
  * the noteflow holds. All of it is parsed already ([HubMarkdown]), so nothing pops in.
@@ -228,34 +203,6 @@ private fun InlineStatusMessage(spinner: Boolean, body: String, onRetry: (() -> 
             Button(onClick = onRetry, modifier = Modifier.padding(top = 12.dp)) {
                 Text("Retry")
             }
-        }
-    }
-}
-
-@Composable
-private fun HubHeader(folderLabel: String, onClick: (() -> Unit)?, modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Row(
-            modifier = Modifier
-                .weight(1f)
-                .clickable(enabled = onClick != null) { onClick?.invoke() },
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = folderLabel,
-                style = EskerraHeadingH1,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .weight(1f, fill = false)
-                    .padding(top = 2.dp)
-            )
         }
     }
 }

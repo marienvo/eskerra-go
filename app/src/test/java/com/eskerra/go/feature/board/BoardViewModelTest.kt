@@ -12,6 +12,8 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -34,7 +36,11 @@ class BoardViewModelTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun viewModel(load: () -> Flow<Board?> = ::nextLoad) = BoardViewModel(load, dispatcher)
+    /** Stands for the screen: the Board is read only while its state is collected. */
+    private fun TestScope.viewModel(load: () -> Flow<Board?> = ::nextLoad) =
+        BoardViewModel({ load() }, dispatcher).also { vm ->
+            backgroundScope.launch(dispatcher) { vm.uiState.collect {} }
+        }
 
     private fun nextLoad(): Flow<Board?> = MutableSharedFlow<Board?>().also { loads += it }
 
@@ -110,7 +116,7 @@ class BoardViewModelTest {
     }
 
     @Test
-    fun aFailureShowsOnlyWhenThereAreNoCards() {
+    fun aFailureShowsOnlyWhenThereAreNoCards() = runTest {
         var failing = true
         val vm = viewModel {
             flow { if (failing) error("disk") else emit(board("a")) }
@@ -124,5 +130,40 @@ class BoardViewModelTest {
         failing = true
         vm.reload()
         assertTrue(vm.uiState.value is BoardUiState.Content)
+    }
+
+    @Test
+    fun aBoardNobodyShowsStopsReadingAndReadsAgainOnReturn() = runTest {
+        val vm = BoardViewModel({ nextLoad() }, dispatcher)
+        val screen = backgroundScope.launch(dispatcher) { vm.uiState.collect {} }
+        publish(board("a"))
+
+        screen.cancel()
+        assertEquals(0, loads.last().subscriptionCount.value)
+
+        backgroundScope.launch(dispatcher) { vm.uiState.collect {} }
+        assertEquals(2, loads.size)
+        assertEquals(listOf("a"), vm.names())
+    }
+
+    @Test
+    fun versionHistoryWaitsForTheLaunchToBeOver() = runTest {
+        var read = false
+        val vm = BoardViewModel(
+            { awaitHistory ->
+                flow {
+                    emit(board("a"))
+                    awaitHistory()
+                    read = true
+                }
+            },
+            dispatcher
+        )
+        backgroundScope.launch(dispatcher) { vm.uiState.collect {} }
+        assertEquals(false, read)
+
+        vm.allowHistory()
+
+        assertEquals(true, read)
     }
 }

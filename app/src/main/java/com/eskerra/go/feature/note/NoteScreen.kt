@@ -36,7 +36,7 @@ import com.eskerra.go.core.model.NoteRegistry
 import com.eskerra.go.core.todayhub.DatedNoteHeader
 import com.eskerra.go.core.todayhub.DatedNoteReadStatus
 import com.eskerra.go.data.perf.NoteNavTrace
-import com.eskerra.go.feature.todayhub.WorkspaceHeaderBar
+import com.eskerra.go.feature.todayhub.WorkspaceHeaderSpace
 import com.eskerra.go.feature.todayhub.workspaceHeaderTopPadding
 import com.eskerra.go.ui.DateNavigationBar
 import com.eskerra.go.ui.DatedFolderLinks
@@ -122,7 +122,7 @@ private fun NoteReaderLoading() {
     // Neutral background: warm opens complete before first composition so this is never seen;
     // cold misses show the theme surface color until Content is ready.
     Box(modifier = Modifier.fillMaxSize().padding(top = workspaceHeaderTopPadding())) {
-        WorkspaceHeaderBar()
+        WorkspaceHeaderSpace()
     }
 }
 
@@ -224,7 +224,7 @@ private fun NoteReaderContent(
                 end = 32.dp
             )
         ) {
-            item(key = "workspace-header") { DisableSelection { WorkspaceHeaderBar() } }
+            item(key = "workspace-header") { DisableSelection { WorkspaceHeaderSpace() } }
             item(key = "title") {
                 if (datedHeader != null) {
                     DisableSelection { DatedNoteNavigation(datedHeader, onOpenInternalNote) }
@@ -331,7 +331,7 @@ private fun NoteReaderMessage(title: String, body: String, onRetry: (() -> Unit)
             .padding(top = workspaceHeaderTopPadding(), bottom = chrome.bottom),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        WorkspaceHeaderBar()
+        WorkspaceHeaderSpace()
         Text(
             text = title,
             style = MaterialTheme.typography.headlineSmall,

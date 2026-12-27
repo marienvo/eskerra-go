@@ -25,6 +25,7 @@ class ShellNewNoteInputTest {
     private var searchMode by mutableStateOf(false)
     private var query by mutableStateOf("")
     private var signal by mutableStateOf<ShellFieldSignal?>(null)
+    private var composeEnabled = true
 
     @Test
     fun searchButtonFocusesTheFieldAndClosingReleasesIt() {
@@ -54,9 +55,23 @@ class ShellNewNoteInputTest {
         compose.onNodeWithContentDescription("Clear search").assertDoesNotExist()
     }
 
+    @Test
+    fun withoutComposingOnlySearchIsOfferedAndItStillWorks() {
+        composeEnabled = false
+        showPill()
+        compose.onNode(hasSetTextAction()).assertDoesNotExist()
+
+        compose.onNodeWithContentDescription("Search").performClick()
+
+        compose.onNode(hasSetTextAction()).assertIsFocused()
+        compose.onNodeWithContentDescription("Close search").performClick()
+        compose.onNode(hasSetTextAction()).assertDoesNotExist()
+    }
+
     private fun showPill() {
         compose.setContent {
             ShellNewNoteInput(
+                composeEnabled = composeEnabled,
                 searchMode = searchMode,
                 onSearchModeChange = { enabled ->
                     searchMode = enabled

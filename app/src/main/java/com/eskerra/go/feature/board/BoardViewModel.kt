@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -23,10 +24,14 @@ import kotlinx.coroutines.flow.runningReduce
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 
-/** One open Board. [load] keeps following the note registry; [reload] starts it anew. */
+/**
+ * One Board. [load] keeps following the note registry; [reload] starts it anew. It reads only
+ * while the Board is shown, so the Boards visited earlier cost nothing. [load] gets the wait that
+ * holds version history back until [allowHistory].
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
 class BoardViewModel(
-    private val load: () -> Flow<Board?>,
+    private val load: (awaitHistory: suspend () -> Unit) -> Flow<Board?>,
     dispatcher: CoroutineDispatcher = Dispatchers.Default
 ) : ViewModel() {
 
@@ -37,6 +42,7 @@ class BoardViewModel(
     }
 
     private val reloads = MutableStateFlow(0)
+    private val historyAllowed = MutableStateFlow(false)
     private var lastRefreshSignal: Int? = null
 
     private val _query = MutableStateFlow("")
@@ -47,7 +53,10 @@ class BoardViewModel(
 
     private val loaded: Flow<Loaded> = reloads
         .flatMapLatest {
-            load().map { board -> board?.let { Loaded.Found(it) } ?: Loaded.Missing }
+            load { historyAllowed.first { it } }.map { board ->
+                board?.let { Loaded.Found(it) }
+                    ?: Loaded.Missing
+            }
                 .catch { emit(Loaded.Failed) }
         }
         // A failed reload keeps the cards that are on screen.
@@ -62,7 +71,9 @@ class BoardViewModel(
                 Loaded.Failed -> BoardUiState.Error
                 is Loaded.Found -> contentOf(loaded.board, query, picked)
             }
-        }.flowOn(dispatcher).stateIn(viewModelScope, SharingStarted.Eagerly, BoardUiState.Loading)
+        }.flowOn(
+            dispatcher
+        ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(), BoardUiState.Loading)
 
     fun onQueryChange(value: String) {
         _query.value = value
@@ -73,6 +84,11 @@ class BoardViewModel(
     }
 
     fun reload() = reloads.update { it + 1 }
+
+    /** Version history is Git work, so it starts only once the launch is over. */
+    fun allowHistory() {
+        historyAllowed.value = true
+    }
 
     /**
      * Reloads when the app's refresh counter moved, also while a note covered the Board. A new
@@ -101,11 +117,11 @@ class BoardViewModel(
     }
 
     companion object {
-        fun factory(load: () -> Flow<Board?>): ViewModelProvider.Factory =
-            object : ViewModelProvider.Factory {
-                @Suppress("UNCHECKED_CAST")
-                override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                    BoardViewModel(load) as T
-            }
+        fun factory(
+            load: (awaitHistory: suspend () -> Unit) -> Flow<Board?>
+        ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T = BoardViewModel(load) as T
+        }
     }
 }

@@ -11,6 +11,7 @@ import com.eskerra.go.core.repository.BoardFiles
 import com.eskerra.go.core.repository.BoardRepository
 import com.eskerra.go.core.repository.NoteRegistryCachePort
 import java.io.File
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -106,6 +107,24 @@ class BoardUseCasesTest {
             listOf(COMMITTED, MTIME),
             seen.last()!!.notes.map { it.changedAtEpochMillis }
         )
+        job.cancel()
+    }
+
+    @Test
+    fun noHistoryIsReadBeforeItIsAllowed() = runTest {
+        val seen = mutableListOf<Board?>()
+        val allowed = CompletableDeferred<Unit>()
+        val loadBoard = LoadBoard(cache, repository)
+        val job = launch {
+            loadBoard(config, filesDir, board) { allowed.await() }.collect(seen::add)
+        }
+        publish("B/a.md")
+        advanceUntilIdle()
+        assertNull(seen.single()!!.notes.single().changedAtEpochMillis)
+
+        allowed.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(COMMITTED, seen.last()!!.notes.single().changedAtEpochMillis)
         job.cancel()
     }
 

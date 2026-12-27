@@ -316,3 +316,24 @@ start evidence.
 **Conclusion.** Format compatibility and failure handling are verified, but the decoder's cold-JIT
 device cost remains unknown. Complete the shared seven-run after measurement before updating the
 boot architecture spec or classifying either H04 or H05 as significant.
+
+## 2026-12-27 — Start on a Board (workspace title bar)
+
+**Question.** The stored noteflow/Board choice is now read before Home and the compose pill are
+drawn, and a start may land on a Board. Does either make a cold start slower?
+
+**Conditions.** Android Lab emulator, debug build, small synthetic vault with one 12-card Board.
+Baseline is `origin/main`. Runs alternate baseline and branch; each set is 8 force-stop starts after
+2 discarded ones. Metric: `BootTrace` launch-settled.
+
+| Start | Sets (median, ms) | N |
+|---|---|---:|
+| noteflow, `origin/main` | 921, 895 | 16 |
+| noteflow, branch | 895, 881 | 16 |
+| Board, branch | 835, 824 | 16 |
+
+A single start on the Board without a note registry snapshot settled after 1221 ms and then filled
+the cards.
+
+**Conclusion.** No regression visible at this vault size. Emulator figures say nothing about
+absolute device cost, or about a Board with many notes.

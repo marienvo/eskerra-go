@@ -24,7 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.eskerra.go.app.LocalShellChromeInsets
-import com.eskerra.go.feature.todayhub.WorkspaceHeaderBar
+import com.eskerra.go.feature.todayhub.WorkspaceHeaderSpace
 import com.eskerra.go.feature.todayhub.workspaceHeaderTopPadding
 import com.eskerra.go.ui.DelayedProgressIndicator
 
@@ -45,7 +45,7 @@ fun NoteEditorScreen(
     val leave = rememberLeaveEditor(state, onBack, onSave, onDiscard)
     Column(modifier = modifier.fillMaxSize()) {
         Box(Modifier.padding(top = workspaceHeaderTopPadding())) {
-            WorkspaceHeaderBar(clickable = false)
+            WorkspaceHeaderSpace()
             IconButton(
                 onClick = leave,
                 modifier = Modifier.align(Alignment.CenterStart).padding(start = 16.dp)

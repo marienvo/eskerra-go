@@ -17,8 +17,8 @@ every read goes through `LoadTodayHub` / `LoadTodayHubRow`.
 - `WeekRevealEffect.kt` / `HubItemPositions.kt` — scroll to and highlight an opened week line.
   `HubItemPositions` mirrors the items of `todayHubItems`; change both together.
 - `HubMarkdown.kt` — a hub text parsed and cut into blocks, carried by the state.
-- `TodayHubScreen.kt` / `TodayHubPickerSheet.kt` — header, week nav bar and hub
-  columns, as separate items of Home's `LazyColumn`; the picker shows only when `showHubPicker`.
+- `TodayHubScreen.kt` — week nav bar and hub columns, as separate items of Home's `LazyColumn`.
+  The title above them, which also switches hubs, is `app/ShellWorkspaceTitle.kt`.
 - `TodayHubWeekProgressStrip.kt` — the date-column bar; segment `widthPx` is
   consumed as a layout **weight**, so the merged weekend is twice as wide.
 

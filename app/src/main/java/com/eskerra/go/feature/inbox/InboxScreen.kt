@@ -29,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.eskerra.go.app.HideShellTitle
 import com.eskerra.go.app.LocalShellChromeInsets
 import com.eskerra.go.app.ShellChromeCenterFromStatusBar
 import com.eskerra.go.app.ShellTopScrimReveal
@@ -39,7 +40,7 @@ import com.eskerra.go.feature.todayhub.HubHighlight
 import com.eskerra.go.feature.todayhub.TodayHubUiState
 import com.eskerra.go.feature.todayhub.WeekReveal
 import com.eskerra.go.feature.todayhub.WeekRevealEffect
-import com.eskerra.go.feature.todayhub.WorkspaceHeaderBar
+import com.eskerra.go.feature.todayhub.WorkspaceHeaderSpace
 import com.eskerra.go.feature.todayhub.rememberHomeListState
 import com.eskerra.go.ui.DatedFolderLinks
 import com.eskerra.go.ui.DelayedProgressIndicator
@@ -118,6 +119,8 @@ fun InboxScreen(
 
     ShellTopScrimReveal { listState.scrolledFromTopPx() }
 
+    if (hasSelection) HideShellTitle()
+
     PullToRefreshBox(
         isRefreshing = isSyncing,
         onRefresh = onPullToRefreshSync,
@@ -163,7 +166,7 @@ fun InboxScreen(
                             }
                         )
                     } else {
-                        WorkspaceHeaderBar()
+                        WorkspaceHeaderSpace()
                     }
                 }
 
