@@ -123,7 +123,7 @@ private fun LazyListScope.hubContentItems(
     item(key = "hub-top") { Spacer(Modifier.height(8.dp)) }
     markdownItems("intro", state.intro, renderers.intro)
     item(key = HUB_WEEK_KEY) {
-        Column(Modifier.padding(horizontal = 16.dp)) {
+        Column(Modifier.padding(horizontal = HomeMargin)) {
             DisableSelection {
                 DateNavigationBar(
                     previousDescription = "Previous week",
@@ -175,7 +175,7 @@ private fun LazyListScope.markdownItems(
     val marked = highlight?.let { Modifier.hubHighlight(it, hubTextKey(name, index)) }
     Box(
         Modifier
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = HomeMargin)
             .padding(top = if (index == 0) 8.dp else 0.dp)
             .then(marked ?: Modifier)
     ) {
@@ -213,7 +213,9 @@ private fun HubColumnHeader(
     progressSegments: List<TodayHubWeeks.ProgressSegment>,
     empty: Boolean
 ) {
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 20.dp)) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = HomeMargin).padding(top = 28.dp)
+    ) {
         Text(
             text = header,
             style = MaterialTheme.typography.titleMedium,
