@@ -60,6 +60,14 @@ class LoadTodayHub(
         return resolve(config, filesDir, registry, flows, active, skipUnreadable = true).getOrNull()
     }
 
+    /** The flows of the last discovery, or of one now; empty when that fails. */
+    suspend fun markers(config: WorkspaceConfig, filesDir: File): List<NoteId> {
+        val flows = lastDiscovered
+            ?.takeIf { it.config == config && it.filesDir == filesDir }?.flows
+            ?: discover(config, filesDir).getOrNull().orEmpty()
+        return flows.map { it.id }
+    }
+
     suspend fun currentRegistry(config: WorkspaceConfig, filesDir: File): NoteRegistry? =
         registryCache.current(config, filesDir)
 

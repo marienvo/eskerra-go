@@ -11,6 +11,7 @@ import com.eskerra.go.MainActivity
 import com.eskerra.go.R
 import com.eskerra.go.core.notifications.NotificationEvent
 import com.eskerra.go.core.notifications.NotificationEventType
+import com.eskerra.go.core.notifications.ReminderCandidates
 import java.time.ZoneId
 
 fun interface NotificationEventDelivery {
@@ -37,6 +38,7 @@ class NotificationDelivery(private val context: Context) : NotificationEventDeli
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
             putStringArrayListExtra(EXTRA_NOTE_IDS, ArrayList(noteIds))
+            putStringArrayListExtra(EXTRA_NOTE_ANCHORS, ArrayList(anchorsFor(noteIds, events)))
         }
         val contentIntent = PendingIntent.getActivity(
             context,
@@ -78,6 +80,18 @@ class NotificationDelivery(private val context: Context) : NotificationEventDeli
 
     companion object {
         const val EXTRA_NOTE_IDS = "com.eskerra.go.extra.NOTIFICATION_NOTE_IDS"
+        const val EXTRA_NOTE_ANCHORS = "com.eskerra.go.extra.NOTIFICATION_NOTE_ANCHORS"
+
+        /** The line each note's first reminder is on, parallel to [noteIds]. */
+        internal fun anchorsFor(
+            noteIds: List<String>,
+            events: List<NotificationEvent>
+        ): List<String> = noteIds.map { noteId ->
+            events.asSequence()
+                .filter { it.noteId == noteId }
+                .firstNotNullOfOrNull(ReminderCandidates::anchorOf)
+                .orEmpty()
+        }
         private const val CHANNEL_ID = "vault_events"
         private const val NOTIFICATION_ID = 4200
     }

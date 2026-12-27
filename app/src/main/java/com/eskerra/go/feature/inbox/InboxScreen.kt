@@ -35,7 +35,10 @@ import com.eskerra.go.app.ShellTopScrimReveal
 import com.eskerra.go.app.scrolledFromTopPx
 import com.eskerra.go.core.inbox.InboxEntry
 import com.eskerra.go.core.model.NoteId
+import com.eskerra.go.feature.todayhub.HubHighlight
 import com.eskerra.go.feature.todayhub.TodayHubUiState
+import com.eskerra.go.feature.todayhub.WeekReveal
+import com.eskerra.go.feature.todayhub.WeekRevealEffect
 import com.eskerra.go.feature.todayhub.WorkspaceHeaderBar
 import com.eskerra.go.feature.todayhub.rememberHomeListState
 import com.eskerra.go.ui.DatedFolderLinks
@@ -63,6 +66,10 @@ fun InboxScreen(
     onPullToRefreshSync: () -> Unit = {},
     onRetry: () -> Unit,
     onNoteClick: (NoteId) -> Unit,
+    onEntryClick: (InboxEntry) -> Unit = { onNoteClick(it.noteId) },
+    weekReveal: WeekReveal? = null,
+    onWeekRevealed: (Long) -> Unit = {},
+    hubHighlight: HubHighlight? = null,
     onAvatarClick: (NoteId) -> Unit,
     onClearSelection: () -> Unit,
     onDeleteSelected: () -> Unit,
@@ -94,6 +101,17 @@ fun InboxScreen(
         if (scrollToTopSignal > 0) {
             listState.animateScrollToItem(0)
         }
+    }
+
+    if (hubHighlight != null) {
+        WeekRevealEffect(
+            reveal = weekReveal?.takeIf { revealed },
+            state = todayHubState,
+            listState = listState,
+            highlight = hubHighlight,
+            topInset = chrome.top - headerTopPadding,
+            onRevealed = onWeekRevealed
+        )
     }
 
     ShellTopScrimReveal { listState.scrolledFromTopPx() }
@@ -237,7 +255,7 @@ fun InboxScreen(
                                     doneActions.onToggle(entry.key)
                                 }
                             },
-                            onClick = { onNoteClick(id) }
+                            onClick = { onEntryClick(entry) }
                         )
                     }
                 }

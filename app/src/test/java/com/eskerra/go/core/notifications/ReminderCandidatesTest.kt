@@ -80,4 +80,15 @@ class ReminderCandidatesTest {
         val after = ReminderCandidates.scan("a.md", "Same @2026-11-01", ZoneId.of("UTC"))
         assertEquals(false, before.any { it.key == after.single().key })
     }
+
+    @Test
+    fun eventKeyCarriesTheLineAnchor() {
+        val markdown = "Call @2026-11-24"
+        val event = ReminderCandidates.scan("a.md", markdown, ZoneId.of("UTC")).single()
+
+        assertEquals(
+            ReminderCandidates.candidates(markdown).single().anchor,
+            ReminderCandidates.anchorOf(event)
+        )
+    }
 }

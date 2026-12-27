@@ -77,4 +77,13 @@ class NotificationOpenRequestTest {
 
         assertNull(request.destination(launchSettled = true))
     }
+
+    @Test
+    fun anchorsStayWithTheirNotes() {
+        val request = empty.receive(listOf(note.value, other.value), listOf("", "hash"))
+
+        assertNull(request.anchorFor(note.value))
+        assertEquals("hash", request.anchorFor(other.value))
+        assertNull(empty.receive(listOf(note.value)).anchorFor(note.value))
+    }
 }

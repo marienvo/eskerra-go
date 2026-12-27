@@ -8,14 +8,14 @@ import androidx.compose.runtime.withFrameNanos
 internal fun NotificationOpenEffect(
     state: NotificationOpenState,
     launchSettled: Boolean,
-    navigate: (String) -> Unit
+    open: suspend (NotificationOpenRequest, String) -> Unit
 ) {
     val request = state.request
     LaunchedEffect(request, launchSettled) {
         // The first screen must be up before a notification can leave it.
         val destination = request.destination(launchSettled) ?: return@LaunchedEffect
         withFrameNanos { }
-        navigate(destination)
+        open(request, destination)
         state.markHandled(request.requestId)
     }
 }

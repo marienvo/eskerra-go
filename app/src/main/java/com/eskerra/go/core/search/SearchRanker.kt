@@ -45,6 +45,9 @@ object SearchRanker {
         )
     }
 
+    /** A body line as a search snippet shows it. */
+    fun snippetOf(line: String): String = line.trim().take(SNIPPET_MAX_CHARS)
+
     private fun countTokenMatches(
         tokens: List<String>,
         titleL: String,
@@ -140,11 +143,11 @@ object SearchRanker {
             lineNumber++
             val lowered = line.lowercase()
             if (fullLower.isNotEmpty() && lowered.contains(fullLower)) {
-                return lineNumber to line.trim().take(SNIPPET_MAX_CHARS)
+                return lineNumber to snippetOf(line)
             }
             for (token in tokens) {
                 if (token.length >= 3 && lowered.contains(token.lowercase())) {
-                    return lineNumber to line.trim().take(SNIPPET_MAX_CHARS)
+                    return lineNumber to snippetOf(line)
                 }
             }
         }

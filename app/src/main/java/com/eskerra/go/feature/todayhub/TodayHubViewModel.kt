@@ -3,8 +3,6 @@ package com.eskerra.go.feature.todayhub
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.eskerra.go.core.model.NoteContentError
-import com.eskerra.go.core.model.NoteContentException
 import com.eskerra.go.core.model.NoteId
 import com.eskerra.go.core.model.NoteRegistry
 import com.eskerra.go.core.model.WorkspaceConfig
@@ -12,8 +10,11 @@ import com.eskerra.go.core.repository.ActiveTodayHubStore
 import com.eskerra.go.core.repository.TodayHubSnapshotStore
 import com.eskerra.go.core.todayhub.NoteflowDatedNotes
 import com.eskerra.go.core.todayhub.TodayHubData
+import com.eskerra.go.core.todayhub.TodayHubDiscovery
 import com.eskerra.go.core.todayhub.TodayHubNavigation
 import com.eskerra.go.core.todayhub.TodayHubSnapshot
+import com.eskerra.go.core.todayhub.WeekLineAnchor
+import com.eskerra.go.core.todayhub.WeekRowTarget
 import com.eskerra.go.core.usecase.LoadTodayHub
 import com.eskerra.go.core.usecase.LoadTodayHubRow
 import java.io.File
@@ -61,6 +62,8 @@ class TodayHubViewModel(
     private var rowShown = false
     private var pendingNotificationHub: NoteId? = null
     private var deferredRefreshStarted = false
+    private val selection = WeekSelection(today)
+    val weekReveal: StateFlow<WeekReveal?> = selection.reveal
 
     init {
         loadJob = viewModelScope.launch {
@@ -94,6 +97,29 @@ class TodayHubViewModel(
         NoteflowDatedNotes.owningMarker(markers, noteId)?.let(::selectHubFromNotification)
     }
 
+    /** The week [noteId] stands for, or null when it is an ordinary note. */
+    suspend fun weekTargetOf(noteId: NoteId): WeekRowTarget? {
+        if (!TodayHubDiscovery.hasRowFileName(noteId)) return null
+        val markers = loaded?.data?.hubs?.map { it.noteId }
+            ?: loadTodayHub.markers(config, filesDir)
+        return TodayHubDiscovery.weekRowTarget(markers, noteId)
+    }
+
+    /** Shows [target] on Home, switching noteflows when needed. */
+    fun openWeek(target: WeekRowTarget, anchor: WeekLineAnchor?) {
+        selection.open(target, anchor)
+        val current = loaded
+        val hubId = target.hubId
+        when {
+            !deferredRefreshStarted -> selectHubFromNotification(hubId)
+            current?.data?.activeHubId == hubId && (requestedHubId ?: hubId) == hubId ->
+                showWeek(current, target.weekStartStem)
+            else -> load(preferredHubId = hubId, restoreFromStore = false)
+        }
+    }
+
+    fun onWeekRevealed(requestId: Long) = selection.onRevealed(requestId)
+
     fun refreshOnDayChange() {
         if (loadedDay != null && loadedDay != today()) retry()
     }
@@ -105,6 +131,7 @@ class TodayHubViewModel(
 
     fun selectHub(noteId: NoteId) {
         if (noteId == (requestedHubId ?: loaded?.data?.activeHubId)) return
+        selection.clear()
         load(preferredHubId = noteId, restoreFromStore = false)
     }
 
@@ -118,11 +145,11 @@ class TodayHubViewModel(
      * scroll the list to top only then; `false` when no hub is loaded or already on this week.
      */
     fun resetToCurrentWeek(): Boolean {
+        selection.clear()
         val current = loaded ?: return false
         val currentStem = TodayHubNavigation.currentWeekStem(today(), current.data.settings.start)
         if (current.selectedStem == currentStem) return false
-        loaded = current.copy(selectedStem = currentStem)
-        loadRow(current.data, currentStem)
+        showWeek(current, currentStem)
         return true
     }
 
@@ -133,8 +160,14 @@ class TodayHubViewModel(
             current.selectedStem,
             delta
         ) ?: return
-        loaded = current.copy(selectedStem = target)
-        loadRow(current.data, target)
+        selection.pick(WeekRowTarget(current.data.activeHubId, target))
+        showWeek(current, target)
+    }
+
+    private fun showWeek(current: LoadedHub, stem: String) {
+        val stems = selection.navigable(current.data.activeHubId, current.navigableStems)
+        loaded = current.copy(navigableStems = stems, selectedStem = stem)
+        loadRow(current.data, stem)
     }
 
     private fun load(
@@ -159,7 +192,7 @@ class TodayHubViewModel(
             // A switch paints from memory at once; the full load below then only corrects it.
             val cached = preferredHubId?.takeIf { it != loaded?.data?.activeHubId }
                 ?.let { loadTodayHub.cached(config, filesDir, it) }
-            if (cached != null) showHub(cached, keepSelectedWeek = false)
+            if (cached != null) showHub(cached)
             val preferred = preferredHubId
                 ?: if (restoreFromStore) activeTodayHubStore.read()?.let { NoteId(it) } else null
 
@@ -175,7 +208,7 @@ class TodayHubViewModel(
                 _uiState.value = TodayHubUiState.Empty
                 headerState.showWorkspace()
             } else {
-                showHub(data, keepSelectedWeek = cached != null, isFinal = true)
+                showHub(data, isFinal = true)
                 warmOtherHubs(data)
             }
         }
@@ -195,19 +228,14 @@ class TodayHubViewModel(
 
     /**
      * Shows [data] together with its week row in one state update, so nothing pops in afterwards.
-     * [keepSelectedWeek] respects a week the user stepped to since this load first showed the hub.
+     * The week is the one picked for this hub, else the current one.
      * Only the [isFinal] call ends the pending request: until then a retry must target it again.
      */
-    private suspend fun showHub(
-        data: TodayHubData,
-        keepSelectedWeek: Boolean,
-        isFinal: Boolean = false
-    ) {
+    private suspend fun showHub(data: TodayHubData, isFinal: Boolean = false) {
         val currentStem = TodayHubNavigation.currentWeekStem(today(), data.settings.start)
-        val navigable = TodayHubNavigation.navigableWeekStems(data.availableWeekStems, currentStem)
+        val onDisk = TodayHubNavigation.navigableWeekStems(data.availableWeekStems, currentStem)
         val intro = HubMarkdown.of(data.introMarkdown, loadTodayHub::parsed)
-        fun targetStem() = loaded?.selectedStem
-            ?.takeIf { keepSelectedWeek && it in navigable } ?: currentStem
+        fun targetStem() = selection.stemFor(data.activeHubId) ?: currentStem
         var stem = targetStem()
         var result = readRow(data, stem)
         while (targetStem() != stem) {
@@ -219,7 +247,7 @@ class TodayHubViewModel(
         if (isFinal) requestedHubId = null
         val retained = shownRow(data.activeHubId, stem)
         loadedDay = today()
-        loaded = LoadedHub(data, navigable, stem, intro)
+        loaded = LoadedHub(data, selection.navigable(data.activeHubId, onDisk), stem, intro)
         activeTodayHubStore.persist(data.activeHubId)
         showRow(result, fallback = retained)
     }
@@ -335,18 +363,6 @@ class TodayHubViewModel(
         }
         viewModelScope.launch {
             todayHubSnapshotStore.save(config, filesDir, current.toSnapshot(content))
-        }
-    }
-
-    private fun messageFor(error: Throwable): String {
-        val contentError = (error as? NoteContentException)?.error
-        return when (contentError) {
-            NoteContentError.InvalidWorkspacePath -> WORKSPACE_UNAVAILABLE_MESSAGE
-            NoteContentError.WorkspaceMissing -> WORKSPACE_MISSING_MESSAGE
-            NoteContentError.NotFound,
-            NoteContentError.InvalidNoteId,
-            is NoteContentError.ReadFailed,
-            null -> READ_ERROR_MESSAGE
         }
     }
 

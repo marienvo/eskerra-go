@@ -17,6 +17,23 @@ object TodayHubDiscovery {
 
     private fun fileName(path: String): String = path.substringAfterLast('/')
 
+    /** Whether [noteId] is named like a week row, whatever folder it is in. */
+    fun hasRowFileName(noteId: NoteId): Boolean = rowStemOf(noteId.value) != null
+
+    private fun rowStemOf(path: String): String? {
+        val name = fileName(path)
+        if (!ROW_FILE_RE.matches(name)) return null
+        return name.removeSuffix(".md").takeIf { TodayHubWeeks.parseRowStem(it) != null }
+    }
+
+    /** The week [noteId] is, when it sits beside one of the [markers]; else it is a note. */
+    fun weekRowTarget(markers: List<NoteId>, noteId: NoteId): WeekRowTarget? {
+        val stem = rowStemOf(noteId.value) ?: return null
+        val dir = directoryOf(noteId.value)
+        val marker = markers.firstOrNull { directoryOf(it.value) == dir } ?: return null
+        return WeekRowTarget(marker, stem)
+    }
+
     /** Directory containing [path], or `""` when [path] sits at the vault root. */
     fun directoryOf(path: String): String =
         if (path.contains('/')) path.substringBeforeLast('/') else ""

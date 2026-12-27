@@ -6,8 +6,13 @@ import com.eskerra.go.core.model.NoteId
 data class NotificationOpenRequest(
     val noteIds: List<String>,
     val requestId: Long = 0,
-    val handled: Boolean = false
+    val handled: Boolean = false,
+    /** Line anchor per note in [noteIds], or empty where there is none. */
+    val anchors: List<String> = emptyList()
 ) {
+    internal fun anchorFor(noteId: String): String? =
+        anchors.getOrNull(noteIds.indexOf(noteId))?.takeIf { it.isNotEmpty() }
+
     internal fun destination(launchSettled: Boolean): String? {
         if (!launchSettled || handled) return null
         return when (noteIds.size) {
@@ -18,8 +23,14 @@ data class NotificationOpenRequest(
     }
 
     /** An intent without notes (launcher, share) must not displace a pending tap. */
-    internal fun receive(noteIds: List<String>): NotificationOpenRequest =
-        if (noteIds.isEmpty()) this else NotificationOpenRequest(noteIds, requestId + 1)
+    internal fun receive(
+        noteIds: List<String>,
+        anchors: List<String> = emptyList()
+    ): NotificationOpenRequest = if (noteIds.isEmpty()) {
+        this
+    } else {
+        NotificationOpenRequest(noteIds, requestId + 1, anchors = anchors)
+    }
 
     companion object {
         /**
@@ -31,13 +42,14 @@ data class NotificationOpenRequest(
             recreated: Boolean,
             saved: NotificationOpenRequest?,
             intentNoteIds: List<String>,
-            fromHistory: Boolean
+            fromHistory: Boolean,
+            intentAnchors: List<String> = emptyList()
         ): NotificationOpenRequest {
             val empty = NotificationOpenRequest(emptyList())
             return when {
                 recreated -> saved ?: empty
                 fromHistory -> empty
-                else -> empty.receive(intentNoteIds)
+                else -> empty.receive(intentNoteIds, intentAnchors)
             }
         }
     }

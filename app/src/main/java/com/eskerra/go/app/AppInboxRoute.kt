@@ -17,16 +17,17 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
+import com.eskerra.go.core.inbox.InboxEntry
 import com.eskerra.go.core.inbox.InboxScope
 import com.eskerra.go.core.inbox.UnreadDatedNote
 import com.eskerra.go.core.model.NoteId
 import com.eskerra.go.core.model.WorkspaceConfig
 import com.eskerra.go.core.repository.ActiveTodayHubStore
 import com.eskerra.go.core.todayhub.TodayHubDiscovery
+import com.eskerra.go.core.todayhub.WeekLineAnchor
 import com.eskerra.go.core.usecase.DeleteInboxNotes
 import com.eskerra.go.core.usecase.LoadInboxSummariesCached
 import com.eskerra.go.core.usecase.TouchVaultSearchPaths
-import com.eskerra.go.core.usecase.WarmNote
 import com.eskerra.go.feature.inbox.InboxDoneActions
 import com.eskerra.go.feature.inbox.InboxDoneViewModel
 import com.eskerra.go.feature.inbox.InboxMoveTarget
@@ -34,6 +35,7 @@ import com.eskerra.go.feature.inbox.InboxScreen
 import com.eskerra.go.feature.inbox.InboxUiState
 import com.eskerra.go.feature.inbox.InboxViewModel
 import com.eskerra.go.feature.sync.AppSyncViewModel
+import com.eskerra.go.feature.todayhub.HubHighlight
 import com.eskerra.go.feature.todayhub.TodayHubActions
 import com.eskerra.go.feature.todayhub.TodayHubUiState
 import com.eskerra.go.feature.todayhub.TodayHubViewModel
@@ -55,8 +57,7 @@ internal fun AppInboxRoute(
     todayHubViewModel: TodayHubViewModel,
     todayHubState: TodayHubUiState,
     activeTodayHubStore: ActiveTodayHubStore,
-    warmNote: WarmNote,
-    noteOpenGate: NoteOpenGate,
+    noteOpener: NoteOpener,
     workspaceRoot: File?,
     currentRoute: String?,
     entry: NavBackStackEntry,
@@ -178,14 +179,7 @@ internal fun AppInboxRoute(
     }
 
     val openNote: (NoteId) -> Unit = { noteId ->
-        noteOpenGate.openNoteWithWarmBudget(
-            scope,
-            warmNote,
-            currentConfig,
-            filesDir,
-            navController,
-            noteId
-        )
+        noteOpener.open(scope, noteId)
     }
     val hubRenderers = rememberTodayHubRenderers(
         state = todayHubState,
@@ -203,6 +197,10 @@ internal fun AppInboxRoute(
         onRetry = todayHubViewModel::retry
     )
 
+    val weekReveal by todayHubViewModel.weekReveal.collectAsState()
+    val hubHighlight = remember { HubHighlight() }
+    noteOpener.ReturnBackHandler()
+
     InboxScreen(
         state = inboxState,
         todayHubState = todayHubState,
@@ -213,6 +211,13 @@ internal fun AppInboxRoute(
         onPullToRefreshSync = appSyncViewModel::syncFromPull,
         onRetry = inboxViewModel::refresh,
         onNoteClick = openNote,
+        onEntryClick = { entry ->
+            val anchor = (entry as? InboxEntry.Token)?.token?.anchor
+            noteOpener.open(scope, entry.noteId, anchor?.let { WeekLineAnchor.Token(it) })
+        },
+        weekReveal = weekReveal,
+        onWeekRevealed = todayHubViewModel::onWeekRevealed,
+        hubHighlight = hubHighlight,
         onAvatarClick = inboxViewModel::toggleSelection,
         onClearSelection = inboxViewModel::clearSelection,
         onDeleteSelected = inboxViewModel::deleteSelected,
@@ -226,7 +231,9 @@ internal fun AppInboxRoute(
             onMarkDone = doneViewModel::markDone
         ),
         scrollToTopSignal = scrollResetSignal,
-        todayHubItems = { todayHubItems(todayHubState, hubRenderers, hubActions) }
+        todayHubItems = {
+            todayHubItems(todayHubState, hubRenderers, hubActions, hubHighlight)
+        }
     )
 
     val registry = (todayHubState as? TodayHubUiState.Content)?.registry
