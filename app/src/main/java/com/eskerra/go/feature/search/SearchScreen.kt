@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -19,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import com.eskerra.go.app.LocalShellChromeInsets
 import com.eskerra.go.core.model.NoteId
 import com.eskerra.go.core.search.VaultSearchNoteResult
+import com.eskerra.go.ui.DelayedProgressIndicator
 import com.eskerra.go.ui.theme.EskerraChromeTokens
 
 @Composable
@@ -161,7 +161,7 @@ private fun SearchHint(text: String) {
 @Composable
 private fun SearchLoading() {
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        CircularProgressIndicator()
+        DelayedProgressIndicator()
     }
 }
 

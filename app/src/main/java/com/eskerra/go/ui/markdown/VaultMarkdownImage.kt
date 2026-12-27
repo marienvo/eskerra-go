@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -15,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.SubcomposeAsyncImage
 import com.eskerra.go.core.attachments.AttachmentPaths
 import com.eskerra.go.core.model.NoteId
+import com.eskerra.go.ui.DelayedProgressIndicator
 import com.mikepenz.markdown.compose.components.MarkdownComponentModel
 import java.io.File
 import org.intellij.markdown.IElementType
@@ -83,7 +83,7 @@ fun VaultMarkdownImage(
                     .padding(vertical = 24.dp),
                 contentAlignment = Alignment.Center
             ) {
-                CircularProgressIndicator()
+                DelayedProgressIndicator()
             }
         },
         error = {

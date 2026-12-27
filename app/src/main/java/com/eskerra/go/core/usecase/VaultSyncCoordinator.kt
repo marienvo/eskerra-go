@@ -42,6 +42,10 @@ class VaultSyncCoordinator(
         flush()
     }
 
+    suspend fun onNetworkRestored() {
+        if (state.getRecord().attemptFailed) flush()
+    }
+
     /** Pushes what is waiting, unless it can only succeed after the user fixes something. */
     suspend fun flush() {
         val record = state.getRecord()

@@ -1,77 +1,116 @@
 package com.eskerra.go.app
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import com.eskerra.go.core.model.SyncStatusState
-import com.eskerra.go.core.model.SyncStatusSummary
-import com.eskerra.go.core.model.displayLabel
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.eskerra.go.core.model.SyncError
+import com.eskerra.go.core.model.SyncSituation
+import com.eskerra.go.core.model.WorkspaceConfig
+import com.eskerra.go.core.model.nextSituationChangeAt
+import com.eskerra.go.core.model.syncSituation
 import com.eskerra.go.feature.sync.AppSyncViewModel
-import com.eskerra.go.feature.sync.SyncUiState
+import java.io.File
+import java.text.DateFormat
+import java.util.Date
+import kotlinx.coroutines.delay
 
-/** Collects [AppSyncViewModel]'s sync + spinner state and maps it to [ShellSyncIndicatorState]. */
+/** Maps the durable sync record and the network state to the shell's indicator. */
 @Composable
 internal fun rememberShellSyncIndicator(
     appSyncViewModel: AppSyncViewModel,
-    remoteConfigured: Boolean
+    config: WorkspaceConfig,
+    filesDir: File
 ): ShellSyncIndicatorState? {
-    val syncState by appSyncViewModel.uiState.collectAsState()
-    val spinning by appSyncViewModel.syncSpinnerVisible.collectAsState()
-    return shellSyncIndicatorState(syncState, remoteConfigured, spinning)
-}
+    val observers = LocalSyncObservers.current
+    val record = appSyncViewModel.durableSyncRecord.collectAsState(initial = null).value
+    val onlineFlow = remember(observers) { observers.network.online() }
+    val online by onlineFlow.collectAsState(initial = true)
 
-internal fun shellSyncIndicatorState(
-    syncState: SyncUiState,
-    remoteConfigured: Boolean,
-    spinning: Boolean = false
-): ShellSyncIndicatorState? {
-    if (!remoteConfigured) {
-        return null
+    LaunchedEffect(online) {
+        if (online) appSyncViewModel.onNetworkAvailable()
     }
 
-    val status = when (syncState) {
-        SyncUiState.Loading -> return null
-        is SyncUiState.Ready -> syncState.status
-        is SyncUiState.Syncing -> syncState.status
-        is SyncUiState.Success -> syncState.status
-        is SyncUiState.Error ->
-            syncState.status
-                ?: return ShellSyncIndicatorState(
-                    badgeText = "!",
-                    changeCount = null,
-                    spinning = spinning
-                )
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(record) {
+        now = System.currentTimeMillis()
+        while (record != null) {
+            val next = nextSituationChangeAt(record, now) ?: break
+            delay(next - System.currentTimeMillis())
+            now = maxOf(next, System.currentTimeMillis())
+        }
     }
-    return ShellSyncIndicatorState(
-        badgeText = badgeTextFor(status),
-        changeCount = changeCountFor(status),
-        spinning = spinning
+
+    if (record == null) return null
+    val situation = syncSituation(
+        record = record,
+        online = online,
+        remoteConfigured = !config.remoteUri.isNullOrBlank(),
+        // The record can be newer than the last tick.
+        nowEpochMs = maxOf(now, System.currentTimeMillis())
     )
+    return ShellSyncIndicatorState(situation) { observers.unpushed.count(config, filesDir) }
 }
 
-private fun badgeTextFor(status: SyncStatusSummary): String? = when (status.state) {
-    SyncStatusState.Behind -> status.behindCount.takeIf { it > 0 }?.toString()
-    SyncStatusState.Ahead -> status.aheadCount.takeIf { it > 0 }?.toString()
-    SyncStatusState.DirtyLocalChanges -> status.changedCount.takeIf { it > 0 }?.toString() ?: "!"
-    SyncStatusState.Diverged,
-    SyncStatusState.ConflictRisk,
-    SyncStatusState.Error -> "!"
-    SyncStatusState.Clean,
-    SyncStatusState.Unavailable -> null
+/** The menu line. [notes] is the number of notes not on the remote, when known. */
+internal fun syncLineText(
+    situation: SyncSituation,
+    notes: Int?,
+    formatTime: (Long) -> String = ::formatSyncTime
+): String {
+    val pending = notes?.takeIf { it > 0 }
+    val noun = if (pending == 1) "note" else "notes"
+    fun lastSynced(at: Long) = if (at > 0L) " Last synced ${formatTime(at)}" else ""
+    return when (situation) {
+        SyncSituation.NotSetUp -> "Sync not set up"
+        is SyncSituation.ActionRequired -> actionText(situation.reason)
+        is SyncSituation.Offline -> if (pending != null) {
+            "Offline. $pending $noun not pushed"
+        } else {
+            "Offline. Could not check GitHub." + lastSynced(situation.lastSyncedAtEpochMs)
+        }
+        is SyncSituation.Failed -> if (pending != null) {
+            "$pending $noun not pushed yet"
+        } else {
+            "Could not check GitHub." + lastSynced(situation.lastSyncedAtEpochMs)
+        }
+        is SyncSituation.Overdue -> if (pending != null) {
+            "$pending $noun not pushed yet"
+        } else {
+            "Not checked with GitHub yet." + lastSynced(situation.lastSyncedAtEpochMs)
+        }
+        SyncSituation.Syncing -> "Syncing…"
+        SyncSituation.Waiting -> pending?.let { "$it $noun waiting to push" } ?: "Waiting to push"
+        is SyncSituation.Synced -> if (situation.atEpochMs > 0L) {
+            "Synced at ${formatTime(situation.atEpochMs)}"
+        } else {
+            "Not synced yet"
+        }
+    }
 }
 
-/** Numeric pending count for the menu's sync entry (the badge's number, without the "!" fallback). */
-private fun changeCountFor(status: SyncStatusSummary): Int? = when (status.state) {
-    SyncStatusState.Behind -> status.behindCount.takeIf { it > 0 }
-    SyncStatusState.Ahead -> status.aheadCount.takeIf { it > 0 }
-    SyncStatusState.DirtyLocalChanges -> status.changedCount.takeIf { it > 0 }
-    else -> null
+private fun actionText(reason: String): String = when (reason) {
+    SyncError.AuthenticationFailed.message() -> "Access token rejected. Tap to fix"
+    SyncError.MissingCredential.message() -> "No access token. Tap to fix"
+    else -> "$reason Tap for details"
 }
 
-internal fun syncStatusLabel(syncState: SyncUiState): String = when (syncState) {
-    SyncUiState.Loading -> "Checking…"
-    is SyncUiState.Ready -> syncState.status.displayLabel()
-    is SyncUiState.Syncing -> "Syncing…"
-    is SyncUiState.Success -> syncState.status.displayLabel()
-    is SyncUiState.Error -> syncState.status?.displayLabel() ?: "Error"
+/** Token problems are fixed in the settings; everything else is explained on the status screen. */
+internal fun syncLineMenuTarget(situation: SyncSituation): String {
+    val reason = (situation as? SyncSituation.ActionRequired)?.reason
+    val needsSettings = situation == SyncSituation.NotSetUp ||
+        reason == SyncError.AuthenticationFailed.message() ||
+        reason == SyncError.MissingCredential.message()
+    return if (needsSettings) MENU_SYNC_SETTINGS else MENU_SYNC_STATUS
+}
+
+/** Time alone for today, with the date otherwise. */
+private fun formatSyncTime(epochMs: Long): String {
+    val day = DateFormat.getDateInstance(DateFormat.SHORT)
+    val time = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(epochMs))
+    val then = day.format(Date(epochMs))
+    return if (then == day.format(Date())) time else "$then $time"
 }

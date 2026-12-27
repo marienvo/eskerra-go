@@ -13,7 +13,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -39,6 +38,7 @@ import com.eskerra.go.feature.todayhub.TodayHubUiState
 import com.eskerra.go.feature.todayhub.WorkspaceHeaderBar
 import com.eskerra.go.feature.todayhub.rememberHomeListState
 import com.eskerra.go.ui.DatedFolderLinks
+import com.eskerra.go.ui.DelayedProgressIndicator
 import java.time.LocalDate
 import kotlinx.coroutines.delay
 
@@ -181,7 +181,7 @@ fun InboxScreen(
                                 .padding(vertical = 16.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            CircularProgressIndicator()
+                            DelayedProgressIndicator()
                         }
                     }
                 }

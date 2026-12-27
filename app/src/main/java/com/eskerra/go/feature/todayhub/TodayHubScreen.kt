@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import com.eskerra.go.core.model.NoteId
 import com.eskerra.go.core.todayhub.TodayHubWeeks
 import com.eskerra.go.ui.DateNavigationBar
+import com.eskerra.go.ui.DelayedProgressIndicator
 import com.eskerra.go.ui.markdown.VaultLinkActions
 import com.eskerra.go.ui.markdown.VaultMarkdownRenderer
 import com.eskerra.go.ui.markdown.rememberVaultMarkdownRenderer
@@ -201,7 +202,7 @@ private fun InlineStatusMessage(spinner: Boolean, body: String, onRetry: (() -> 
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         if (spinner) {
-            CircularProgressIndicator(modifier = Modifier.padding(bottom = 12.dp))
+            DelayedProgressIndicator(Modifier.padding(bottom = 12.dp))
         }
         Text(
             text = body,

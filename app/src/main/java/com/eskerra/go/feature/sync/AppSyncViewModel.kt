@@ -202,7 +202,8 @@ class AppSyncViewModel(
 
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
-            _uiState.value = SyncUiState.Loading
+            // Keep showing what is known while GitHub is asked.
+            if (_uiState.value !is SyncUiState.Ready) _uiState.value = SyncUiState.Loading
             val summary = refreshRemoteSyncStatus(config)
             lastStatusSummary = summary
             emitReadyState(summary)
@@ -290,6 +291,11 @@ class AppSyncViewModel(
     }
 
     fun onEnteredApp() = coordinator.onEnteredApp()
+
+    /** A retry waiting on its backoff need not wait once the network is back. */
+    fun onNetworkAvailable() {
+        viewModelScope.launch { coordinator.onNetworkRestored() }
+    }
 
     fun onLeftApp() {
         viewModelScope.launch { coordinator.onLeftApp() }

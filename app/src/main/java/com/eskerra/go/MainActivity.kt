@@ -9,6 +9,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -21,8 +22,10 @@ import coil.disk.DiskCache
 import coil.memory.MemoryCache
 import com.eskerra.go.app.AppRoot
 import com.eskerra.go.app.InboxWrites
+import com.eskerra.go.app.LocalSyncObservers
 import com.eskerra.go.app.NotificationOpenState
 import com.eskerra.go.app.ShareIntake
+import com.eskerra.go.app.SyncObservers
 import com.eskerra.go.core.usecase.ClearRemoteSyncSettings
 import com.eskerra.go.core.usecase.CreateInboxNote
 import com.eskerra.go.core.usecase.DeleteInboxNotes
@@ -55,6 +58,7 @@ import com.eskerra.go.core.usecase.TouchVaultSearchPaths
 import com.eskerra.go.core.usecase.UpdateSyncToken
 import com.eskerra.go.core.usecase.WarmNote
 import com.eskerra.go.data.git.JGitWorkspaceRepository
+import com.eskerra.go.data.git.UnpushedNoteCounter
 import com.eskerra.go.data.links.OkHttpLinkPreviewRepository
 import com.eskerra.go.data.notes.FileInboxDoneRepository
 import com.eskerra.go.data.notes.FileInboxSnapshotStore
@@ -66,6 +70,7 @@ import com.eskerra.go.data.perf.ColdStartTrace
 import com.eskerra.go.data.perf.NoteNavTrace
 import com.eskerra.go.data.search.SqliteVaultSearchRepository
 import com.eskerra.go.data.share.OkHttpPageTitleFetcher
+import com.eskerra.go.data.sync.AndroidNetworkStatus
 import com.eskerra.go.data.sync.SyncRuntimeProvider
 import com.eskerra.go.data.todayhub.DataStoreActiveTodayHubStore
 import com.eskerra.go.data.todayhub.FileTodayHubSnapshotStore
@@ -241,89 +246,95 @@ class MainActivity : ComponentActivity() {
         )
 
         ColdStartTrace.markDiBuilt()
+        val syncObservers = SyncObservers(
+            AndroidNetworkStatus(applicationContext),
+            UnpushedNoteCounter()
+        )
         setContent {
-            AppRoot(
-                workspaceStore = workspaceStore,
-                bootCacheStore = bootCacheStore,
-                setupCompletion = setupCompletion,
-                filesDir = filesDir,
-                parsedMarkdownCache = parsedMarkdownCache,
-                linkPreviewRepository = linkPreviews,
-                loadInboxSummaries = loadInboxSummaries,
-                loadNoteForReading = loadNoteForReading,
-                notePrefetchScheduler = notePrefetchScheduler,
-                warmNote = warmNote,
-                createInboxNote = createInboxNote,
-                deleteInboxNotes = deleteInboxNotes,
-                inboxWrites = InboxWrites(snoozeInboxNotes, markInboxEntriesDone, moveInboxNotes),
-                loadEditableNote = loadEditableNote,
-                saveNote = saveNote,
-                setDatedNoteReadStatus = setDatedNoteReadStatus,
-                loadGitStatusSummary = loadGitStatusSummary,
-                loadTodayHub = loadTodayHub,
-                loadTodayHubRow = loadTodayHubRow,
-                activeTodayHubStore = activeTodayHubStore,
-                todayHubSnapshotStore = todayHubSnapshotStore,
-                loadSyncStatus = loadSyncStatus,
-                refreshRemoteSyncStatus = refreshRemoteSyncStatus,
-                buildSyncPreflight = buildSyncPreflight,
-                buildSafeSyncDiagnostic = buildSafeSyncDiagnostic,
-                syncStateRepository = syncRuntime.syncStateRepository,
-                vaultSyncScheduler = syncRuntime.vaultSyncScheduler,
-                loadRemoteSyncSettings = loadRemoteSyncSettings,
-                saveRemoteSyncSettings = saveRemoteSyncSettings,
-                updateSyncToken = updateSyncToken,
-                clearRemoteSyncSettings = clearRemoteSyncSettings,
-                testRemoteConnection = testRemoteConnection,
-                reconcileWorkspaceSyncBranch = reconcileWorkspaceSyncBranch,
-                reportWeeklyPerformance = buildWeeklyPerformanceReporting(applicationContext),
-                loadVaultSettings = loadVaultSettings,
-                saveVaultSettings = saveVaultSettings,
-                loadLocalSettings = loadLocalSettings,
-                saveLocalSettings = saveLocalSettings,
-                ensureDeviceInstanceId = ensureDeviceInstanceId,
-                syncBinaries = binariesComposition.syncBinaries,
-                loadDownloadedBinaries = binariesComposition.loadDownloadedBinaries,
-                searchVault = searchVault,
-                maintainVaultSearchIndex = maintainVaultSearchIndex,
-                repairVaultSearchIndex = repairVaultSearchIndex,
-                touchVaultSearchPaths = touchVaultSearchPaths,
-                shareIntake = ShareIntake(
-                    pendingShare = shareConsumer.pending.value,
-                    fetchSharedPageTitle = FetchSharedPageTitle(
-                        OkHttpPageTitleFetcher(okHttpClient)
+            CompositionLocalProvider(LocalSyncObservers provides syncObservers) {
+                AppRoot(
+                    workspaceStore = workspaceStore,
+                    bootCacheStore = bootCacheStore,
+                    setupCompletion = setupCompletion,
+                    filesDir = filesDir,
+                    parsedMarkdownCache = parsedMarkdownCache,
+                    linkPreviewRepository = linkPreviews,
+                    loadInboxSummaries = loadInboxSummaries,
+                    loadNoteForReading = loadNoteForReading,
+                    notePrefetchScheduler = notePrefetchScheduler,
+                    warmNote = warmNote,
+                    createInboxNote = createInboxNote,
+                    deleteInboxNotes = deleteInboxNotes,
+                    inboxWrites = InboxWrites(snoozeInboxNotes, markInboxEntriesDone, moveInboxNotes),
+                    loadEditableNote = loadEditableNote,
+                    saveNote = saveNote,
+                    setDatedNoteReadStatus = setDatedNoteReadStatus,
+                    loadGitStatusSummary = loadGitStatusSummary,
+                    loadTodayHub = loadTodayHub,
+                    loadTodayHubRow = loadTodayHubRow,
+                    activeTodayHubStore = activeTodayHubStore,
+                    todayHubSnapshotStore = todayHubSnapshotStore,
+                    loadSyncStatus = loadSyncStatus,
+                    refreshRemoteSyncStatus = refreshRemoteSyncStatus,
+                    buildSyncPreflight = buildSyncPreflight,
+                    buildSafeSyncDiagnostic = buildSafeSyncDiagnostic,
+                    syncStateRepository = syncRuntime.syncStateRepository,
+                    vaultSyncScheduler = syncRuntime.vaultSyncScheduler,
+                    loadRemoteSyncSettings = loadRemoteSyncSettings,
+                    saveRemoteSyncSettings = saveRemoteSyncSettings,
+                    updateSyncToken = updateSyncToken,
+                    clearRemoteSyncSettings = clearRemoteSyncSettings,
+                    testRemoteConnection = testRemoteConnection,
+                    reconcileWorkspaceSyncBranch = reconcileWorkspaceSyncBranch,
+                    reportWeeklyPerformance = buildWeeklyPerformanceReporting(applicationContext),
+                    loadVaultSettings = loadVaultSettings,
+                    saveVaultSettings = saveVaultSettings,
+                    loadLocalSettings = loadLocalSettings,
+                    saveLocalSettings = saveLocalSettings,
+                    ensureDeviceInstanceId = ensureDeviceInstanceId,
+                    syncBinaries = binariesComposition.syncBinaries,
+                    loadDownloadedBinaries = binariesComposition.loadDownloadedBinaries,
+                    searchVault = searchVault,
+                    maintainVaultSearchIndex = maintainVaultSearchIndex,
+                    repairVaultSearchIndex = repairVaultSearchIndex,
+                    touchVaultSearchPaths = touchVaultSearchPaths,
+                    shareIntake = ShareIntake(
+                        pendingShare = shareConsumer.pending.value,
+                        fetchSharedPageTitle = FetchSharedPageTitle(
+                            OkHttpPageTitleFetcher(okHttpClient)
+                        ),
+                        onShareHandled = shareConsumer::handled
                     ),
-                    onShareHandled = shareConsumer::handled
-                ),
-                notificationOpen = notificationOpen,
-                notificationsEnabled = notificationsEnabled,
-                onNotificationsEnabledChange = { value ->
-                    lifecycleScope.launch {
-                        PostSyncNotificationRefresh.setEnabled(syncRuntime, value).onSuccess {
-                            notificationsEnabled = value
-                            if (value && Build.VERSION.SDK_INT >= 33) {
-                                ActivityCompat.requestPermissions(
+                    notificationOpen = notificationOpen,
+                    notificationsEnabled = notificationsEnabled,
+                    onNotificationsEnabledChange = { value ->
+                        lifecycleScope.launch {
+                            PostSyncNotificationRefresh.setEnabled(syncRuntime, value).onSuccess {
+                                notificationsEnabled = value
+                                if (value && Build.VERSION.SDK_INT >= 33) {
+                                    ActivityCompat.requestPermissions(
+                                        this@MainActivity,
+                                        arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),
+                                        42
+                                    )
+                                }
+                            }.onFailure {
+                                Toast.makeText(
                                     this@MainActivity,
-                                    arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),
-                                    42
-                                )
+                                    "Could not update notifications",
+                                    Toast.LENGTH_SHORT
+                                ).show()
                             }
-                        }.onFailure {
-                            Toast.makeText(
-                                this@MainActivity,
-                                "Could not update notifications",
-                                Toast.LENGTH_SHORT
-                            ).show()
+                        }
+                    },
+                    onLaunchSettled = {
+                        if (keepSplashOnScreen) {
+                            ColdStartTrace.markSettled()
+                            keepSplashOnScreen = false
                         }
                     }
-                },
-                onLaunchSettled = {
-                    if (keepSplashOnScreen) {
-                        ColdStartTrace.markSettled()
-                        keepSplashOnScreen = false
-                    }
-                }
-            )
+                )
+            }
         }
     }
 
