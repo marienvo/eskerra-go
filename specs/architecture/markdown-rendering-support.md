@@ -19,12 +19,17 @@ here writes to the vault, and no view adds editing interaction.
 | `#tag` | Pill with the configured name and color | reader, Home |
 | Prices and `$total()` | Stickers in list items only | reader, Home |
 | Lone `http(s)` line | Link preview card | reader, Home |
+| Other bare `http(s)` URL | Short link: host and the start of the path (`github.com/someone/…`) | all vault views |
 | `layout: Visual index` / `Descriptive index` | Top-level lone wiki-link bullets become cards | reader only |
 
 In the reader, a blank line (or several) between two blocks shows as one line of white space, as high
 as a line in the editor. Blank lines inside a block (loose list items, callout and quote bodies) do not.
 
 Inbox detail is a deliberately limited renderer: no pills, previews or cards.
+
+A short link opens the whole URL, and copying all of it gives the whole URL. The host is never cut; a
+URL without a readable host, or with user info, shows in full. A URL written as a link's label and a
+URL in code stay as written.
 
 ## Settings
 

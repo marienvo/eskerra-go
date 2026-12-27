@@ -1,18 +1,23 @@
 package com.eskerra.go.ui.markdown
 
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.em
 import com.eskerra.go.core.markdown.EskerraElementTypes
+import com.eskerra.go.core.markdown.ShortUrl
+import com.eskerra.go.ui.selection.SELECTION_URL_TAG
 import com.mikepenz.markdown.annotator.AnnotatorSettings
 import com.mikepenz.markdown.annotator.DefaultAnnotatorSettings
 import com.mikepenz.markdown.annotator.buildMarkdownAnnotatedString
 import com.mikepenz.markdown.model.MarkdownAnnotator
 import com.mikepenz.markdown.model.markdownAnnotator
 import com.mikepenz.markdown.model.markdownAnnotatorConfig
+import org.intellij.markdown.MarkdownElementTypes
 import org.intellij.markdown.MarkdownTokenTypes
 import org.intellij.markdown.ast.ASTNode
 import org.intellij.markdown.flavours.gfm.GFMElementTypes
@@ -81,8 +86,30 @@ internal object EskerraInlineNodes {
             GFMTokenTypes.TILDE ->
                 if (parent != GFMElementTypes.STRIKETHROUGH) builder.append('~')
             MarkdownTokenTypes.HTML_TAG -> appendHtmlTag(builder, content, node)
+            MarkdownElementTypes.AUTOLINK, GFMTokenTypes.GFM_AUTOLINK ->
+                return appendBareUrl(builder, content, node, nested)
             else -> return false
         }
+        return true
+    }
+
+    /** A URL that is its own label is shown short; the link and a copy keep all of it. */
+    private fun appendBareUrl(
+        builder: AnnotatedString.Builder,
+        content: String,
+        node: ASTNode,
+        nested: AnnotatorSettings
+    ): Boolean {
+        val asWritten = generateSequence(node.parent) { it.parent }.any {
+            it.type == MarkdownElementTypes.LINK_TEXT || it.type == MarkdownElementTypes.CODE_SPAN
+        }
+        if (asWritten) return false
+        val url = content.substring(node.startOffset, node.endOffset).removeSurrounding("<", ">")
+        val label = ShortUrl.of(url)
+        if (label == url) return false
+        builder.pushStringAnnotation(SELECTION_URL_TAG, url)
+        builder.withLink(LinkAnnotation.Url(url, nested.linkTextSpanStyle)) { append(label) }
+        builder.pop()
         return true
     }
 
