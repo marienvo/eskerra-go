@@ -3,11 +3,9 @@ package com.eskerra.go.app
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.navigation.NavHostController
-import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import androidx.navigation.navArgument
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.eskerra.go.core.model.NoteId
 import org.junit.Assert.assertEquals
@@ -32,15 +30,6 @@ class RouteArgumentTest {
             composable("start") { }
             composable(AppRoute.NOTE_PATTERN) { }
             composable(AppRoute.EDITOR_PATTERN) { }
-            composable(
-                AppRoute.SEARCH_PATTERN,
-                listOf(
-                    navArgument(AppRoute.SEARCH_QUERY_ARG) {
-                        type = NavType.StringType
-                        defaultValue = ""
-                    }
-                )
-            ) { }
         }
     }
 
@@ -60,14 +49,6 @@ class RouteArgumentTest {
             assertEquals(id, AppRoute.noteIdOf(note))
             val editor = argumentAt(AppRoute.editor(id), AppRoute.EDITOR_ARG)
             assertEquals(id, AppRoute.noteIdOf(editor))
-        }
-    }
-
-    @Test
-    fun searchGetsTheTextThatWasTyped() {
-        showRoutes()
-        names.forEach { query ->
-            assertEquals(query, argumentAt(AppRoute.search(query), AppRoute.SEARCH_QUERY_ARG))
         }
     }
 }

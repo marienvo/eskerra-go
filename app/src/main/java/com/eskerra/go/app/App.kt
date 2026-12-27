@@ -215,6 +215,7 @@ fun App(
         shareIntake = shareIntake
     )
     val onInbox = currentRoute == AppRoute.INBOX || currentRoute == null
+    val boards = rememberBoards(currentConfig, filesDir, launchSettled, inboxRefreshSignal)
     val pullRefreshing by appSyncViewModel.pullRefreshing.collectAsState()
     val onSelectHub: (NoteId) -> Unit = { selected ->
         val activeHubId = (todayHubState as? TodayHubUiState.Content)?.activeHubId
@@ -230,12 +231,12 @@ fun App(
         syncIndicator = syncIndicator,
         shellInput = shellInputState.presentation,
         onMenuClick = { menuOpen = true },
-        onBack = if (AppRoute.isNoteReaderRoute(currentRoute)) {
+        onBack = if (AppRoute.hasBackButton(currentRoute)) {
             { navController.popBackStack() }
         } else {
             null
         },
-        onWorkspaceSwitch = if (onInbox && todayHubState.canSwitchHub()) {
+        onWorkspaceSwitch = if (onInbox && canSwitchWorkspace(todayHubState, boards)) {
             { hubPickerVisible = true }
         } else {
             null
@@ -323,22 +324,17 @@ fun App(
     AppHubPicker(
         visible = hubPickerVisible,
         state = todayHubState,
+        boards = boards,
         onSelectHub = onSelectHub,
+        onOpenBoard = { navController.navigate(AppRoute.board(it)) },
         onDismiss = { hubPickerVisible = false }
     )
 
     if (menuOpen) {
-        AppMenuSheet(
-            items = buildMenuEntries(),
+        AppMenu(
             syncIndicator = syncIndicator,
-            onDismiss = { menuOpen = false },
-            onItemClick = { id ->
-                when (id) {
-                    MENU_SYNC_STATUS -> navController.navigate(AppRoute.SYNC)
-                    MENU_SYNC_SETTINGS -> navController.navigate(AppRoute.SYNC_SETTINGS)
-                    MENU_REMINDER_SETTINGS -> navController.navigate(AppRoute.REMINDER_SETTINGS)
-                }
-            }
+            navigate = { navController.navigate(it) },
+            onDismiss = { menuOpen = false }
         )
     }
 }

@@ -52,3 +52,22 @@ internal fun AppMenuSheet(
         )
     }
 }
+
+/** The app menu: each item leads to a screen. */
+@Composable
+internal fun AppMenu(
+    syncIndicator: ShellSyncIndicatorState?,
+    navigate: (String) -> Unit,
+    onDismiss: () -> Unit
+) = AppMenuSheet(
+    items = buildMenuEntries(),
+    syncIndicator = syncIndicator,
+    onDismiss = onDismiss,
+    onItemClick = { id ->
+        when (id) {
+            MENU_SYNC_STATUS -> navigate(AppRoute.SYNC)
+            MENU_SYNC_SETTINGS -> navigate(AppRoute.SYNC_SETTINGS)
+            MENU_REMINDER_SETTINGS -> navigate(AppRoute.REMINDER_SETTINGS)
+        }
+    }
+)

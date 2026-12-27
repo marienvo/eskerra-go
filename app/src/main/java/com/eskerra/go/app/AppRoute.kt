@@ -1,5 +1,6 @@
 package com.eskerra.go.app
 
+import com.eskerra.go.core.board.BoardRef
 import com.eskerra.go.core.model.NoteId
 
 enum class NoteOpenSource(val routeValue: String) {
@@ -17,13 +18,6 @@ object AppRoute {
 
     const val INBOX = "inbox"
     const val SEARCH = "search"
-    const val SEARCH_QUERY_ARG = "q"
-
-    /**
-     * Search destination with an optional pre-filled query. The `q` argument defaults to empty, so
-     * navigating to the bare [SEARCH] string still matches this pattern (menu/inbox entry points).
-     */
-    const val SEARCH_PATTERN = "search?$SEARCH_QUERY_ARG={$SEARCH_QUERY_ARG}"
     const val SYNC = "sync"
     const val SYNC_SETTINGS = "sync-settings"
     const val REMINDER_SETTINGS = "reminder-settings"
@@ -35,6 +29,12 @@ object AppRoute {
 
     const val EDITOR_ARG = "noteId"
     const val EDITOR_PATTERN = "editor/{$EDITOR_ARG}"
+
+    const val BOARD_ARG = "directory"
+    const val BOARD_PATTERN = "board/{$BOARD_ARG}"
+
+    /** Builds a concrete Board route. Navigation itself decodes the argument again. */
+    fun board(ref: BoardRef): String = "board/${NoteRouteCodec.encode(ref.directory)}"
 
     /** Builds a concrete note route, encoding the id for safe use in a URL path. */
     fun note(id: NoteId, source: NoteOpenSource = NoteOpenSource.IN_APP): String {
@@ -51,25 +51,14 @@ object AppRoute {
     /** Builds a concrete editor route, encoding the id for safe use in a URL path. */
     fun editor(id: NoteId): String = "editor/${NoteRouteCodec.encode(id.value)}"
 
-    /** Builds a search route pre-filled with [query], encoding it for safe use in the URL. */
-    fun search(query: String): String = "search?$SEARCH_QUERY_ARG=${NoteRouteCodec.encode(query)}"
-
     /** The note a route argument names; Navigation has already decoded it. */
     fun noteIdOf(argument: String): NoteId = NoteId(argument)
 
     fun isNotificationNoteSource(raw: String?): Boolean =
         raw == NoteOpenSource.NOTIFICATION.routeValue
 
-    /** Whether [route] is the vault search destination (graph pattern or concrete query route). */
-    internal fun isSearchRoute(route: String?): Boolean {
-        if (route == null) {
-            return false
-        }
-        if (route == SEARCH || route == SEARCH_PATTERN) {
-            return true
-        }
-        return route.startsWith("$SEARCH?$SEARCH_QUERY_ARG=")
-    }
+    /** Whether [route] is the vault search destination. */
+    internal fun isSearchRoute(route: String?): Boolean = route == SEARCH
 
     /** Whether [route] is a concrete note-reader destination (not the nav graph pattern). */
     internal fun isConcreteNoteRoute(route: String?): Boolean {
@@ -85,4 +74,8 @@ object AppRoute {
      */
     internal fun isNoteReaderRoute(route: String?): Boolean =
         route == NOTE_PATTERN || isConcreteNoteRoute(route)
+
+    /** Whether the shell shows its Back button on [route]. */
+    internal fun hasBackButton(route: String?): Boolean =
+        isNoteReaderRoute(route) || route == BOARD_PATTERN
 }

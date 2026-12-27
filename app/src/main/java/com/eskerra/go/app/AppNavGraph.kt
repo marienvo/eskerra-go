@@ -140,19 +140,10 @@ internal fun NavGraphBuilder.homeGraph(ctx: AppNavGraphContext) {
 }
 
 internal fun NavGraphBuilder.sharedDestinations(ctx: AppNavGraphContext) {
-    opaqueComposable(
-        route = AppRoute.SEARCH_PATTERN,
-        arguments = listOf(
-            navArgument(AppRoute.SEARCH_QUERY_ARG) {
-                type = NavType.StringType
-                defaultValue = ""
-            }
-        )
-    ) { entry ->
+    opaqueComposable(AppRoute.SEARCH) {
         AppSearchRoute(
             noteOpener = ctx.noteOpener,
-            searchViewModel = ctx.searchViewModel,
-            entry = entry
+            searchViewModel = ctx.searchViewModel
         )
     }
 
@@ -264,6 +255,8 @@ internal fun NavGraphBuilder.sharedDestinations(ctx: AppNavGraphContext) {
     }
 
     noteReaderGraph(ctx)
+
+    boardDestination(ctx)
 
     opaqueComposable(
         route = AppRoute.EDITOR_PATTERN,

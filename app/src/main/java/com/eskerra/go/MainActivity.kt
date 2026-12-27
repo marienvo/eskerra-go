@@ -22,6 +22,7 @@ import coil.disk.DiskCache
 import coil.memory.MemoryCache
 import com.eskerra.go.app.AppRoot
 import com.eskerra.go.app.InboxWrites
+import com.eskerra.go.app.LocalBoardUseCases
 import com.eskerra.go.app.LocalSyncObservers
 import com.eskerra.go.app.NotificationOpenState
 import com.eskerra.go.app.ShareIntake
@@ -245,13 +246,17 @@ class MainActivity : ComponentActivity() {
             cacheDirectory = { File(cacheDir, "link-previews") }
         )
 
+        val boardUseCases = buildBoardUseCases(noteRegistryCache)
         ColdStartTrace.markDiBuilt()
         val syncObservers = SyncObservers(
             AndroidNetworkStatus(applicationContext),
             UnpushedNoteCounter()
         )
         setContent {
-            CompositionLocalProvider(LocalSyncObservers provides syncObservers) {
+            CompositionLocalProvider(
+                LocalSyncObservers provides syncObservers,
+                LocalBoardUseCases provides boardUseCases
+            ) {
                 AppRoot(
                     workspaceStore = workspaceStore,
                     bootCacheStore = bootCacheStore,
