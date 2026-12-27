@@ -5,8 +5,8 @@ import com.eskerra.go.core.model.NoteId
 import com.eskerra.go.core.repository.ParsedMarkdownCachePort
 
 /**
- * Collection of prefetch candidates from the Today Hub's currently visible content: the intro
- * markdown and the loaded week row's column bodies. Document order — there is no scroll-viewport
+ * Collection of prefetch candidates from the Today Hub's currently visible content: the
+ * loaded week row's column bodies. Document order — there is no scroll-viewport
  * concept for the home screen, and it does not need one: home prefetch always runs at the lowest
  * priority anyway, since [com.eskerra.go.core.usecase.NotePrefetchScheduler.submit] from any open
  * note immediately supersedes it.
@@ -23,14 +23,6 @@ object TodayHubPrefetchTargets {
         parsedMarkdownCache: ParsedMarkdownCachePort
     ): List<NoteId> {
         val ids = LinkedHashSet<NoteId>()
-
-        // Mirrors TodayHubScreen's own `introMarkdown.isNotBlank()` guard: an empty intro is never
-        // rendered, so there is nothing to prefetch links from.
-        if (state.introMarkdown.isNotBlank()) {
-            val introPrepared = parsedMarkdownCache.get(state.introMarkdown)
-            PreparedMarkdownLinks.resolve(introPrepared, state.activeHubId, state.registry)
-                .targets.forEach { ids.add(it.noteId) }
-        }
 
         val row = state.row
         if (row != null) {

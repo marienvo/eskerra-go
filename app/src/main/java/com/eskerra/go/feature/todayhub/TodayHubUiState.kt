@@ -21,7 +21,6 @@ sealed interface TodayHubUiState {
         val hubs: List<TodayHubRef>,
         val activeHubId: NoteId,
         val folderLabel: String,
-        val introMarkdown: String,
         val registry: NoteRegistry,
         /** One header per column: index 0 is the long week-start date, the rest are configured names. */
         val columnHeaders: List<String>,
@@ -36,8 +35,7 @@ sealed interface TodayHubUiState {
         /** True when a slow (>200 ms) row fetch is in flight (spec §11.4). */
         val rowLoading: Boolean,
         val datedLinks: List<TodayHubDatedLink> = emptyList(),
-        /** [introMarkdown] and the columns of [row], ready to paint. */
-        val intro: HubMarkdown = HubMarkdown.EMPTY,
+        /** The columns of [row], ready to paint. */
         val columns: List<HubMarkdown> = emptyList()
     ) : TodayHubUiState {
         val showHubPicker: Boolean get() = hubs.size > 1

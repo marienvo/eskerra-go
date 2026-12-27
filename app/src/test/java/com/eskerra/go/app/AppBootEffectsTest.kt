@@ -86,7 +86,6 @@ class AppBootEffectsTest {
         hubs = emptyList(),
         activeHubId = NoteId("Today.md"),
         folderLabel = "",
-        introMarkdown = "",
         registry = NoteRegistry.fromNotes(emptyList()),
         columnHeaders = emptyList(),
         selectedWeekStem = "2026-W01",

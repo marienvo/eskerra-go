@@ -34,11 +34,6 @@ abstract class NoteflowPerfTest {
     protected fun hubViewModel(activity: MainActivity): TodayHubViewModel =
         ViewModelProvider(activity)["today-hub:", TodayHubViewModel::class.java]
 
-    protected fun click(description: String) {
-        val node = clickableWithDescription(description)
-        check(node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) { "Click was refused" }
-    }
-
     protected fun withApp(block: (MainActivity) -> Unit) {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             lateinit var activity: MainActivity
@@ -51,8 +46,15 @@ abstract class NoteflowPerfTest {
     protected fun clickableWithDescription(description: String): AccessibilityNodeInfo =
         node("'$description'") { it.contentDescription?.toString() == description }
 
-    protected fun isOnScreen(description: String): Boolean =
-        findNode { it.contentDescription?.toString() == description } != null
+    /** A row or line that shows [text]; Compose puts the text on a child of what is clickable. */
+    protected fun clickableWithText(text: String): AccessibilityNodeInfo =
+        node("clickable '$text'") { it.isClickable && !it.isEditable && it.says(text) }
+
+    protected fun isOnScreen(text: String): Boolean =
+        findNode { it.text?.toString() == text } != null
+
+    private fun AccessibilityNodeInfo.says(wanted: String): Boolean = text?.toString() == wanted ||
+        (0 until childCount).any { getChild(it)?.says(wanted) == true }
 
     /** Waits for the first node that [matches]; [what] names it in the failure. */
     protected fun node(

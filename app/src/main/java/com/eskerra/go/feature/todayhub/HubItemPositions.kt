@@ -10,7 +10,7 @@ internal fun columnTextName(weekStem: String, column: Int): String = "$weekStem-
 internal fun hubTextKey(name: String, index: Int): String = "hub-text-$name-$index"
 
 /**
- * How many items the hub has and where one sits among them: a top spacer, the intro, the week
+ * How many items the hub has and where one sits among them: a top spacer, the week
  * bar, per column a header and its blocks, and a bottom spacer.
  */
 internal data class HubItemPositions(val count: Int, val index: Int, val key: String) {
@@ -20,7 +20,7 @@ internal data class HubItemPositions(val count: Int, val index: Int, val key: St
             state: TodayHubUiState.Content,
             location: WeekLineLocator.Location?
         ): HubItemPositions {
-            val week = 1 + state.intro.blocks.size
+            val week = 1
             val sizes = List(state.columnHeaders.size) {
                 state.columns.getOrNull(it)?.blocks?.size ?: 0
             }

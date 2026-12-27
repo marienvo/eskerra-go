@@ -10,7 +10,6 @@ data class TodayHubSnapshot(
     val hubs: List<TodayHubRef>,
     val activeHubId: NoteId,
     val settings: TodayHubFrontmatter.Settings,
-    val introMarkdown: String,
     val availableWeekStems: List<String>,
     val selectedWeekStem: String,
     val row: TodayHubRow?,

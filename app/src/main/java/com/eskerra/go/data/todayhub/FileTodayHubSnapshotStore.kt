@@ -99,9 +99,7 @@ internal object TodayHubSnapshotCodec {
         append(escape(snapshot.activeHubId.value))
         append("\",\"settings\":")
         append(encodeSettings(snapshot.settings))
-        append(",\"introMarkdown\":\"")
-        append(escape(snapshot.introMarkdown))
-        append("\",\"availableWeekStems\":")
+        append(",\"availableWeekStems\":")
         append(encodeStringArray(snapshot.availableWeekStems))
         append(",\"selectedWeekStem\":\"")
         append(escape(snapshot.selectedWeekStem))
@@ -133,7 +131,6 @@ internal object TodayHubSnapshotCodec {
             },
             activeHubId = NoteId(readQuotedValue(raw, "activeHubId")),
             settings = parseSettings(readObject(raw, "settings")),
-            introMarkdown = readQuotedValue(raw, "introMarkdown"),
             availableWeekStems = readStringArray(raw, "availableWeekStems"),
             selectedWeekStem = readQuotedValue(raw, "selectedWeekStem"),
             row = readNullableObject(raw, "row")?.let(::parseRow),

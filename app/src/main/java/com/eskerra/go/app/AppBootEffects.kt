@@ -9,6 +9,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ProcessLifecycleOwner
+import com.eskerra.go.core.model.NoteId
 import com.eskerra.go.core.model.WorkspaceConfig
 import com.eskerra.go.core.usecase.NotePrefetchScheduler
 import com.eskerra.go.core.usecase.ReconcileWorkspaceSyncBranch
@@ -36,6 +37,7 @@ internal fun AppBootEffects(
     launchSettled: Boolean,
     todayHubUiState: TodayHubUiState?,
     notePrefetchScheduler: NotePrefetchScheduler,
+    homePreviewNotes: List<NoteId>,
     reconcileWorkspaceSyncBranch: ReconcileWorkspaceSyncBranch,
     appSyncViewModel: AppSyncViewModel,
     reportWeeklyPerformance: ReportWeeklyPerformance,
@@ -94,15 +96,20 @@ internal fun AppBootEffects(
     // content itself, so a week/hub change resubmits with the newly-visible links.
     val todayHubContent = todayHubUiState as? TodayHubUiState.Content
     val parsedMarkdownCache = LocalParsedMarkdownCache.current
-    LaunchedEffect(launchSettled, todayHubContent) {
+    LaunchedEffect(launchSettled, todayHubContent, homePreviewNotes) {
         if (!shouldSubmitHomePrefetch(launchSettled, todayHubContent) || todayHubContent == null) {
             return@LaunchedEffect
         }
         withFrameNanos { }
         delay(HOME_PREFETCH_DELAY_MS)
         // Off the main thread: a week with hundreds of links takes many frames to look up.
+        // One batch, as a second submit would replace it. The inbox rows go first.
         val targets = withContext(Dispatchers.Default) {
-            TodayHubPrefetchTargets.resolve(todayHubContent, parsedMarkdownCache)
+            (
+                homePreviewNotes +
+                    TodayHubPrefetchTargets.resolve(todayHubContent, parsedMarkdownCache)
+                )
+                .distinct()
         }
         NoteNavTrace.log(
             "prefetch.submit",

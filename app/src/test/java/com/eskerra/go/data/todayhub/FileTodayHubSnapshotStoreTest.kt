@@ -32,7 +32,6 @@ class FileTodayHubSnapshotStoreTest {
         hubs = listOf(TodayHubRef(NoteId("Daily/Today.md"), "Daily")),
         activeHubId = NoteId("Daily/Today.md"),
         settings = TodayHubFrontmatter.Settings(columns = listOf("Tasks")),
-        introMarkdown = "Intro",
         availableWeekStems = listOf("2026-04-06"),
         selectedWeekStem = "2026-04-06",
         row = TodayHubRow(

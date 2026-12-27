@@ -23,7 +23,8 @@ name the active one in a title that stays put while the content scrolls.
   current week and a Board scrolls to the top.
 - With two or more workspaces the title has a ▾ that lists them, noteflows first, and a horizontal
   swipe over the title goes to the next or previous one, stopping at both ends. Switching from a
-  note leads to Home.
+  note leads to Home. On the inbox page, switching to another noteflow stays there and shows its
+  inbox from the top; a Board, and the name of the current noteflow, lead to Home.
 - In the editor each of these is a way out, so with unsaved text it asks what
   [Back](#leaving-the-editor) asks.
 - Title, Back and edge fades belong to the screen and are drawn with it (`ShellScreen`), so opening
@@ -46,9 +47,15 @@ keeps its text.
 Each screen has one job: Home is for reading the week, the inbox is for working through what came
 in.
 
-- A noteflow's Home starts with one **Inbox** line, then the dated folders and the week. The line
-  shows how many rows the inbox holds, is muted without a number when there are none, and keeps its
-  height whatever it shows. While the inbox is not read yet it shows no number.
+- A noteflow's Home starts with the **Inbox**, then the week. The Inbox line shows how many rows
+  the inbox holds, is muted without a number when there are none, and keeps its height whatever it
+  shows. While the inbox is not read yet it shows no number and no rows.
+- Under the line are at most three rows, for looking at: due reminders first (latest due first),
+  then notes and unread dated notes (newest first), then actions and rows without a time. Reminders
+  take at most two places while there is anything else. A row shows the age dot, the title on one
+  line, the date and the kind. A tap opens what it is about, and Back returns to Home. Nothing is
+  selected here. A row that arrives while the week is scrolled into view does not move it.
+- Home shows no dated-folder links and no `.flow` links.
 - The line opens the inbox page. It has Back, the menu, the compose pill and pull to sync. It has
   the workspace title like any other screen; its own name is a heading above the rows, where Home
   has the line that leads to it.
@@ -105,7 +112,7 @@ At rest the compose pill only writes a note. Search has its own round button bes
 
 ## Selecting text → new inbox note
 
-Text in the note reader (title and body) and the Today Hub texts on Home (intro and week columns) is selectable by long-press. Controls are not: inbox rows, navigation, headers, index and link cards.
+Text in the note reader (title and body) and the week columns on Home is selectable by long-press. Controls are not: inbox rows, navigation, headers, index and link cards.
 
 The selection menu offers **New inbox note** (not while a Board is active), Copy and Select all. New inbox note puts the selection in the compose pill and **never saves by itself**; the clipboard is left as it was.
 

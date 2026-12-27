@@ -151,7 +151,9 @@ class StaleUiAfterRecreateTest {
     private companion object {
         const val TESTBED_PACKAGE = "com.eskerra.go.lab.testbed"
         const val NOTE_PATH = "Daily/2026-01-01.md"
-        const val UNFINISHED = "Daily, unfinished"
+
+        /** The kind icon of the unread note's inbox row. */
+        const val UNFINISHED = "Dated note"
         const val MARK_READ = "Mark as read"
         const val SETTLE_MS = 5_000L
     }
