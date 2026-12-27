@@ -150,8 +150,11 @@ fun Modifier.shellEdgeScrimOverlay(): Modifier {
     val topMidStop = (statusBarTop + ShellChromeCenterFromStatusBar + TitleBelowCenter) / topHeight
     val bottomHeight = navigationBarBottom + ShellBottomScrimExtra
     val topScrimController = LocalShellTopScrim.current
+    val cover = LocalShellChromeCover.current
     return drawWithContent {
         drawContent()
+        // A screen that covers the chrome brings solid bars of its own.
+        if (cover.covered) return@drawWithContent
         val topHeightPx = topHeight.toPx()
         val revealedPx = topScrimController.revealedPx(topHeightPx)
         translate(top = topScrimTranslationPx(revealedPx, topHeightPx)) {

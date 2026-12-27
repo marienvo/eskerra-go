@@ -53,10 +53,10 @@ fun AppShell(
     )
     val topScrimController = remember { ShellTopScrimController() }
 
-    val titleController = remember { ShellTitleController() }
+    val cover = remember { ShellChromeCover() }
 
     CompositionLocalProvider(
-        LocalShellTitleController provides titleController,
+        LocalShellChromeCover provides cover,
         LocalShellChromeInsets provides chromeInsets,
         LocalShellTopScrim provides topScrimController
     ) {
@@ -67,7 +67,7 @@ fun AppShell(
                     .shellEdgeScrimOverlay()
             )
 
-            if (title != null && !titleController.covered) {
+            if (title != null && !cover.covered) {
                 ShellWorkspaceTitle(
                     title = title,
                     modifier = Modifier
@@ -77,7 +77,7 @@ fun AppShell(
                 )
             }
 
-            if (onBack != null) {
+            if (onBack != null && !cover.covered) {
                 ShellChromeButton(
                     onClick = onBack,
                     modifier = Modifier
@@ -89,47 +89,49 @@ fun AppShell(
                 }
             }
 
-            Row(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .statusBarsPadding()
-                    .padding(
-                        start = 16.dp,
-                        end = 16.dp,
-                        top = ShellChromeButtonTop,
-                        bottom = 16.dp
-                    ),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                val dot = syncIndicator?.situation?.dot ?: SyncDot.None
-                BadgedBox(
-                    badge = {
-                        if (dot != SyncDot.None) {
-                            Badge(
-                                containerColor = if (dot == SyncDot.Red) {
-                                    EskerraChromeTokens.SyncActionRequired
-                                } else {
-                                    EskerraChromeTokens.SyncUncertain
+            if (!cover.covered) {
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .statusBarsPadding()
+                        .padding(
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = ShellChromeButtonTop,
+                            bottom = 16.dp
+                        ),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val dot = syncIndicator?.situation?.dot ?: SyncDot.None
+                    BadgedBox(
+                        badge = {
+                            if (dot != SyncDot.None) {
+                                Badge(
+                                    containerColor = if (dot == SyncDot.Red) {
+                                        EskerraChromeTokens.SyncActionRequired
+                                    } else {
+                                        EskerraChromeTokens.SyncUncertain
+                                    }
+                                )
+                            }
+                        }
+                    ) {
+                        ShellChromeButton(onClick = onMenuClick) {
+                            Icon(
+                                Icons.Filled.Menu,
+                                contentDescription = when (dot) {
+                                    SyncDot.None -> "Menu"
+                                    SyncDot.Yellow -> "Menu, not in sync"
+                                    SyncDot.Red -> "Menu, sync needs attention"
                                 }
                             )
                         }
                     }
-                ) {
-                    ShellChromeButton(onClick = onMenuClick) {
-                        Icon(
-                            Icons.Filled.Menu,
-                            contentDescription = when (dot) {
-                                SyncDot.None -> "Menu"
-                                SyncDot.Yellow -> "Menu, not in sync"
-                                SyncDot.Red -> "Menu, sync needs attention"
-                            }
-                        )
-                    }
                 }
             }
 
-            if (shellInput?.visible == true) {
+            if (shellInput?.visible == true && !cover.covered) {
                 ShellNewNoteInput(
                     searchMode = shellInput.searchMode,
                     onSearchModeChange = shellInput.onSearchModeChange,

@@ -1,5 +1,6 @@
 package com.eskerra.go.feature.inbox
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -7,10 +8,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -18,7 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.eskerra.go.app.HideShellTitle
+import com.eskerra.go.app.HideShellChrome
 import com.eskerra.go.app.LocalShellChromeInsets
 import com.eskerra.go.app.ShellPullToRefresh
 import com.eskerra.go.app.ShellTopScrimReveal
@@ -30,11 +29,8 @@ import com.eskerra.go.feature.todayhub.workspaceHeaderTopPadding
 import com.eskerra.go.ui.DelayedProgressIndicator
 import java.time.LocalDate
 
-/** Fixed height for the shared top row so switching in/out of selection never shifts the list. */
-internal val InboxTopBarHeight = 56.dp
-
 /**
- * Stateless inbox page: the list, its empty and error states, and the selection bar.
+ * Stateless inbox page: the list, its empty and error states, and the selection bars.
  * Receives UI state and callbacks only; it knows nothing about where data comes from.
  */
 @Composable
@@ -57,124 +53,64 @@ fun InboxScreen(
     doneActions: InboxDoneActions = InboxDoneActions(),
     modifier: Modifier = Modifier
 ) {
-    val selectedCount = selectedNoteIds.size + done.selected.size
-    val hasSelection = selectedCount > 0
+    val shown = (state as? InboxUiState.Content)?.entries.orEmpty()
+    val selection = InboxSelection(shown, selectedNoteIds, done.selected)
     val busy = isDeleting || done.isMarking
+    val error = deleteError ?: done.error
     val listState = rememberLazyListState()
     val chrome = LocalShellChromeInsets.current
     val headerTopPadding = workspaceHeaderTopPadding()
+    val clear = {
+        onClearSelection()
+        doneActions.onClear()
+    }
 
     ShellTopScrimReveal { listState.scrolledFromTopPx() }
 
-    if (hasSelection) HideShellTitle()
+    if (selection.isActive) HideShellChrome()
+    BackHandler(enabled = selection.isActive) { if (!busy) clear() }
 
-    ShellPullToRefresh(isSyncing, onPullToRefreshSync, modifier) {
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize(),
-            // No side padding: row dividers run edge to edge, each item insets its own content.
-            contentPadding = PaddingValues(top = headerTopPadding, bottom = chrome.bottom)
-        ) {
-            controlItem {
-                if (hasSelection) {
-                    InboxSelectionBar(
-                        selectedCount = selectedCount,
-                        isBusy = busy,
-                        canRemove = done.selected.isEmpty(),
-                        canMarkDone = selectedNoteIds.isEmpty(),
-                        onClearSelection = {
-                            onClearSelection()
-                            doneActions.onClear()
-                        },
-                        onDeleteSelected = onDeleteSelected,
-                        onSnoozeSelected = onSnoozeSelected,
-                        moveTargets = moveTargets,
-                        onMoveSelected = onMoveSelected,
-                        onMarkDone = {
-                            doneActions.onMarkDone(
-                                (state as? InboxUiState.Content)?.entries.orEmpty()
-                            )
-                        }
-                    )
-                } else {
-                    WorkspaceHeaderSpace()
+    Box(modifier.fillMaxSize()) {
+        ShellPullToRefresh(isSyncing, onPullToRefreshSync) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                // No side padding: a row's highlight runs edge to edge, each item insets itself.
+                contentPadding = PaddingValues(top = headerTopPadding, bottom = chrome.bottom)
+            ) {
+                // Also while selecting: the rows must not move under the finger.
+                item { WorkspaceHeaderSpace() }
+                if (error != null && !selection.isActive) {
+                    item { InboxError(error) }
                 }
-            }
-
-            (deleteError ?: done.error)?.let { message ->
-                controlItem {
-                    Text(
-                        text = message,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 8.dp)
-                    )
-                }
-            }
-
-            when (state) {
-                InboxUiState.Loading -> {
-                    controlItem {
+                when (state) {
+                    InboxUiState.Loading -> item {
                         Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 16.dp),
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             DelayedProgressIndicator()
                         }
                     }
-                }
-                is InboxUiState.Error -> {
-                    controlItem {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 16.dp, horizontal = 16.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text(
-                                text = state.message,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Button(
-                                onClick = onRetry,
-                                modifier = Modifier.padding(top = 12.dp)
-                            ) {
-                                Text("Retry")
-                            }
-                        }
-                    }
-                }
-                InboxUiState.Empty -> {
-                    controlItem {
+                    is InboxUiState.Error -> item { InboxLoadFailed(state.message, onRetry) }
+                    InboxUiState.Empty -> item {
                         Text(
                             text = "No inbox notes yet. Tap + to add one.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 4.dp, bottom = 12.dp, start = 16.dp, end = 16.dp)
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
                         )
                     }
-                }
-                is InboxUiState.Content -> {
-                    controlItems(state.entries) { entry ->
-                        val id = entry.noteId
+                    is InboxUiState.Content -> items(state.entries) { entry ->
                         InboxRow(
                             entry = entry,
-                            isSelected = if (entry is InboxEntry.Note) {
-                                id in selectedNoteIds
-                            } else {
-                                entry.key in done.selected
-                            },
+                            isSelected = selection.isSelected(entry),
                             enabled = !busy,
-                            onTileClick = {
+                            selecting = selection.isActive,
+                            selectable = selection.canSelect(entry),
+                            onToggle = {
                                 if (entry is InboxEntry.Note) {
-                                    onAvatarClick(id)
+                                    onAvatarClick(entry.noteId)
                                 } else {
                                     doneActions.onToggle(entry.key)
                                 }
@@ -185,12 +121,52 @@ fun InboxScreen(
                 }
             }
         }
+        if (selection.isActive) {
+            InboxSelectionTopBar(
+                selectedCount = selection.count,
+                enabled = !busy,
+                onClose = clear,
+                modifier = Modifier.align(Alignment.TopCenter)
+            )
+            InboxSelectionActionBar(
+                selectedCount = selection.count,
+                holdsNotes = selection.holdsNotes,
+                isBusy = busy,
+                error = error,
+                onDelete = onDeleteSelected,
+                onSnooze = onSnoozeSelected,
+                moveTargets = moveTargets,
+                onMove = onMoveSelected,
+                onMarkDone = { doneActions.onMarkDone(shown) },
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
+        }
     }
 }
 
-private fun LazyListScope.controlItem(content: @Composable () -> Unit) = item {
-    DisableSelection(content)
+@Composable
+private fun InboxError(message: String) {
+    Text(
+        text = message,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+    )
 }
 
-private fun <T> LazyListScope.controlItems(list: List<T>, content: @Composable (T) -> Unit) =
-    items(list) { DisableSelection { content(it) } }
+@Composable
+private fun InboxLoadFailed(message: String, onRetry: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = message,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Button(onClick = onRetry, modifier = Modifier.padding(top = 12.dp)) {
+            Text("Retry")
+        }
+    }
+}

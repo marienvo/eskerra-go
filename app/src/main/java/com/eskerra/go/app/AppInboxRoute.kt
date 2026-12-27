@@ -4,6 +4,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.navigation.NavBackStackEntry
 import com.eskerra.go.core.inbox.InboxEntry
 import com.eskerra.go.core.todayhub.TodayHubDiscovery
@@ -27,6 +30,15 @@ internal fun AppInboxRoute(ctx: AppNavGraphContext, entry: NavBackStackEntry) {
 
     LaunchedEffect(inboxState) {
         if (inboxState !is InboxUiState.Loading) ctx.onStartSurfaceReady()
+    }
+
+    var handledShare by remember { mutableIntStateOf(ctx.homeSignals.shareArrived) }
+    LaunchedEffect(ctx.homeSignals.shareArrived) {
+        if (ctx.homeSignals.shareArrived != handledShare) {
+            handledShare = ctx.homeSignals.shareArrived
+            host.inbox.clearSelection()
+            host.done.clear()
+        }
     }
 
     InboxScreen(

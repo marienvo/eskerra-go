@@ -218,7 +218,8 @@ fun App(
         navController = navController,
         shareIntake = shareIntake,
         workspace = workspace,
-        active = active
+        active = active,
+        signals = homeSignals
     )
     val boards = rememberBoards(currentConfig, filesDir, launchSettled, inboxRefreshSignal)
     val title = rememberShellTitle(

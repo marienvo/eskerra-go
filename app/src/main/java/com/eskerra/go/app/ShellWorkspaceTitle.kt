@@ -21,11 +21,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -62,32 +59,6 @@ private val SwipeThreshold = 48.dp
 
 /** Past the first or last workspace the name barely follows the finger. */
 private const val EDGE_RESISTANCE = 0.2f
-
-/** Lets a screen take the title's place, as the inbox selection bar does. */
-internal class ShellTitleController {
-    private var covers by mutableIntStateOf(0)
-    val covered: Boolean get() = covers > 0
-
-    fun cover() {
-        covers++
-    }
-
-    fun uncover() {
-        covers--
-    }
-}
-
-internal val LocalShellTitleController = compositionLocalOf { ShellTitleController() }
-
-/** Hides the shell title while this is composed. */
-@Composable
-fun HideShellTitle() {
-    val controller = LocalShellTitleController.current
-    DisposableEffect(controller) {
-        controller.cover()
-        onDispose { controller.uncover() }
-    }
-}
 
 @Composable
 fun ShellWorkspaceTitle(title: ShellTitle, modifier: Modifier = Modifier) {

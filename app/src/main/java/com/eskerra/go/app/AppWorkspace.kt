@@ -17,10 +17,13 @@ import com.eskerra.go.feature.todayhub.WorkspaceHeader
 import com.eskerra.go.feature.workspace.ActiveWorkspace
 import com.eskerra.go.feature.workspace.ActiveWorkspaceViewModel
 
-/** Ask Home to go back to its start: a Noteflow to this week, a Board to the top. */
+/** One-off requests from the shell to the screens: go back to the start, or make room. */
 internal class HomeSignals {
     var noteflowReselect by mutableIntStateOf(0)
     var boardToTop by mutableIntStateOf(0)
+
+    /** A share filled the compose pill, which a selection would keep out of sight. */
+    var shareArrived by mutableIntStateOf(0)
 }
 
 @Composable

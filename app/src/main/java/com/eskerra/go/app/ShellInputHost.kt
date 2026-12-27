@@ -41,7 +41,8 @@ internal fun rememberShellInput(
     navController: NavHostController,
     shareIntake: ShareIntake,
     workspace: ActiveWorkspaceViewModel,
-    active: ActiveWorkspace
+    active: ActiveWorkspace,
+    signals: HomeSignals
 ): AppShellInputState {
     val newNoteInputState = rememberShellNewNoteInputState(
         currentConfig = currentConfig,
@@ -55,6 +56,7 @@ internal fun rememberShellInput(
         markInboxNotesChanged = markInboxNotesChanged,
         shareIntake = shareIntake,
         onSharePrefillApplied = {
+            signals.shareArrived++
             when (shareNavAction(currentRoute, active == ActiveWorkspace.Noteflow)) {
                 ShareNavAction.NoOp -> Unit
                 ShareNavAction.PopSearch -> navController.popBackStack()
