@@ -44,6 +44,9 @@ class NoteEditorViewModel(
     private val _autoSavedEvents = Channel<Unit>(Channel.BUFFERED)
     val autoSavedEvents = _autoSavedEvents.receiveAsFlow()
 
+    private val _discardedEvents = Channel<Unit>(Channel.BUFFERED)
+    val discardedEvents = _discardedEvents.receiveAsFlow()
+
     private var loadJob: Job? = null
     private var drafts = EditorDrafts(null, noteId)
     private var draftsAttached = false
@@ -102,18 +105,8 @@ class NoteEditorViewModel(
                     drafts.clear()
                     // A Git status still being read predates this save.
                     loadJob?.cancel()
-                    _uiState.value = NoteEditorUiState.Content(
-                        note = result.note,
-                        draftMarkdown = persistedMarkdownToDraft(
-                            result.note.markdown,
-                            result.note.isInbox
-                        ),
-                        isDirty = false,
-                        isSaving = false,
-                        saveMessage = SAVED_MESSAGE,
-                        errorMessage = null,
-                        gitStatus = null
-                    )
+                    _uiState.value =
+                        unchangedContent(result.note).copy(saveMessage = SAVED_MESSAGE)
                     _noteSavedEvents.trySend(Unit)
                 },
                 onFailure = { error ->
@@ -124,6 +117,17 @@ class NoteEditorViewModel(
                     )
                 }
             )
+        }
+    }
+
+    /** Drops the unsaved text, so that no draft brings it back, and then asks to be closed. */
+    fun discard() {
+        val current = _uiState.value
+        if (current !is NoteEditorUiState.Content || current.isSaving) return
+        _uiState.value = unchangedContent(current.note)
+        viewModelScope.launch {
+            drafts.clear()
+            _discardedEvents.trySend(Unit)
         }
     }
 
@@ -169,15 +173,7 @@ class NoteEditorViewModel(
             _uiState.value = NoteEditorUiState.Loading
             loadEditableNote(config, filesDir, noteId).fold(
                 onSuccess = { note ->
-                    _uiState.value = drafts.restore(note) ?: NoteEditorUiState.Content(
-                        note = note,
-                        draftMarkdown = persistedMarkdownToDraft(note.markdown, note.isInbox),
-                        isDirty = false,
-                        isSaving = false,
-                        saveMessage = null,
-                        errorMessage = null,
-                        gitStatus = null
-                    )
+                    _uiState.value = drafts.restore(note) ?: unchangedContent(note)
                     showGitStatus()
                 },
                 onFailure = { error ->

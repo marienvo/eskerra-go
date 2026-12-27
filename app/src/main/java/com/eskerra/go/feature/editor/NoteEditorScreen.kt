@@ -39,13 +39,15 @@ fun NoteEditorScreen(
     onDraftChange: (String) -> Unit,
     onSave: () -> Unit,
     onRetry: () -> Unit,
+    onDiscard: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val leave = rememberLeaveEditor(state, onBack, onSave, onDiscard)
     Column(modifier = modifier.fillMaxSize()) {
         Box(Modifier.padding(top = workspaceHeaderTopPadding())) {
             WorkspaceHeaderBar(clickable = false)
             IconButton(
-                onClick = onBack,
+                onClick = leave,
                 modifier = Modifier.align(Alignment.CenterStart).padding(start = 16.dp)
             ) {
                 Icon(

@@ -319,12 +319,15 @@ internal fun NavGraphBuilder.sharedDestinations(ctx: AppNavGraphContext) {
             }
         }
 
+        CollectEvents(editorViewModel.discardedEvents) { ctx.navController.popBackStack() }
+
         NoteEditorScreen(
             state = editorState,
             onBack = { ctx.navController.popBackStack() },
             onDraftChange = editorViewModel::updateDraft,
             onSave = editorViewModel::save,
-            onRetry = editorViewModel::retry
+            onRetry = editorViewModel::retry,
+            onDiscard = editorViewModel::discard
         )
     }
 }
