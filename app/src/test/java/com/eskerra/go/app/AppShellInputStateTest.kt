@@ -25,7 +25,6 @@ class AppShellInputStateTest {
             onSearchQueryChange = { error("Search callback should not be exposed") }
         )
 
-        assertTrue(presentation.visible)
         assertFalse(presentation.searchMode)
         assertEquals("Draft", presentation.value)
         assertTrue(presentation.submitEnabled)
@@ -118,7 +117,6 @@ class AppShellInputStateTest {
         fieldSignal: ShellFieldSignal? = null,
         onFieldSignalHandled: () -> Unit = {}
     ) = ShellNewNoteInputState(
-        visible = true,
         draft = draft,
         canSave = true,
         isSaving = isSaving,

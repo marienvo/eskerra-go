@@ -31,7 +31,6 @@ class ShellTopScrimScrollTest {
     private val statusBarTop = 24.dp
     private val restPx = (statusBarTop + ShellTopScrimExtra).value
     private val featherPx = ShellTopScrimFeather.value
-    private val fadePx = ShellTopChromeHeight.value
 
     @Test
     fun scrimFollowsTheScrollPixelByPixelInBothDirections() {
@@ -63,11 +62,6 @@ class ShellTopScrimScrollTest {
             "bottom, $direction at $scrolled",
             restPx + (scrolled * TOP_SCRIM_GROWTH).coerceAtMost(featherPx),
             topScrimBottomPx(measured, restPx, featherPx)
-        )
-        assertEquals(
-            "alpha over a selection bar, $direction at $scrolled",
-            (scrolled / fadePx).coerceAtMost(1f),
-            topScrimAlpha(measured, titleCovered = true, fadePx = fadePx)
         )
     }
 

@@ -1,18 +1,23 @@
 package com.eskerra.go.feature.note
 
 import com.eskerra.go.core.markdown.PreparedMarkdown
+import com.eskerra.go.core.model.NoteContent
 import com.eskerra.go.core.model.NoteContentError
 import com.eskerra.go.core.model.NoteId
 import com.eskerra.go.core.model.NoteIndexError
+import com.eskerra.go.core.model.NotePath
 import com.eskerra.go.core.model.NoteSummary
 import com.eskerra.go.core.model.WorkspaceConfig
+import com.eskerra.go.core.repository.NoteContentRepository
 import com.eskerra.go.core.usecase.LoadNoteForReading
 import com.eskerra.go.data.notes.FakeNoteContentRepository
 import com.eskerra.go.data.notes.FakeNoteRegistryRepository
 import com.eskerra.go.data.notes.NoteRegistryCache
 import com.eskerra.go.data.notes.ParsedMarkdownCache
 import com.eskerra.go.data.workspace.WorkspacePaths
+import java.io.File
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -75,6 +80,45 @@ class NoteReaderViewModelTest {
         )
 
         assertEquals(NoteReaderUiState.Loading, viewModel.uiState.value)
+    }
+
+    @Test
+    fun aWarmNoteIsThereAtOnce_andLoadingThenCorrectsIt() = runTest {
+        val noteId = NoteId("Inbox/First.md")
+        val registryCache = NoteRegistryCache(
+            FakeNoteRegistryRepository.withInboxNotes(summary(noteId, "First"))
+        )
+        val filesDir = temp.newFolder("files")
+        registryCache.refresh(config, filesDir)
+        val parsed = instantParsedMarkdownCache().also { it.warm("Old") }
+        val stale = object : NoteContentRepository {
+            override suspend fun load(
+                config: WorkspaceConfig,
+                filesDir: File,
+                noteId: NoteId
+            ): Result<NoteContent> {
+                delay(1_000L)
+                return Result.success(contentOf("New"))
+            }
+
+            override fun peek(config: WorkspaceConfig, noteId: NoteId) = contentOf("Old")
+
+            private fun contentOf(text: String) = NoteContent(noteId, NotePath(noteId.value), text)
+        }
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+
+        val viewModel = NoteReaderViewModel(
+            config = config,
+            filesDir = filesDir,
+            noteId = noteId,
+            loadNoteForReading = LoadNoteForReading(registryCache, stale),
+            parsedMarkdownCache = parsed
+        )
+
+        fun shown() = (viewModel.uiState.value as NoteReaderUiState.Content).bodyMarkdown
+        assertEquals("Old", shown())
+        advanceUntilIdle()
+        assertEquals("New", shown())
     }
 
     @Test

@@ -79,14 +79,6 @@ internal fun topScrimBottomPx(scrolledPx: Float, restPx: Float, featherPx: Float
     restPx + scrolledPx.coerceIn(0f, featherPx / TOP_SCRIM_GROWTH) * TOP_SCRIM_GROWTH
 
 /**
- * The page behind the title is empty and has the scrim's color, so the scrim can always be there.
- * A screen that put its own bar in the title's place ([titleCovered]) has it under the scrim, which
- * then fades in over the [fadePx] in which that bar scrolls away.
- */
-internal fun topScrimAlpha(scrolledPx: Float, titleCovered: Boolean, fadePx: Float): Float =
-    if (titleCovered) (scrolledPx / fadePx).coerceIn(0f, 1f) else 1f
-
-/**
  * How far (px) this list is scrolled from its top, for [ShellTopScrimReveal]. Exact until the first
  * item has left the screen, top content padding included; [Float.MAX_VALUE] after that.
  *
@@ -155,19 +147,19 @@ fun ShellTopScrimReveal(scrolledPx: () -> Float) {
     }
 }
 
-/**
- * Draws edge scrims over content without intercepting touch events. [titleCovered] tells whether
- * the screen has its own bar in the title's place; it is read during drawing.
- */
+/** Draws edge scrims over content without intercepting touch events. */
 @Composable
-internal fun Modifier.shellEdgeScrimOverlay(titleCovered: () -> Boolean): Modifier {
+internal fun Modifier.shellEdgeScrimOverlay(): Modifier {
     val background = MaterialTheme.colorScheme.background
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navigationBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val bottomHeight = navigationBarBottom + ShellBottomScrimExtra
     val topScrimController = LocalShellTopScrim.current
+    val cover = LocalShellChromeCover.current
     return drawWithContent {
         drawContent()
+        // A screen that covers the chrome brings solid bars of its own.
+        if (cover.covered) return@drawWithContent
         topScrimController.scrolledPx()?.let { scrolledPx ->
             drawTopEdgeScrim(
                 background = background,
@@ -176,29 +168,21 @@ internal fun Modifier.shellEdgeScrimOverlay(titleCovered: () -> Boolean): Modifi
                     scrolledPx = scrolledPx,
                     restPx = (statusBarTop + ShellTopScrimExtra).toPx(),
                     featherPx = ShellTopScrimFeather.toPx()
-                ),
-                alpha = topScrimAlpha(scrolledPx, titleCovered(), ShellTopChromeHeight.toPx())
+                )
             )
         }
         drawBottomEdgeScrim(background, bottomHeight)
     }
 }
 
-private fun DrawScope.drawTopEdgeScrim(
-    background: Color,
-    solidPx: Float,
-    bottomPx: Float,
-    alpha: Float
-) {
-    if (alpha <= 0f) return
+private fun DrawScope.drawTopEdgeScrim(background: Color, solidPx: Float, bottomPx: Float) {
     drawRect(
         brush = Brush.verticalGradient(
             colorStops = topEdgeScrimStops(background, solidPx / bottomPx),
             startY = 0f,
             endY = bottomPx
         ),
-        size = Size(size.width, bottomPx),
-        alpha = alpha
+        size = Size(size.width, bottomPx)
     )
 }
 

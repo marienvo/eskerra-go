@@ -6,12 +6,15 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,8 +22,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.eskerra.go.core.model.NoteId
 import com.eskerra.go.core.todayhub.TodayHubDatedLink
@@ -30,29 +36,35 @@ import com.eskerra.go.core.todayhub.TodayHubDiscovery
 @Composable
 fun DatedFolderLinks(links: List<TodayHubDatedLink>, current: NoteId?, onOpen: (NoteId) -> Unit) {
     if (links.isEmpty()) return
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
         links.forEach { link ->
             val modifier = Modifier.semantics {
                 contentDescription =
                     if (link.isIncomplete) "${link.folder}, unfinished" else link.folder
             }
+            val accent = MaterialTheme.colorScheme.primary
+            val open = current == link.noteId
+            val here = current != null &&
+                TodayHubDiscovery.directoryOf(current.value) ==
+                TodayHubDiscovery.directoryOf(link.noteId.value)
             Text(
-                text = link.folder + if (link.isIncomplete) " •" else "",
-                fontWeight = if (current != null &&
-                    TodayHubDiscovery.directoryOf(current.value) ==
-                    TodayHubDiscovery.directoryOf(link.noteId.value)
-                ) {
-                    FontWeight.Bold
-                } else {
-                    FontWeight.Normal
+                text = buildAnnotatedString {
+                    append(link.folder)
+                    if (link.isIncomplete) {
+                        withStyle(SpanStyle(color = accent)) { append(" •") }
+                    }
                 },
-                modifier = if (current ==
-                    link.noteId
-                ) {
-                    modifier
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (here) {
+                    MaterialTheme.colorScheme.onSurface
                 } else {
-                    modifier.clickable { onOpen(link.noteId) }
-                }
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                fontWeight = if (here) FontWeight.Bold else FontWeight.Normal,
+                modifier = modifier
+                    .then(if (open) Modifier else Modifier.clickable { onOpen(link.noteId) })
+                    .heightIn(min = 48.dp)
+                    .wrapContentHeight(Alignment.CenterVertically)
             )
         }
     }
@@ -68,11 +80,14 @@ fun DateNavigationBar(
     onPrevious: () -> Unit,
     onNext: () -> Unit
 ) {
+    val arrows = IconButtonDefaults.iconButtonColors(
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+    )
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        IconButton(onClick = onPrevious, enabled = canGoPrev) {
+        IconButton(onClick = onPrevious, enabled = canGoPrev, colors = arrows) {
             Icon(
                 Icons.AutoMirrored.Filled.KeyboardArrowLeft,
                 contentDescription = previousDescription
@@ -85,7 +100,7 @@ fun DateNavigationBar(
             modifier = Modifier.weight(1f),
             textAlign = TextAlign.Center
         )
-        IconButton(onClick = onNext, enabled = canGoNext) {
+        IconButton(onClick = onNext, enabled = canGoNext, colors = arrows) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = nextDescription)
         }
     }

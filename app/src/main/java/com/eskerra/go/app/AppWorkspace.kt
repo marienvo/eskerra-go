@@ -17,10 +17,13 @@ import com.eskerra.go.feature.todayhub.WorkspaceHeader
 import com.eskerra.go.feature.workspace.ActiveWorkspace
 import com.eskerra.go.feature.workspace.ActiveWorkspaceViewModel
 
-/** Ask Home to go back to its start: a Noteflow to this week, a Board to the top. */
+/** One-off requests from the shell to the screens: go back to the start, or make room. */
 internal class HomeSignals {
     var noteflowReselect by mutableIntStateOf(0)
     var boardToTop by mutableIntStateOf(0)
+
+    /** A share filled the compose pill, which a selection would keep out of sight. */
+    var shareArrived by mutableIntStateOf(0)
 }
 
 @Composable
@@ -30,10 +33,9 @@ internal fun rememberActiveWorkspaceViewModel(config: WorkspaceConfig): ActiveWo
         factory = ActiveWorkspaceViewModel.factory(LocalBoardUseCases.current?.activeStore)
     )
 
-/** The title bar of [currentRoute]; null on the routes that have none. */
-@Composable
-internal fun rememberShellTitle(
-    currentRoute: String?,
+/** The title bar of [route]; null on the routes that have none. */
+internal fun shellTitleOf(
+    route: String?,
     active: ActiveWorkspace,
     header: WorkspaceHeader?,
     todayHubState: TodayHubUiState,
@@ -41,15 +43,15 @@ internal fun rememberShellTitle(
     workspace: ActiveWorkspaceViewModel,
     todayHubViewModel: TodayHubViewModel,
     navController: NavHostController,
-    signals: HomeSignals
+    signals: HomeSignals,
+    leaveGuard: LeaveGuard
 ): ShellTitle? {
-    val onHome = currentRoute == AppRoute.INBOX
-    val inEditor = currentRoute == AppRoute.EDITOR_PATTERN
-    if (!onHome && !inEditor && !AppRoute.isNoteReaderRoute(currentRoute)) return null
+    val onHome = route == AppRoute.HOME
+    if (!hasWorkspaceTitle(route)) return null
 
     val activeEntry = activeEntryOf(active, header)
     val showHome = {
-        if (!onHome) navController.popBackStack(AppRoute.INBOX, inclusive = false)
+        if (!onHome) navController.popBackStack(AppRoute.HOME, inclusive = false)
     }
     val select: (WorkspaceRef) -> Unit = { target ->
         when (target) {
@@ -83,10 +85,16 @@ internal fun rememberShellTitle(
             boards,
             activeEntry
         ),
-        onTap = tap.takeUnless { inEditor },
-        onSelect = select
+        onTap = { leaveGuard.leave(tap) },
+        onSelect = { target -> leaveGuard.leave { select(target) } }
     )
 }
+
+/** Home, and every screen that is about something in the active workspace. */
+internal fun hasWorkspaceTitle(route: String?): Boolean = route == AppRoute.HOME ||
+    route == AppRoute.INBOX ||
+    route == AppRoute.EDITOR_PATTERN ||
+    AppRoute.isNoteReaderRoute(route)
 
 private fun activeEntryOf(active: ActiveWorkspace, header: WorkspaceHeader?): WorkspaceEntry? =
     when (active) {

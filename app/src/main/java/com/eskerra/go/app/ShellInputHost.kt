@@ -41,7 +41,8 @@ internal fun rememberShellInput(
     navController: NavHostController,
     shareIntake: ShareIntake,
     workspace: ActiveWorkspaceViewModel,
-    active: ActiveWorkspace
+    active: ActiveWorkspace,
+    signals: HomeSignals
 ): AppShellInputState {
     val newNoteInputState = rememberShellNewNoteInputState(
         currentConfig = currentConfig,
@@ -51,16 +52,16 @@ internal fun rememberShellInput(
         touchVaultSearchPaths = touchVaultSearchPaths,
         appSyncViewModel = appSyncViewModel,
         scope = scope,
-        currentRoute = currentRoute,
         markInboxNotesChanged = markInboxNotesChanged,
         shareIntake = shareIntake,
         onSharePrefillApplied = {
+            signals.shareArrived++
             when (shareNavAction(currentRoute, active == ActiveWorkspace.Noteflow)) {
                 ShareNavAction.NoOp -> Unit
                 ShareNavAction.PopSearch -> navController.popBackStack()
                 ShareNavAction.ShowNoteflowHome -> {
                     workspace.showNoteflow()
-                    navController.popBackStack(AppRoute.INBOX, inclusive = false)
+                    navController.popBackStack(AppRoute.HOME, inclusive = false)
                 }
             }
         }
@@ -87,10 +88,6 @@ internal fun rememberShellInput(
             onMissingLinkTapped = noteNotFound
         )
     } else {
-        shellInput.copy(
-            presentation = shellInput.presentation.copy(
-                visible = shellInput.presentation.visible && active != ActiveWorkspace.Restoring
-            )
-        )
+        shellInput
     }
 }

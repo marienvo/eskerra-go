@@ -95,7 +95,7 @@ Inbox ordering after refresh remains last-modified descending per [app-contract.
 
 ### Inbox stale-while-revalidate (SWR)
 
-[InboxViewModel](app/src/main/java/com/eskerra/go/app/InboxViewModel.kt) compares the refreshed inbox list to the list already on screen. When equal, it clears `isRefreshing` without replacing the `notes` list reference — no reflow after splash.
+[InboxViewModel](app/src/main/java/com/eskerra/go/feature/inbox/InboxViewModel.kt) compares the refreshed inbox list to the list already on screen. When equal, it clears `isRefreshing` without replacing the `notes` list reference — no reflow after splash.
 
 The debounced `showRefreshIndicator` (~300 ms) stays off when revalidation finishes quickly (typical with incremental scan + cache hit).
 
@@ -106,10 +106,10 @@ Cold start dismisses the Android splash screen (inset foreground via `drawable/i
 first tap but deliberately does not autofocus. Inbox and Today Hub then paint from their snapshots
 or quiet placeholders while **launch settled** continues to gate deferred work.
 
-Home itself appears in one step: `InboxScreen` stays blank until both the inbox and the Today Hub
+Home itself appears in one step: `NoteflowHomeScreen` stays blank until both the inbox and the Today Hub
 have left `Loading`, for at most 400 ms, and the hub snapshot's Markdown is parsed (alongside the
 registry read) before the hub is published. An inbox that has not been read yet is blank, never
-"No inbox notes yet".
+"All clear".
 
 The stored choice between noteflow and [Board](boards.md) is read from the same DataStore as the
 active hub. Until it is known neither Home nor the compose pill is drawn, so the splash covers that
@@ -119,7 +119,7 @@ most 400 ms.
 **Launch settled** means:
 
 1. App gate is not `Loading` (`NeedsSetup` or `Ready`).
-2. When `Ready`, the screen the app opened on has its content: Home on a cold start, or the restored top of the back stack after recreation or process death. Home, reader and editor report this once they leave `Loading`; other routes on composition. Settlement must never depend on a screen that is not composed.
+2. When `Ready`, the screen the app opened on has its content: Home on a cold start, or the restored top of the back stack after recreation or process death. Home, the inbox page, reader and editor report this once they leave `Loading`; other routes on composition. Settlement must never depend on a screen that is not composed.
 3. When `Ready`, Today Hub UI is `Content`, `Empty`, or `Error` — not `Loading` (wired via `onTodayHubUiStateChanged` from the shared Today Hub owner in [App.kt](app/src/main/java/com/eskerra/go/app/App.kt) through [AppRoot.kt](app/src/main/java/com/eskerra/go/app/AppRoot.kt)).
 4. At least one layout frame has passed (`awaitFrame()`), plus a minimum hold of ~150ms to avoid subliminal flicker on fast devices.
 

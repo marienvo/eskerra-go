@@ -17,6 +17,8 @@ import androidx.compose.ui.unit.dp
 import com.eskerra.go.core.todayhub.TodayHubWeeks.ProgressSegment
 import com.eskerra.go.core.todayhub.TodayHubWeeks.SegmentKind
 
+private const val PAST_ALPHA = 0.55f
+
 /**
  * Week progress strip for the date column header (spec §11.5): one bar per day, or six bars with a
  * wide merged weekend, coloured by [SegmentKind]. Segment widths come from `weekProgressSegments`
@@ -26,7 +28,7 @@ import com.eskerra.go.core.todayhub.TodayHubWeeks.SegmentKind
 fun TodayHubWeekProgressStrip(segments: List<ProgressSegment>, modifier: Modifier = Modifier) {
     if (segments.isEmpty()) return
     Row(
-        modifier = modifier.fillMaxWidth().height(6.dp),
+        modifier = modifier.fillMaxWidth().height(3.dp),
         horizontalArrangement = Arrangement.spacedBy(3.dp)
     ) {
         segments.forEach { segment -> ProgressBar(segment) }
@@ -36,7 +38,7 @@ fun TodayHubWeekProgressStrip(segments: List<ProgressSegment>, modifier: Modifie
 @Composable
 private fun RowScope.ProgressBar(segment: ProgressSegment) {
     val color = when (segment.kind) {
-        SegmentKind.FILLED -> MaterialTheme.colorScheme.primary
+        SegmentKind.FILLED -> MaterialTheme.colorScheme.primary.copy(alpha = PAST_ALPHA)
         SegmentKind.CURRENT -> MaterialTheme.colorScheme.tertiary
         SegmentKind.EMPTY -> MaterialTheme.colorScheme.surfaceVariant
     }
@@ -44,7 +46,7 @@ private fun RowScope.ProgressBar(segment: ProgressSegment) {
         modifier = Modifier
             .weight(segment.widthPx.toFloat().coerceAtLeast(1f))
             .fillMaxHeight()
-            .clip(RoundedCornerShape(3.dp))
+            .clip(RoundedCornerShape(2.dp))
             .background(color)
     )
 }

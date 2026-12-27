@@ -11,8 +11,9 @@ itself — that lives in `core/usecase` + `data/notes`.
 
 - `NoteEditorScreen.kt` — composable screen; renders state, forwards edits and
   save via callbacks.
-- `LeaveEditorDialog.kt` — Back (button or system) on unsaved text asks to
-  save, discard or stay.
+- `LeaveEditorDialog.kt` — Back (button or system) and a workspace switch on
+  unsaved text ask to save, discard or stay.
+- `EditorExit.kt` — where a workspace switch leads once that is answered.
 - `NoteTextField.kt` — the borderless, screen-filling text field. It holds only
   the cursor and selection, and keeps the cursor above the keyboard.
 - `NoteEditorUiState.kt` — sealed UI state (`Loading`, `Content`,

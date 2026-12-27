@@ -1,6 +1,5 @@
 package com.eskerra.go.app
 
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -66,23 +65,14 @@ class ShellWorkspaceTitleTest {
         compose.runOnIdle { assertEquals(listOf(ideas.ref), picked) }
     }
 
-    @Test
-    fun aPassiveTitleOffersNothing() {
-        show(passive = true)
-
-        compose.onNodeWithContentDescription("Switch workspace").assertDoesNotExist()
-        val node = compose.onNodeWithText("Work").fetchSemanticsNode()
-        assertEquals(false, node.config.contains(SemanticsActions.OnClick))
-    }
-
-    private fun show(passive: Boolean = false) {
+    private fun show() {
         compose.setContent {
             ShellWorkspaceTitle(
                 ShellTitle(
                     label = "Work",
                     active = work.ref,
                     entries = listOf(daily, work, ideas),
-                    onTap = if (passive) null else ({ taps++ }),
+                    onTap = { taps++ },
                     onSelect = { picked += it }
                 )
             )

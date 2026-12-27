@@ -21,12 +21,14 @@ import com.eskerra.go.data.notes.ParsedMarkdownCache
 import com.eskerra.go.data.perf.NoteNavTrace
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class NoteReaderViewModel(
     private val config: WorkspaceConfig,
@@ -39,14 +41,22 @@ class NoteReaderViewModel(
     private val operationScope: CoroutineScope? = null
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow<NoteReaderUiState>(NoteReaderUiState.Loading)
+    private val _uiState = MutableStateFlow(warmContent() ?: NoteReaderUiState.Loading)
     val uiState: StateFlow<NoteReaderUiState> = _uiState.asStateFlow()
 
     private var loadJob: Job? = null
+    private var prefetchJob: Job? = null
+
+    /** The links of one version of the note; scrolling only changes their order. */
+    private var prefetchTargets: Pair<NoteReaderDocument, PreparedMarkdownLinks.Result>? = null
     private var currentDocument: NoteReaderDocument? = null
     private var currentPreparedBody: PreparedMarkdown? = null
 
     init {
+        NoteNavTrace.log(
+            "reader.warm",
+            "noteId=${noteId.value} hit=${_uiState.value is NoteReaderUiState.Content}"
+        )
         load()
     }
 
@@ -121,8 +131,34 @@ class NoteReaderViewModel(
         }
     }
 
+    /**
+     * A tapped note was warmed just before, so the first frame can show it. Loading checks the
+     * note against the workspace on another thread, which would leave that frame empty.
+     */
+    private fun warmContent(): NoteReaderUiState? {
+        val document = loadNoteForReading.peek(config, noteId) ?: return null
+        val bodyMarkdown = VaultMarkdownPreprocess.stripTitleHeading(document.content.markdown)
+        val preparedBody = parsedMarkdownCache.peek(bodyMarkdown) ?: return null
+        return contentOf(document, bodyMarkdown, preparedBody)
+    }
+
+    private fun contentOf(
+        document: NoteReaderDocument,
+        bodyMarkdown: String,
+        preparedBody: PreparedMarkdown
+    ) = NoteReaderUiState.Content(
+        title = document.note.title,
+        noteId = document.note.id,
+        path = document.content.path.value,
+        canEdit = document.note.isInbox,
+        document = document,
+        bodyMarkdown = bodyMarkdown,
+        preparedBody = preparedBody
+    )
+
     private fun load() {
         loadJob?.cancel()
+        prefetchJob?.cancel()
         currentDocument = null
         currentPreparedBody = null
         NoteNavTrace.log("reader.load.start", "noteId=${noteId.value}")
@@ -146,15 +182,7 @@ class NoteReaderViewModel(
                         "reader.prepared",
                         "noteId=${noteId.value} tookMs=${System.currentTimeMillis() - prepareStartMs}"
                     )
-                    _uiState.value = NoteReaderUiState.Content(
-                        title = document.note.title,
-                        noteId = document.note.id,
-                        path = document.content.path.value,
-                        canEdit = document.note.isInbox,
-                        document = document,
-                        bodyMarkdown = bodyMarkdown,
-                        preparedBody = preparedBody
-                    )
+                    _uiState.value = contentOf(document, bodyMarkdown, preparedBody)
                     NoteNavTrace.log(
                         "reader.published",
                         "noteId=${noteId.value} totalMs=${System.currentTimeMillis() - loadStartMs}"
@@ -199,23 +227,31 @@ class NoteReaderViewModel(
         visibleEndOffset: Int
     ) {
         val scheduler = notePrefetchScheduler ?: return
-        val resolved = PreparedMarkdownLinks.resolve(
-            prepared = preparedBody,
-            sourceNoteId = document.note.id,
-            registry = document.registry
-        )
-        if (resolved.targets.isEmpty()) return
-        val ordered = PrefetchLinkTargets.orderByViewport(
-            targets = resolved.targets,
-            visibleStartOffset = visibleStartOffset,
-            visibleEndOffset = visibleEndOffset
-        )
-        NoteNavTrace.log(
-            "prefetch.submit",
-            "source=note:${document.note.id.value} count=${ordered.size} " +
-                "targets=${ordered.map { it.value }}"
-        )
-        scheduler.submit(config, filesDir, ordered)
+        prefetchJob?.cancel()
+        prefetchJob = viewModelScope.launch {
+            val known = prefetchTargets?.takeIf { it.first === document }?.second
+            // Off the main thread: with hundreds of links this takes longer than many frames, and
+            // the note itself is still waiting to be drawn.
+            val resolved = known ?: withContext(Dispatchers.Default) {
+                PreparedMarkdownLinks.resolve(
+                    prepared = preparedBody,
+                    sourceNoteId = document.note.id,
+                    registry = document.registry
+                )
+            }.also { prefetchTargets = document to it }
+            if (resolved.targets.isEmpty()) return@launch
+            val ordered = PrefetchLinkTargets.orderByViewport(
+                targets = resolved.targets,
+                visibleStartOffset = visibleStartOffset,
+                visibleEndOffset = visibleEndOffset
+            )
+            NoteNavTrace.log(
+                "prefetch.submit",
+                "source=note:${document.note.id.value} count=${ordered.size} " +
+                    "targets=${ordered.map { it.value }}"
+            )
+            scheduler.submit(config, filesDir, ordered)
+        }
     }
 
     private fun NoteReaderUiState.asContentFor(target: NoteId): NoteReaderUiState.Content? =

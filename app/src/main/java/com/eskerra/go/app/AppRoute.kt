@@ -15,6 +15,7 @@ enum class NoteOpenSource(val routeValue: String) {
 object AppRoute {
     const val HOME_GRAPH = "home-graph"
 
+    const val HOME = "home"
     const val INBOX = "inbox"
     const val SEARCH = "search"
     const val SYNC = "sync"
@@ -69,5 +70,5 @@ object AppRoute {
         route == NOTE_PATTERN || isConcreteNoteRoute(route)
 
     /** Whether the shell shows its Back button on [route]. */
-    internal fun hasBackButton(route: String?): Boolean = isNoteReaderRoute(route)
+    internal fun hasBackButton(route: String?): Boolean = route == INBOX || isNoteReaderRoute(route)
 }

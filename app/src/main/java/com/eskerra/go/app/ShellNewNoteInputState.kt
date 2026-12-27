@@ -27,7 +27,6 @@ import java.io.File
 import kotlinx.coroutines.CoroutineScope
 
 internal data class ShellNewNoteInputState(
-    val visible: Boolean,
     val draft: String,
     val canSave: Boolean,
     val isSaving: Boolean,
@@ -49,7 +48,6 @@ internal fun rememberShellNewNoteInputState(
     touchVaultSearchPaths: TouchVaultSearchPaths,
     appSyncViewModel: AppSyncViewModel,
     scope: CoroutineScope,
-    currentRoute: String?,
     markInboxNotesChanged: () -> Unit,
     shareIntake: ShareIntake,
     onSharePrefillApplied: () -> Unit
@@ -124,7 +122,6 @@ internal fun rememberShellNewNoteInputState(
     }
 
     return ShellNewNoteInputState(
-        visible = shouldShowNewNoteInput(currentRoute),
         draft = createInboxContent?.draft.orEmpty(),
         canSave = createInboxContent?.canSave == true,
         isSaving = createInboxContent?.isSaving == true,

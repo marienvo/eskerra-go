@@ -38,12 +38,13 @@ class NotePrefetchScheduler(
     /**
      * Replaces any pending/in-flight batch with [orderedTargets]. A no-op for an empty list (the
      * previous batch is still cancelled, so a note with no links correctly stops prior prefetch).
+     * Only the first [MAX_BATCH] are warmed; scrolling submits again with other notes in front.
      */
     fun submit(config: WorkspaceConfig, filesDir: File, orderedTargets: List<NoteId>) {
         currentBatch?.cancel()
         if (orderedTargets.isEmpty()) return
         currentBatch = scope.launch {
-            orderedTargets.map { noteId ->
+            orderedTargets.take(MAX_BATCH).map { noteId ->
                 async {
                     gate.withPermit { warmNote(config, filesDir, noteId) }
                 }
@@ -53,5 +54,11 @@ class NotePrefetchScheduler(
 
     companion object {
         const val DEFAULT_CONCURRENCY = 2
+
+        /**
+         * Half of what the content and parse caches hold. A larger batch pushes out its own best
+         * candidates, and with them the note that was tapped a moment ago.
+         */
+        const val MAX_BATCH = 32
     }
 }

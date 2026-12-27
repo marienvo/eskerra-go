@@ -20,6 +20,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -40,9 +41,10 @@ fun NoteEditorScreen(
     onSave: () -> Unit,
     onRetry: () -> Unit,
     onDiscard: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    exit: EditorExit = remember { EditorExit() }
 ) {
-    val leave = rememberLeaveEditor(state, onBack, onSave, onDiscard)
+    val leave = rememberLeaveEditor(state, exit, onBack, onSave, onDiscard)
     Column(modifier = modifier.fillMaxSize()) {
         Box(Modifier.padding(top = workspaceHeaderTopPadding())) {
             WorkspaceHeaderSpace()
@@ -63,7 +65,11 @@ fun NoteEditorScreen(
             is NoteEditorUiState.Content -> EditorContent(
                 state = state,
                 onDraftChange = onDraftChange,
-                onSave = onSave,
+                onSave = {
+                    // Not an answer to a question asked earlier.
+                    exit.forget()
+                    onSave()
+                },
                 modifier = Modifier.weight(1f)
             )
             NoteEditorUiState.NotFound -> EditorMessage(

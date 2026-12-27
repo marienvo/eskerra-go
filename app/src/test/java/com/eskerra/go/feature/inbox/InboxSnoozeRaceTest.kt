@@ -30,6 +30,7 @@ import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -78,6 +79,40 @@ class InboxSnoozeRaceTest {
         done.complete(Unit)
         assertTrue(model.selectedNoteIds.value.isEmpty())
         store.clear()
+    }
+
+    @Test
+    fun selectedRowThatLeftTheListIsNotSnoozed() = runTest {
+        val note = NoteSummary(NoteId("Inbox/note.md"), "Note", "", true)
+        val cache = NoteRegistryCache(FakeNoteRegistryRepository.withInboxNotes(note))
+        val snoozed = mutableListOf<NoteId>()
+        val repository = object : InboxSnoozeRepository {
+            override suspend fun snooze(
+                config: WorkspaceConfig,
+                filesDir: File,
+                note: NoteSummary,
+                until: Instant
+            ): Result<Unit> {
+                snoozed += note.id
+                return Result.success(Unit)
+            }
+        }
+        val model = InboxViewModel(
+            WorkspaceConfig("Test", "vault", null, "main", 1),
+            File("."),
+            LoadInboxSummariesCached(LoadInboxSummaries(cache), FakeInboxSnapshotStore()),
+            DeleteInboxNotes(FakeNoteWriteRepository(), cache)
+        )
+        model.configureSnooze(
+            SnoozeInboxNotes(repository, cache, NoteContentCache(FakeNoteContentRepository()))
+        )
+        model.toggleSelection(note.id)
+        model.toggleSelection(NoteId("Inbox/gone.md"))
+        model.snoozeSelected(LocalDate.now().plusDays(1))
+
+        assertEquals(listOf(note.id), snoozed)
+        assertTrue(model.selectedNoteIds.value.isEmpty())
+        assertNull(model.deleteError.value)
     }
 
     @Test

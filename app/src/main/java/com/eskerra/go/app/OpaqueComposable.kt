@@ -16,9 +16,9 @@ internal fun NavGraphBuilder.opaqueComposable(
     content: @Composable (NavBackStackEntry) -> Unit
 ) = composable(route = route, arguments = arguments) { entry ->
     Surface(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().hideOnceReplaced(entry.id),
         color = MaterialTheme.colorScheme.background
     ) {
-        content(entry)
+        ShellScreen(entry.id, entry.destination.route) { content(entry) }
     }
 }

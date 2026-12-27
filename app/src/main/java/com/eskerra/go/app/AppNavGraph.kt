@@ -1,12 +1,11 @@
 package com.eskerra.go.app
 
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -42,6 +41,7 @@ import com.eskerra.go.core.usecase.TouchVaultSearchPaths
 import com.eskerra.go.data.notes.FileDraftStore
 import com.eskerra.go.data.notifications.SharedPreferencesDatedReminderSettingsRepository
 import com.eskerra.go.data.sync.SyncRuntimeProvider
+import com.eskerra.go.feature.editor.EditorExit
 import com.eskerra.go.feature.editor.NoteEditorScreen
 import com.eskerra.go.feature.editor.NoteEditorUiState
 import com.eskerra.go.feature.editor.NoteEditorViewModel
@@ -118,40 +118,25 @@ internal data class AppNavGraphContext(
 )
 
 internal fun NavGraphBuilder.homeGraph(ctx: AppNavGraphContext) {
-    navigation(startDestination = AppRoute.INBOX, route = AppRoute.HOME_GRAPH) {
-        opaqueComposable(AppRoute.INBOX) { entry ->
+    navigation(startDestination = AppRoute.HOME, route = AppRoute.HOME_GRAPH) {
+        opaqueComposable(AppRoute.HOME) { entry ->
             when (val active = ctx.activeWorkspace) {
                 ActiveWorkspace.Restoring -> Unit
                 is ActiveWorkspace.Board -> AppBoardHome(ctx, active.ref)
-                ActiveWorkspace.Noteflow -> AppNoteflowHome(ctx, entry)
+                ActiveWorkspace.Noteflow -> AppNoteflowHomeRoute(ctx, entry)
+            }
+        }
+        opaqueComposable(AppRoute.INBOX) { entry ->
+            val isCurrent = ctx.currentRoute == AppRoute.INBOX
+            when {
+                ctx.activeWorkspace == ActiveWorkspace.Restoring -> Unit
+                // A Board has no inbox. Not once the page is being left: that would close Home too.
+                ctx.activeWorkspace is ActiveWorkspace.Board && isCurrent ->
+                    LaunchedEffect(Unit) { ctx.navController.popBackStack() }
+                else -> AppInboxRoute(ctx, entry)
             }
         }
     }
-}
-
-@Composable
-private fun AppNoteflowHome(ctx: AppNavGraphContext, entry: NavBackStackEntry) {
-    AppInboxRoute(
-        currentConfig = ctx.currentConfig,
-        filesDir = ctx.filesDir,
-        loadInboxSummaries = ctx.loadInboxSummaries,
-        deleteInboxNotes = ctx.deleteInboxNotes,
-        inboxWrites = ctx.inboxWrites,
-        todayHubViewModel = ctx.todayHubViewModel,
-        todayHubState = ctx.todayHubUiState,
-        activeTodayHubStore = ctx.activeTodayHubStore,
-        noteOpener = ctx.noteOpener,
-        workspaceRoot = ctx.workspaceRoot,
-        currentRoute = ctx.currentRoute,
-        entry = entry,
-        navController = ctx.navController,
-        appSyncViewModel = ctx.appSyncViewModel,
-        touchVaultSearchPaths = ctx.touchVaultSearchPaths,
-        onStartSurfaceReady = ctx.onStartSurfaceReady,
-        homeReselectSignal = ctx.homeSignals.noteflowReselect,
-        inboxRefreshSignal = ctx.inboxRefreshSignal,
-        launchSettled = ctx.launchSettled
-    )
 }
 
 internal fun NavGraphBuilder.sharedDestinations(ctx: AppNavGraphContext) {
@@ -292,6 +277,7 @@ internal fun NavGraphBuilder.sharedDestinations(ctx: AppNavGraphContext) {
         LaunchedEffect(editorViewModel) {
             editorViewModel.useDrafts(FileDraftStore(ctx.filesDir, ctx.currentConfig))
         }
+        val exit = remember(editorViewModel) { EditorExit() }
         AppLeftEffect(editorViewModel, editorViewModel::saveOnLeave)
         CollectEvents(editorViewModel.autoSavedEvents) {
             ctx.markInboxNotesChanged()
@@ -318,6 +304,7 @@ internal fun NavGraphBuilder.sharedDestinations(ctx: AppNavGraphContext) {
                     listOf(noteId.value)
                 )
                 ctx.navController.markNoteReaderChanged(noteId)
+                if (exit.proceed()) return@collect
                 ctx.navController.navigate(AppRoute.note(noteId)) {
                     popUpTo(AppRoute.editor(noteId)) { inclusive = true }
                     launchSingleTop = true
@@ -325,10 +312,13 @@ internal fun NavGraphBuilder.sharedDestinations(ctx: AppNavGraphContext) {
             }
         }
 
-        CollectEvents(editorViewModel.discardedEvents) { ctx.navController.popBackStack() }
+        CollectEvents(editorViewModel.discardedEvents) {
+            if (!exit.proceed()) ctx.navController.popBackStack()
+        }
 
         NoteEditorScreen(
             state = editorState,
+            exit = exit,
             onBack = { ctx.navController.popBackStack() },
             onDraftChange = editorViewModel::updateDraft,
             onSave = editorViewModel::save,

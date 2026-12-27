@@ -9,7 +9,7 @@ class ShareNavActionTest {
     fun inboxKeepsTheUserWhereTheyAre() {
         assertEquals(
             ShareNavAction.NoOp,
-            shareNavAction(AppRoute.INBOX, noteflowActive = true)
+            shareNavAction(AppRoute.HOME, noteflowActive = true)
         )
     }
 
@@ -42,7 +42,7 @@ class ShareNavActionTest {
 
     @Test
     fun aBoardHasNoPillSoTheShareGoesToTheNoteflow() {
-        listOf(AppRoute.INBOX, AppRoute.SEARCH, AppRoute.NOTE_PATTERN).forEach {
+        listOf(AppRoute.HOME, AppRoute.SEARCH, AppRoute.NOTE_PATTERN).forEach {
             assertEquals(
                 ShareNavAction.ShowNoteflowHome,
                 shareNavAction(it, noteflowActive = false)

@@ -74,7 +74,8 @@ fun ShellNewNoteInput(
     fieldSignal: ShellFieldSignal? = null,
     onFieldSignalHandled: () -> Unit = {}
 ) {
-    var isMultiline by remember { mutableStateOf(false) }
+    // A draft with a line break has its full height at once, instead of growing after a frame.
+    var isMultiline by remember { mutableStateOf('\n' in value) }
 
     var fieldState by remember { mutableStateOf(TextFieldValue(value)) }
     // The caller's text is the single source of truth: when it changes underneath us (save reset,

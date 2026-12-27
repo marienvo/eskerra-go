@@ -215,3 +215,59 @@ complete/correct bullets, spacing, images/tables/code blocks, smooth scrolling, 
 scroll position after back navigation. Re-run home → wait 10s → tap the list note with
 `adb logcat -s NoteNav:I` and confirm that `reader.firstFrame - reader.published` is no longer a
 multi-second gap. The `LIST_ITEM_CHUNK_SIZE = 10` is intentionally un-tuned until that measurement.
+
+---
+
+## 2026-12-27 - The chrome ran ahead of the screen
+
+**Problem observed.** On Back, and on opening a note, the title and Back button changed first and the
+content followed: a flicker. The shell drew them from the current back stack entry, which changes at
+once, while `NavHost` starts composing the new screen a frame later and then needs its time.
+
+**Change.** Title, Back button and edge fades moved from `AppShell` into each destination
+(`ShellScreen`). The pill decides in the same composition as the screen. On the way back `NavHost`
+keeps the old screen on top for one more frame; it now stops drawing once its successor is composed.
+
+Reproduce with `./lab/android/lab test --class com.eskerra.go.perf.NavigationFlickerTest`. Debug build
+on the lab emulator; ms from the action until the first / last change.
+
+| Step | Before, 4 runs | After, 2 runs |
+| --- | --- | --- |
+| Changes of picture per step | 2 (editor to note: 3) | 1, for all 8 steps |
+| Home to note | 20-39 / 49-93 | 73-111 |
+| Note to Home | 14-33 / 154-236 | 177-192 |
+| Home to inbox | 29-40 / 59-84 | 73-77 |
+| Inbox to note | 15-37 / 37-66 | 61-73 |
+| Note to editor | 18-37 / 36-69 | 48-69 |
+| Editor to note | 31-46 / 79-88 | 74-82 |
+| Note to inbox | 20-35 / 79-101 | 66-78 |
+| Inbox to Home | 15-25 / 163-204 | 164-179 |
+
+**Classification:** Significant for the number of changes, the aim. The time until the screen is
+complete did not get shorter: opening a note may be some 20 ms slower, the way back is about equal.
+Home still needs most of its time to compose.
+
+## 2026-12-27 - A note with many links opened empty
+
+**Problem observed.** With the chrome fixed, a 450-line note with 450 links still opened as an empty
+page, and its text followed some 500 ms later. Its caches were warm.
+
+**Findings.**
+1. The reader looked up all links for prefetching on the main thread, right after publishing the
+   note and before it was drawn: 420 ms, and again after every pause in scrolling.
+2. Prefetch sent all 450 linked notes through caches of 64. That pushed out the note just tapped, and
+   kept the links farthest from the viewport.
+3. Even a warm note loaded through a check on another thread, which left the first frame empty.
+
+**Change.** Links are looked up in the background, once per version of a note. A prefetch batch holds
+at most 32 notes, the closest first. The reader starts with what is in memory, and the same load as
+before then checks and corrects it.
+
+Reproduce with `./lab/android/lab test --class com.eskerra.go.perf.LongNoteflowTest`, which now also
+requires one change of picture for opening a note. Four runs, debug build, ms until the last change.
+
+| Open a note | Before | 1 fixed | All fixed |
+| --- | --- | --- | --- |
+| Lists (450 links) | 588-606, 2 changes | 180-196, 2 changes | 113-221, 1 change |
+
+**Classification:** Significant.

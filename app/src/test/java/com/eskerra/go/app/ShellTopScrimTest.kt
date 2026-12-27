@@ -49,14 +49,6 @@ class ShellTopScrimTest {
     }
 
     @Test
-    fun topScrimAlpha_isSolidUnlessTheScreenHasItsOwnBarThere() {
-        assertEquals(1f, topScrimAlpha(0f, titleCovered = false, fadePx = 56f))
-        assertEquals(0f, topScrimAlpha(0f, titleCovered = true, fadePx = 56f))
-        assertEquals(0.5f, topScrimAlpha(28f, titleCovered = true, fadePx = 56f))
-        assertEquals(1f, topScrimAlpha(Float.MAX_VALUE, titleCovered = true, fadePx = 56f))
-    }
-
-    @Test
     fun scrolledFromTopPx_whileFirstItemIsLaidOut_isItsDistanceFromRest() {
         assertEquals(0f, scrolledFromTopPx(firstItemOffsetPx = 0, isEmpty = false))
         assertEquals(1f, scrolledFromTopPx(firstItemOffsetPx = -1, isEmpty = false))

@@ -21,11 +21,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -46,14 +43,14 @@ import com.eskerra.go.ui.theme.EskerraHeadingH1
 import kotlin.math.roundToInt
 
 /**
- * The workspace named between the floating buttons. A null [onTap] makes it passive, as in the
- * editor where leaving would drop unsaved work. It offers to switch when there are two [entries].
+ * The workspace named between the floating buttons. It offers to switch when there are two
+ * [entries].
  */
 data class ShellTitle(
     val label: String,
     val active: WorkspaceRef?,
     val entries: List<WorkspaceEntry>,
-    val onTap: (() -> Unit)?,
+    val onTap: () -> Unit,
     val onSelect: (WorkspaceRef) -> Unit
 )
 
@@ -63,35 +60,9 @@ private val SwipeThreshold = 48.dp
 /** Past the first or last workspace the name barely follows the finger. */
 private const val EDGE_RESISTANCE = 0.2f
 
-/** Lets a screen take the title's place, as the inbox selection bar does. */
-internal class ShellTitleController {
-    private var covers by mutableIntStateOf(0)
-    val covered: Boolean get() = covers > 0
-
-    fun cover() {
-        covers++
-    }
-
-    fun uncover() {
-        covers--
-    }
-}
-
-internal val LocalShellTitleController = compositionLocalOf { ShellTitleController() }
-
-/** Hides the shell title while this is composed. */
-@Composable
-fun HideShellTitle() {
-    val controller = LocalShellTitleController.current
-    DisposableEffect(controller) {
-        controller.cover()
-        onDispose { controller.uncover() }
-    }
-}
-
 @Composable
 fun ShellWorkspaceTitle(title: ShellTitle, modifier: Modifier = Modifier) {
-    val switchable = title.onTap != null && title.entries.size > 1
+    val switchable = title.entries.size > 1
     val previous = WorkspaceOrder.neighbour(title.entries, title.active, -1)
     val next = WorkspaceOrder.neighbour(title.entries, title.active, 1)
     var dragPx by remember { mutableFloatStateOf(0f) }
@@ -158,7 +129,7 @@ fun ShellWorkspaceTitle(title: ShellTitle, modifier: Modifier = Modifier) {
             modifier = Modifier
                 .weight(1f, fill = false)
                 .offset { IntOffset(dragPx.roundToInt(), 0) }
-                .then(title.onTap?.let { Modifier.clickable(onClick = it) } ?: Modifier)
+                .clickable(onClick = title.onTap)
                 .semantics { if (switchable) customActions = actions }
                 .padding(top = 2.dp)
         )

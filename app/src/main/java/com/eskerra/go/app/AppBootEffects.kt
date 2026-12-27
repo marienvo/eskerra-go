@@ -21,7 +21,9 @@ import com.eskerra.go.feature.todayhub.TodayHubUiState
 import com.eskerra.go.feature.todayhub.TodayHubViewModel
 import com.eskerra.go.ui.markdown.LocalParsedMarkdownCache
 import java.io.File
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 /** Home prefetch waits this long past the settle frame before submitting, so it never contends
  * with whatever the settling frame itself is still finishing (compositing, boot sync kickoff). */
@@ -98,7 +100,10 @@ internal fun AppBootEffects(
         }
         withFrameNanos { }
         delay(HOME_PREFETCH_DELAY_MS)
-        val targets = TodayHubPrefetchTargets.resolve(todayHubContent, parsedMarkdownCache)
+        // Off the main thread: a week with hundreds of links takes many frames to look up.
+        val targets = withContext(Dispatchers.Default) {
+            TodayHubPrefetchTargets.resolve(todayHubContent, parsedMarkdownCache)
+        }
         NoteNavTrace.log(
             "prefetch.submit",
             "source=home count=${targets.size} targets=${targets.map { it.value }}"

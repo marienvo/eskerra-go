@@ -6,7 +6,7 @@ Product behavior and boundaries for the native Android app. Non-obvious rules th
 
 - Git-first workspace setup (one workspace per install).
 - Clone from `file://` or sanitized `https://` remotes; vault sync for HTTPS remotes only.
-- Inbox list from markdown files; create and edit inbox notes; non-inbox notes read-only.
+- Inbox page listing markdown files; create and edit inbox notes; non-inbox notes read-only.
 - Boards (folders with a `.board` marker) as read-only card overviews; see [boards.md](boards.md).
 - Markdown reader with clickable wiki links (title or filename stem, case-insensitive; path-like targets stay case-sensitive).
 - Full-text vault search (SQLite FTS5).
@@ -16,19 +16,53 @@ Product behavior and boundaries for the native Android app. Non-obvious rules th
 
 ## Workspaces and the title bar
 
-A workspace is a noteflow or a [Board](boards.md). Home, the reader and the editor name the active
-one in a title that stays put while the content scrolls.
+A workspace is a noteflow or a [Board](boards.md). Home, the inbox page, the reader and the editor
+name the active one in a title that stays put while the content scrolls.
 
 - Tapping the name leads to that workspace's Home. On Home already, a noteflow returns to the
   current week and a Board scrolls to the top.
 - With two or more workspaces the title has a ▾ that lists them, noteflows first, and a horizontal
   swipe over the title goes to the next or previous one, stopping at both ends. Switching from a
   note leads to Home.
-- In the editor the title is passive, so no text is dropped. An inbox selection replaces it.
+- In the editor each of these is a way out, so with unsaved text it asks what
+  [Back](#leaving-the-editor) asks.
+- Title, Back and edge fades belong to the screen and are drawn with it (`ShellScreen`), so opening
+  or leaving a screen is one change of picture. Only the menu and the compose pill stay put.
 - Content fades into the page behind the title, in one long curve without a solid bar or an edge.
   The fade stretches with the first 32 dp of scrolling, so at rest nothing on the page is dimmed.
-  An inbox selection bar scrolls with the list, so there the fade comes in as the bar leaves.
+  An inbox selection brings its own solid bars instead.
 - A notification, and a link to a week file, activate the noteflow they belong to.
+
+### Leaving the editor
+
+With unsaved text, Back (button or system) and the workspace title ask "Save changes?": Save, Discard
+(drops the text and its draft) or Cancel. After Save or Discard the user ends up where they were
+going; if saving fails they stay, and the switch is forgotten. Without changes leaving is immediate,
+and while a save runs it does nothing. The menu does not ask: it opens on top of the editor, which
+keeps its text.
+
+## Noteflow Home and the inbox page
+
+Each screen has one job: Home is for reading the week, the inbox is for working through what came
+in.
+
+- A noteflow's Home starts with one **Inbox** line, then the dated folders and the week. The line
+  shows how many rows the inbox holds, is muted without a number when there are none, and keeps its
+  height whatever it shows. While the inbox is not read yet it shows no number.
+- The line opens the inbox page. It has Back, the menu, the compose pill and pull to sync. It has
+  the workspace title like any other screen; its own name is a heading above the rows, where Home
+  has the line that leads to it.
+- A note saved from the pill on Home raises the count.
+- A week opened from an inbox row shows on Home; Back returns to the inbox.
+- An empty inbox shows "All clear" in the middle of the page. It fades in only when the last row
+  leaves while the page is open. An inbox that is not read yet stays blank.
+
+### Selection
+
+A row's age dot or a long press starts a selection; while it lasts a tap on a row toggles it, and
+rows of the other kind are dimmed. Close and the count take the title's place, and the actions take
+the compose pill's place, with their names under them. Title, buttons and pill are hidden, and the
+rows do not move. Back or close ends the selection. Delete asks first, as it cannot be undone here.
 
 ## Share target (other apps → inbox draft)
 
@@ -52,7 +86,7 @@ Rules that follow from that:
 - **`EXTRA_SUBJECT` wins and costs no network call.** The page `<title>` is fetched only when no usable subject arrived; it is bounded (4 s, 256 KB, textual responses only) and any failure is silent — the draft is already usable, and the user simply types the title.
 - **A late-arriving fetched title is applied only while the draft is untouched** — still byte-for-byte what the app wrote for that share, with no save in flight. One keystroke and it is dropped silently.
 - **A share never destroys typed text**: it takes a blank draft, otherwise it appends below. A share arriving mid-save is replayed after the save settles.
-- **A share always lands where the pill is visible**: it pops out of search (the pill drives the query there) and leaves a Board for the last noteflow (a Board has no pill), and leaves the user in place on the inbox or a note reader.
+- **A share always lands where the pill is visible**: it pops out of search (the pill drives the query there) and leaves a Board for the last noteflow (a Board has no pill), and leaves the user in place on Home, the inbox or a note reader. It ends an inbox selection, which hides the pill.
 - If the workspace is not set up yet, the share waits and is delivered once setup completes; it is not persisted across process death.
 - `MainActivity` is `singleTask`, so a share reuses the single existing instance instead of building a second composition root. Consequence: **Back after a share returns to the launcher**, not to the sharing app.
 
@@ -99,10 +133,9 @@ read in the background after a scan, for new and changed notes only, up to 5000 
 then the file time counts. A Noteflow switch never waits for a scan or a sync: it paints from the
 last known registry, which a full load then corrects.
 
-Selecting inbox notes offers delete, snooze and, with more than one Noteflow, **Move to
-workspace**: the file is renamed into that Noteflow's `Inbox/`, byte for byte. A taken name gets a
+Selecting inbox notes offers delete, snooze and, with more than one Noteflow, **Move**: the file is renamed into that Noteflow's `Inbox/`, byte for byte. A taken name gets a
 numeric suffix, so nothing is replaced. Links inside the note are not rewritten. Selecting other
-rows offers **Mark done**; a mixed selection offers none of these. Marking a dated note done appends ✅ to its first H1, or adds
+rows offers **Mark done**; a selection holds only one of the two kinds. Marking a dated note done appends ✅ to its first H1, or adds
 `# <file name> ✅` below any frontmatter. It refuses a note that changed since it was listed, and one
 with a Setext title.
 
@@ -111,7 +144,8 @@ or not that note is editable, and changes no other byte. The token is found agai
 by its position among equal tokens; if that is not certain, nothing is written and the row stays
 selected. All marks in one note are one write under the shared Git mutex. Order: oldest first; a missing time
 sorts on top; then file name (numeric, ignoring case) and path. A row shows the title, a snippet
-without frontmatter or Markdown syntax, a relative date and its kind (🗒️ note, 📬 dated note, ‼️ action, 🔔 reminder).
+without frontmatter or Markdown syntax, a relative date and a muted icon for its kind (note, dated note, action, reminder). A small
+dot shows its age.
 A dated row is titled after its folder.
 
 Inbox cold start may show the last cached inbox list briefly while the workspace rescan runs in the background (see [boot-optimization.md](boot-optimization.md)).
@@ -132,10 +166,6 @@ bundled and leaving the app delivers them; see
 Boot's sync waits until launch has settled and one frame has been drawn, keeping Git and network work
 off the startup path ([boot-optimization.md](boot-optimization.md)); the first `ON_START` of the
 process is boot's, so it does not sync twice.
-
-**Back in the editor.** With unsaved text, Back (button or system) asks "Save changes?": Save,
-Discard (drops the text and its draft) or Cancel. Without changes it leaves at once. Other ways out
-of the editor, such as the menu, do not ask.
 
 Delivery uses WorkManager, so it continues after the app is left.
 

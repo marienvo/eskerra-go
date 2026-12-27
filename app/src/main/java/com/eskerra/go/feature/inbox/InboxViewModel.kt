@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -207,12 +208,19 @@ class InboxViewModel(
         _selectedNoteIds.value = emptySet()
     }
 
+    /** A row that left the list is not acted on: the count no longer shows it. */
+    private fun dropUnshownSelection() {
+        val shown = currentNotes().mapTo(HashSet()) { it.id }
+        _selectedNoteIds.update { selected -> selected.filterTo(HashSet()) { it in shown } }
+    }
+
     fun snoozeSelected(date: LocalDate) {
         val usecase = snoozeInboxNotes ?: return
         if (date <= LocalDate.now()) {
             _deleteError.value = "Choose a date from tomorrow onward."
             return
         }
+        dropUnshownSelection()
         if (_isDeleting.value || _selectedNoteIds.value.isEmpty()) return
         val selected = _selectedNoteIds.value
         val hubFolder = scope.hubFolder
@@ -250,6 +258,7 @@ class InboxViewModel(
 
     fun moveSelected(targetHubFolder: String) {
         val usecase = moveInboxNotes ?: return
+        dropUnshownSelection()
         if (_isDeleting.value || _selectedNoteIds.value.isEmpty()) return
         val selected = _selectedNoteIds.value
         val hubFolder = scope.hubFolder

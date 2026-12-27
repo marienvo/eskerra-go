@@ -59,6 +59,7 @@ import com.eskerra.go.data.workspace.WorkspacePaths
 import com.eskerra.go.feature.sync.AppSyncViewModel
 import com.eskerra.go.feature.todayhub.TodayHubUiState
 import com.eskerra.go.feature.todayhub.TodayHubViewModel
+import com.eskerra.go.feature.workspace.ActiveWorkspace
 import com.eskerra.go.ui.selection.LocalNewInboxNoteFromLink
 import com.eskerra.go.ui.selection.LocalNewInboxNoteFromSelection
 import java.io.File
@@ -128,6 +129,8 @@ fun App(
     val datedHeaderRetention = remember { DatedNoteHeaderRetention() }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
+    val shownScreen = remember { ShownScreen() }
+    val leaveGuard = remember { LeaveGuard() }
     val homeSignals = remember { HomeSignals() }
     var inboxRefreshSignal by remember { mutableIntStateOf(0) }
     var menuOpen by remember { mutableStateOf(false) }
@@ -218,23 +221,28 @@ fun App(
         navController = navController,
         shareIntake = shareIntake,
         workspace = workspace,
-        active = active
+        active = active,
+        signals = homeSignals
     )
     val boards = rememberBoards(currentConfig, filesDir, launchSettled, inboxRefreshSignal)
-    val title = rememberShellTitle(
-        currentRoute, active, workspaceHeader, todayHubState, boards,
-        workspace, todayHubViewModel, navController, homeSignals
+    val screens = ShellScreenChrome(
+        currentEntryId = backStackEntry?.id,
+        currentRoute = currentRoute,
+        shown = shownScreen,
+        titleOf = { route ->
+            shellTitleOf(
+                route, active, workspaceHeader, todayHubState, boards,
+                workspace, todayHubViewModel, navController, homeSignals, leaveGuard
+            )
+        },
+        hasPill = { shouldShowNewNoteInput(it) && active != ActiveWorkspace.Restoring },
+        onBack = { navController.popBackStack() }
     )
     AppShell(
         syncIndicator = syncIndicator,
         shellInput = shellInputState.presentation,
         onMenuClick = { menuOpen = true },
-        onBack = if (AppRoute.hasBackButton(currentRoute)) {
-            { navController.popBackStack() }
-        } else {
-            null
-        },
-        title = title
+        screens = screens
     ) { contentModifier ->
         val navGraphContext = AppNavGraphContext(
             currentConfig = currentConfig,
@@ -292,6 +300,7 @@ fun App(
             onStartSurfaceReady = onStartSurfaceReady
         )
         CompositionLocalProvider(
+            LocalLeaveGuard provides leaveGuard,
             LocalNewInboxNoteFromSelection provides shellInputState.onTextSelected,
             LocalNewInboxNoteFromLink provides shellInputState.onMissingLinkTapped
         ) {

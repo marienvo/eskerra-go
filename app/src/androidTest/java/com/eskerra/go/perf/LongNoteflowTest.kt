@@ -34,7 +34,7 @@ class LongNoteflowTest : NoteflowPerfTest() {
                         activity.onBackPressedDispatcher.onBackPressed()
                     }
                     report(index, name, "landing", landing)
-                    listOf(switch, landing)
+                    listOf(switch, open, landing)
                 }
             }.maxOf { it.changes.size }
         }
@@ -89,6 +89,6 @@ class LongNoteflowTest : NoteflowPerfTest() {
         const val IDLE_MS = 1_000L
         const val QUIET_MS = 700L
         const val MAX_MS = 6_000L
-        const val MAX_CHANGES = 2
+        const val MAX_CHANGES = 1
     }
 }
