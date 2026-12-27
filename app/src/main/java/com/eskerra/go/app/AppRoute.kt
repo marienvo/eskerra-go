@@ -15,7 +15,7 @@ enum class NoteOpenSource(val routeValue: String) {
 object AppRoute {
     const val HOME_GRAPH = "home-graph"
 
-    const val INBOX = "inbox"
+    const val HOME = "home"
     const val SEARCH = "search"
     const val SYNC = "sync"
     const val SYNC_SETTINGS = "sync-settings"

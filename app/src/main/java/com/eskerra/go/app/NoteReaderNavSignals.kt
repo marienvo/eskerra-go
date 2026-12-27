@@ -27,7 +27,7 @@ internal fun consumeNoteReaderChanged(
 
 internal fun NavHostController.markInboxNotesChanged() {
     runCatching {
-        getBackStackEntry(AppRoute.INBOX).savedStateHandle[NOTES_CHANGED_KEY] = true
+        getBackStackEntry(AppRoute.HOME).savedStateHandle[NOTES_CHANGED_KEY] = true
     }
 }
 

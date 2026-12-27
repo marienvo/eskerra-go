@@ -135,7 +135,7 @@ internal fun rememberNoteOpener(
     DisposableEffect(navController) {
         // Leaving Home any other way ends the way back.
         val listener = NavController.OnDestinationChangedListener { _, destination, _ ->
-            if (destination.route != AppRoute.INBOX) returnRoute.value = null
+            if (destination.route != AppRoute.HOME) returnRoute.value = null
         }
         navController.addOnDestinationChangedListener(listener)
         onDispose { navController.removeOnDestinationChangedListener(listener) }
@@ -154,10 +154,10 @@ internal fun rememberNoteOpener(
                 focusManager.clearFocus(force = true)
                 val entry = navController.currentBackStackEntry
                 val route = entry?.destination?.route
-                if (route != AppRoute.INBOX) {
+                if (route != AppRoute.HOME) {
                     val origin =
                         returnRouteFor(route, entry?.arguments?.getString(AppRoute.NOTE_ARG))
-                    navController.popBackStack(AppRoute.INBOX, inclusive = false)
+                    navController.popBackStack(AppRoute.HOME, inclusive = false)
                     returnRoute.value = origin
                 }
             },

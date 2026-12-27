@@ -105,7 +105,7 @@ internal fun AppInboxRoute(
         val lifecycle = ProcessLifecycleOwner.get().lifecycle
         fun updateSnoozeActivity() {
             inboxViewModel.setSnoozeActive(
-                currentRoute == AppRoute.INBOX &&
+                currentRoute == AppRoute.HOME &&
                     lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
             )
         }
@@ -152,7 +152,7 @@ internal fun AppInboxRoute(
 
     LaunchedEffect(currentRoute) {
         val notesChanged = entry.savedStateHandle.remove<Boolean>(NOTES_CHANGED_KEY) == true
-        if (currentRoute == AppRoute.INBOX && notesChanged) {
+        if (currentRoute == AppRoute.HOME && notesChanged) {
             inboxViewModel.refresh()
             todayHubViewModel.retry()
             appSyncViewModel.refreshLocalStatusQuietly()

@@ -74,6 +74,6 @@ internal fun OtherRouteReadyEffect(route: String?, onReady: () -> Unit) {
 
 /** Home, reader and editor report their own readiness. */
 internal fun isReadyOnComposition(route: String?): Boolean = route != null &&
-    route != AppRoute.INBOX &&
+    route != AppRoute.HOME &&
     route != AppRoute.NOTE_PATTERN &&
     route != AppRoute.EDITOR_PATTERN

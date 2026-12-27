@@ -83,7 +83,7 @@ class AppLaunchSettledTest {
     fun routesWithoutContentToAwaitAreReadyOnComposition() {
         assertTrue(isReadyOnComposition(AppRoute.SYNC))
         assertTrue(isReadyOnComposition(AppRoute.NOTIFICATION_LIST))
-        assertFalse(isReadyOnComposition(AppRoute.INBOX))
+        assertFalse(isReadyOnComposition(AppRoute.HOME))
         assertFalse(isReadyOnComposition(AppRoute.NOTE_PATTERN))
         assertFalse(isReadyOnComposition(AppRoute.EDITOR_PATTERN))
         assertFalse(isReadyOnComposition(null))

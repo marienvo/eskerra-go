@@ -61,7 +61,7 @@ class AppRouteTest {
         assertTrue(AppRoute.isConcreteNoteRoute(AppRoute.note(noteId)))
         assertFalse(AppRoute.isConcreteNoteRoute(AppRoute.NOTE_PATTERN))
         assertFalse(AppRoute.isConcreteNoteRoute(AppRoute.EDITOR_PATTERN))
-        assertFalse(AppRoute.isConcreteNoteRoute(AppRoute.INBOX))
+        assertFalse(AppRoute.isConcreteNoteRoute(AppRoute.HOME))
         assertFalse(AppRoute.isConcreteNoteRoute(null))
     }
 
@@ -73,14 +73,14 @@ class AppRouteTest {
         assertTrue(AppRoute.isNoteReaderRoute(AppRoute.NOTE_PATTERN))
         assertTrue(AppRoute.isNoteReaderRoute(AppRoute.note(noteId)))
         assertFalse(AppRoute.isNoteReaderRoute(AppRoute.EDITOR_PATTERN))
-        assertFalse(AppRoute.isNoteReaderRoute(AppRoute.INBOX))
+        assertFalse(AppRoute.isNoteReaderRoute(AppRoute.HOME))
         assertFalse(AppRoute.isNoteReaderRoute(null))
     }
 
     @Test
     fun backButtonShowsOnTheReaderOnly() {
         assertTrue(AppRoute.hasBackButton(AppRoute.NOTE_PATTERN))
-        assertFalse(AppRoute.hasBackButton(AppRoute.INBOX))
+        assertFalse(AppRoute.hasBackButton(AppRoute.HOME))
         assertFalse(AppRoute.hasBackButton(null))
     }
 

@@ -96,7 +96,7 @@ class AppNavigationHardeningTest {
 
         assertFalse(
             consumeNoteReaderChanged(
-                currentRoute = AppRoute.INBOX,
+                currentRoute = AppRoute.HOME,
                 noteId = noteId,
                 savedStateHandle = savedStateHandle
             )

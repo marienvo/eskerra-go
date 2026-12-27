@@ -43,13 +43,13 @@ internal fun rememberShellTitle(
     navController: NavHostController,
     signals: HomeSignals
 ): ShellTitle? {
-    val onHome = currentRoute == AppRoute.INBOX
+    val onHome = currentRoute == AppRoute.HOME
     val inEditor = currentRoute == AppRoute.EDITOR_PATTERN
     if (!onHome && !inEditor && !AppRoute.isNoteReaderRoute(currentRoute)) return null
 
     val activeEntry = activeEntryOf(active, header)
     val showHome = {
-        if (!onHome) navController.popBackStack(AppRoute.INBOX, inclusive = false)
+        if (!onHome) navController.popBackStack(AppRoute.HOME, inclusive = false)
     }
     val select: (WorkspaceRef) -> Unit = { target ->
         when (target) {

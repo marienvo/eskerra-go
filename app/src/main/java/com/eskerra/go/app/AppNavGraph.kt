@@ -118,8 +118,8 @@ internal data class AppNavGraphContext(
 )
 
 internal fun NavGraphBuilder.homeGraph(ctx: AppNavGraphContext) {
-    navigation(startDestination = AppRoute.INBOX, route = AppRoute.HOME_GRAPH) {
-        opaqueComposable(AppRoute.INBOX) { entry ->
+    navigation(startDestination = AppRoute.HOME, route = AppRoute.HOME_GRAPH) {
+        opaqueComposable(AppRoute.HOME) { entry ->
             when (val active = ctx.activeWorkspace) {
                 ActiveWorkspace.Restoring -> Unit
                 is ActiveWorkspace.Board -> AppBoardHome(ctx, active.ref)

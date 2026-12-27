@@ -60,7 +60,7 @@ internal fun rememberShellInput(
                 ShareNavAction.PopSearch -> navController.popBackStack()
                 ShareNavAction.ShowNoteflowHome -> {
                     workspace.showNoteflow()
-                    navController.popBackStack(AppRoute.INBOX, inclusive = false)
+                    navController.popBackStack(AppRoute.HOME, inclusive = false)
                 }
             }
         }
