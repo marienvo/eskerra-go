@@ -2,7 +2,8 @@ package com.eskerra.go.core.search
 
 /**
  * Builds a safe FTS5 [MATCH] expression from user tokens (spec §12.4).
- * Each token is wrapped in double-quotes (phrase) and combined with implicit AND.
+ * Each token is wrapped in double-quotes (phrase). As in Studio, a note matching any token is a hit;
+ * notes matching more of them rank higher.
  */
 object Fts5Query {
     private val operatorTokens = setOf("and", "or", "not", "near")
@@ -25,7 +26,7 @@ object Fts5Query {
             val escaped = token.replace("\"", "\"\"")
             parts += "\"$escaped\""
         }
-        return parts.takeIf { it.isNotEmpty() }?.joinToString(" ")
+        return parts.takeIf { it.isNotEmpty() }?.joinToString(" OR ")
     }
 
     fun tokenizeQuery(queryTrimmed: String): List<String> =

@@ -21,11 +21,12 @@ data class VaultSearchNoteResult(
 
 data class SearchCandidate(
     val uri: String,
-    val relPath: String,
+    val name: VaultNoteName,
+    /** The title shown in results: the note's H1, or its file name without one. */
     val title: String,
-    val filename: String,
     val body: String,
-    val bm25: Float
+    /** Query relevance; higher is better, unlike SQLite's `bm25()`. */
+    val relevance: Float
 )
 
 data class RankedNote(

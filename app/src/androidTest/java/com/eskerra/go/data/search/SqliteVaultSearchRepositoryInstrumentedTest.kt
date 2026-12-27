@@ -74,6 +74,31 @@ class SqliteVaultSearchRepositoryInstrumentedTest {
     }
 
     @Test
+    fun search_putsNoteNamedLikeTheQueryFirst() = runBlocking {
+        val workspace = File(filesDir, WorkspacePaths.DEFAULT_RELATIVE_PATH)
+        val folder = File(workspace, "Lisanne").apply { mkdirs() }
+        File(workspace, "Inbox/Lisanne.md").writeText("# Contact\n\n" + "long text ".repeat(500))
+        File(workspace, "Inbox/Familie Lisanne.md").writeText("Lisanne")
+        repeat(210) { File(folder, "mention-$it.md").writeText("Lisanne lisanne lisanne") }
+        val maintain = MaintainVaultSearchIndex(repository)
+        repeat(3) { maintain(config, filesDir).getOrThrow() }
+
+        val search = SearchVault(repository)
+        val exact = search(config, filesDir, "lisanne", searchId = 5L).getOrThrow().notes
+        val typo = search(config, filesDir, "lisane", searchId = 6L).getOrThrow().notes
+
+        // Both orders are Studio's for this vault.
+        assertEquals(
+            listOf("Inbox/Lisanne.md", "Inbox/Familie Lisanne.md"),
+            exact.take(2).map { it.relativePath }
+        )
+        assertEquals(
+            listOf("Inbox/Familie Lisanne.md", "Inbox/Lisanne.md"),
+            typo.take(2).map { it.relativePath }
+        )
+    }
+
+    @Test
     fun repairIndex_rebuildsAfterDeletingDatabase() = runBlocking {
         val maintain = MaintainVaultSearchIndex(repository)
         val repair = RepairVaultSearchIndex(repository)

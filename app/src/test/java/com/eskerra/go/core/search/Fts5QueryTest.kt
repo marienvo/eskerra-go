@@ -7,9 +7,9 @@ import org.junit.Test
 class Fts5QueryTest {
 
     @Test
-    fun buildSafeMatch_joinsQuotedTokensWithImplicitAnd() {
+    fun buildSafeMatch_matchesAnyQuotedToken() {
         assertEquals(
-            "\"foo\" \"bar\"",
+            "\"foo\" OR \"bar\"",
             Fts5Query.buildSafeMatch(Fts5Query.tokenizeQuery("foo bar"))
         )
     }
@@ -45,7 +45,7 @@ class Fts5QueryTest {
     @Test
     fun buildSafeMatch_supportsUnicodeTokens() {
         assertEquals(
-            "\"café\" \"🎉\"",
+            "\"café\" OR \"🎉\"",
             Fts5Query.buildSafeMatch(Fts5Query.tokenizeQuery("café 🎉"))
         )
         assertEquals("\"你好\"", Fts5Query.buildSafeMatch(listOf("你好")))

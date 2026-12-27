@@ -141,3 +141,36 @@ the UI with the native result order. The translated profile run confirms ARM64
 build and functional parity. Its broad-query p95 and additional APK size deserve
 measurement on native ARM64 hardware before adopting the engine. This probe
 changes the test harness only, so the shipped Android app continues to use FTS5.
+
+## 2026-12-27 · H03 · Studio ranking on the FTS5 backend
+
+**Classification** Significant for result order. The app keeps FTS5.
+
+**Cause** A note named like the query could rank below notes that only mention it.
+`SearchRanker` added SQLite's `bm25()` as if higher were better, while SQLite returns
+lower, negative numbers for better matches. Title and folder matches shared one tier.
+The H1 replaced the file name as title. SQLite cut the candidates at 100 on `bm25()`
+before ranking, so a name match could be dropped.
+
+**Change** `SearchRanker` uses the tiers, distance boosts and tie order of Notebox's
+`ranking.rs`, with the file name as title. `VaultNameRelevance` scores all names per
+field, with typos, outside FTS5. Tokens combine with OR and the limit is 200, as in Studio.
+The index schema is unchanged.
+
+**Setup** Notebox `48b266d3`, the H01 corpus, API 36 x86_64 Lab, debug app, one run per
+version against one desktop reference.
+
+| Measurement | Before | After |
+|---|---:|---:|
+| Same paths in the same order | 6 of 17 | 10 of 17 |
+| Same first result, of the 11 queries with desktop results | 6 | 11 |
+| Typical query median | 0.4–1.0 ms | 1.7–3.4 ms |
+| `bulkfixture` median | 7.56 ms (100 results) | 22.75 ms (200 results) |
+
+Scoring and shortlisting 5,000 synthetic names that all match took about 117 ms in the
+same debug build.
+
+**Remaining differences** Typos in body text are not matched (`lisane`, and `and` in
+`budget AND review`); Studio ranks those below name matches. Five queries return a file
+that Studio does not index: `.markdown`, `.MD`, oversize, invalid UTF-8 and sync-conflict
+files. That is file eligibility, not ranking.

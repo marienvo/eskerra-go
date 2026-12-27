@@ -8,6 +8,8 @@ import com.eskerra.go.core.repository.VaultSearchRepository
 import com.eskerra.go.core.search.Fts5Query
 import com.eskerra.go.core.search.SearchCandidate
 import com.eskerra.go.core.search.SearchRanker
+import com.eskerra.go.core.search.VaultNameRelevance
+import com.eskerra.go.core.search.VaultNoteName
 import com.eskerra.go.core.search.VaultSearchException
 import com.eskerra.go.core.search.VaultSearchIndexStatus
 import com.eskerra.go.core.search.compareVaultSearchNotes
@@ -89,14 +91,10 @@ class SqliteVaultSearchRepository(private val appContext: Context) : VaultSearch
                     ?: return@runCatching SearchOutcome(searchId, "", emptyList(), emptyStatus())
                 val db = helper.ensureOpen()
                 val status = VaultSearchIndexer.readStatus(db)
-                val candidates = queryCandidates(db, matchExpr)
-                val ranked = candidates.map { candidate ->
-                    SearchRanker.rank(candidate, trimmed, tokens)
-                }
-                val notes = ranked
+                val notes = queryCandidates(db, matchExpr, trimmed, tokens)
+                    .map { SearchRanker.rank(it, trimmed, tokens) }
                     .map(::rankedNoteToResult)
                     .sortedWith(::compareVaultSearchNotes)
-                    .take(FINAL_RESULT_MAX)
                 SearchOutcome(
                     searchId = searchId,
                     vaultInstanceId = status.vaultInstanceId,
@@ -141,52 +139,83 @@ class SqliteVaultSearchRepository(private val appContext: Context) : VaultSearch
 
     private fun queryCandidates(
         db: VaultSearchSqlSession,
-        matchExpr: String
-    ): List<SearchCandidate> = try {
-        runQueryCandidates(db, matchExpr, useBm25 = true)
-    } catch (first: SQLiteException) {
-        try {
-            runQueryCandidates(db, matchExpr, useBm25 = false)
-        } catch (_: SQLiteException) {
-            throw VaultSearchSqliteErrorMapper.map(first)
+        matchExpr: String,
+        query: String,
+        tokens: List<String>
+    ): List<SearchCandidate> {
+        val names = readNames(db)
+        val relevance = HashMap(VaultNameRelevance.score(names, tokens))
+        readTextRelevance(db, matchExpr).forEach { (rowId, score) ->
+            relevance.merge(rowId, score, Float::plus)
         }
+        val shortlist = SearchRanker.shortlist(names, relevance, query, tokens, RESULT_LIMIT)
+        return readCandidates(db, shortlist, names.associateBy { it.rowId }, relevance)
     }
 
-    private fun runQueryCandidates(
-        db: VaultSearchSqlSession,
-        matchExpr: String,
-        useBm25: Boolean
-    ): List<SearchCandidate> {
-        val rankExpr = if (useBm25) "bm25(vault_search_notes)" else "rank"
-        val out = mutableListOf<SearchCandidate>()
-        db.rawQuery(
-            """
-            SELECT uri, rel_path, title, filename, body, $rankExpr AS rk
-            FROM vault_search_notes
-            WHERE vault_search_notes MATCH ?
-            ORDER BY rk
-            LIMIT ?
-            """.trimIndent(),
-            arrayOf(matchExpr, FTS_CANDIDATE_LIMIT.toString())
-        ).use { cursor ->
-            val uriIndex = cursor.getColumnIndexOrThrow("uri")
-            val relIndex = cursor.getColumnIndexOrThrow("rel_path")
-            val titleIndex = cursor.getColumnIndexOrThrow("title")
-            val filenameIndex = cursor.getColumnIndexOrThrow("filename")
-            val bodyIndex = cursor.getColumnIndexOrThrow("body")
-            val rankIndex = cursor.getColumnIndexOrThrow("rk")
-            while (cursor.moveToNext()) {
-                out += SearchCandidate(
-                    uri = cursor.getString(uriIndex),
-                    relPath = cursor.getString(relIndex),
-                    title = cursor.getString(titleIndex),
-                    filename = cursor.getString(filenameIndex),
-                    body = cursor.getString(bodyIndex).orEmpty(),
-                    bm25 = cursor.getFloat(rankIndex)
-                )
+    private fun readNames(db: VaultSearchSqlSession): List<VaultNoteName> =
+        db.rawQuery("SELECT fts_rowid, rel_path, filename FROM note_meta", null).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    add(
+                        VaultNoteName(
+                            rowId = cursor.getLong(0),
+                            relPath = cursor.getString(1),
+                            filename = cursor.getString(2)
+                        )
+                    )
+                }
             }
         }
-        return out
+
+    /**
+     * Relevance of the H1 and body for every full-text hit. The path and file name weigh nothing
+     * here because [VaultNameRelevance] scores them. SQLite returns better matches as lower,
+     * negative numbers, hence the sign flip.
+     */
+    private fun readTextRelevance(db: VaultSearchSqlSession, matchExpr: String): Map<Long, Float> =
+        db.rawQuery(
+            """
+            SELECT rowid, -bm25(vault_search_notes, 0.0, 0.0, 1.0, 0.0, 1.0)
+            FROM vault_search_notes
+            WHERE vault_search_notes MATCH ?
+            """.trimIndent(),
+            arrayOf(matchExpr)
+        ).use { cursor ->
+            buildMap {
+                while (cursor.moveToNext()) put(cursor.getLong(0), cursor.getFloat(1))
+            }
+        }
+
+    private fun readCandidates(
+        db: VaultSearchSqlSession,
+        rowIds: List<Long>,
+        names: Map<Long, VaultNoteName>,
+        relevance: Map<Long, Float>
+    ): List<SearchCandidate> {
+        if (rowIds.isEmpty()) return emptyList()
+        return db.rawQuery(
+            """
+            SELECT rowid, uri, title, body
+            FROM vault_search_notes
+            WHERE rowid IN (${rowIds.joinToString()})
+            """.trimIndent(),
+            null
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    val rowId = cursor.getLong(0)
+                    add(
+                        SearchCandidate(
+                            uri = cursor.getString(1),
+                            name = names.getValue(rowId),
+                            title = cursor.getString(2),
+                            body = cursor.getString(3),
+                            relevance = relevance.getValue(rowId)
+                        )
+                    )
+                }
+            }
+        }
     }
 
     private fun openDatabase(config: WorkspaceConfig, filesDir: File): VaultSearchDatabase? {
@@ -251,7 +280,7 @@ class SqliteVaultSearchRepository(private val appContext: Context) : VaultSearch
     }
 
     companion object {
-        private const val FTS_CANDIDATE_LIMIT = 100
-        private const val FINAL_RESULT_MAX = 150
+        /** Studio's result limit. */
+        private const val RESULT_LIMIT = 200
     }
 }
