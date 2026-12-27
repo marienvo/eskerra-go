@@ -1,12 +1,10 @@
 package com.eskerra.go.app
 
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -123,35 +121,19 @@ internal fun NavGraphBuilder.homeGraph(ctx: AppNavGraphContext) {
             when (val active = ctx.activeWorkspace) {
                 ActiveWorkspace.Restoring -> Unit
                 is ActiveWorkspace.Board -> AppBoardHome(ctx, active.ref)
-                ActiveWorkspace.Noteflow -> AppNoteflowHome(ctx, entry)
+                ActiveWorkspace.Noteflow -> AppNoteflowHomeRoute(ctx, entry)
+            }
+        }
+        opaqueComposable(AppRoute.INBOX) { entry ->
+            when (ctx.activeWorkspace) {
+                ActiveWorkspace.Restoring -> Unit
+                // A Board has no inbox.
+                is ActiveWorkspace.Board ->
+                    LaunchedEffect(Unit) { ctx.navController.popBackStack() }
+                ActiveWorkspace.Noteflow -> AppInboxRoute(ctx, entry)
             }
         }
     }
-}
-
-@Composable
-private fun AppNoteflowHome(ctx: AppNavGraphContext, entry: NavBackStackEntry) {
-    AppInboxRoute(
-        currentConfig = ctx.currentConfig,
-        filesDir = ctx.filesDir,
-        loadInboxSummaries = ctx.loadInboxSummaries,
-        deleteInboxNotes = ctx.deleteInboxNotes,
-        inboxWrites = ctx.inboxWrites,
-        todayHubViewModel = ctx.todayHubViewModel,
-        todayHubState = ctx.todayHubUiState,
-        activeTodayHubStore = ctx.activeTodayHubStore,
-        noteOpener = ctx.noteOpener,
-        workspaceRoot = ctx.workspaceRoot,
-        currentRoute = ctx.currentRoute,
-        entry = entry,
-        navController = ctx.navController,
-        appSyncViewModel = ctx.appSyncViewModel,
-        touchVaultSearchPaths = ctx.touchVaultSearchPaths,
-        onStartSurfaceReady = ctx.onStartSurfaceReady,
-        homeReselectSignal = ctx.homeSignals.noteflowReselect,
-        inboxRefreshSignal = ctx.inboxRefreshSignal,
-        launchSettled = ctx.launchSettled
-    )
 }
 
 internal fun NavGraphBuilder.sharedDestinations(ctx: AppNavGraphContext) {

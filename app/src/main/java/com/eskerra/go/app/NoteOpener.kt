@@ -116,6 +116,7 @@ internal fun returnRouteFor(route: String?, noteArg: String?): String? = when {
     route == AppRoute.NOTE_PATTERN ->
         noteArg?.let { AppRoute.note(AppRoute.noteIdOf(it)) }
     AppRoute.isSearchRoute(route) -> AppRoute.SEARCH
+    route == AppRoute.INBOX -> route
     route == AppRoute.NOTIFICATION_LIST -> route
     else -> null
 }

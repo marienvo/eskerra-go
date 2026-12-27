@@ -45,6 +45,8 @@ internal fun rememberShellTitle(
 ): ShellTitle? {
     val onHome = currentRoute == AppRoute.HOME
     val inEditor = currentRoute == AppRoute.EDITOR_PATTERN
+    // The inbox page names itself; switching workspace happens on Home.
+    if (currentRoute == AppRoute.INBOX) return INBOX_TITLE
     if (!onHome && !inEditor && !AppRoute.isNoteReaderRoute(currentRoute)) return null
 
     val activeEntry = activeEntryOf(active, header)
@@ -87,6 +89,14 @@ internal fun rememberShellTitle(
         onSelect = select
     )
 }
+
+private val INBOX_TITLE = ShellTitle(
+    label = "Inbox",
+    active = null,
+    entries = emptyList(),
+    onTap = null,
+    onSelect = {}
+)
 
 private fun activeEntryOf(active: ActiveWorkspace, header: WorkspaceHeader?): WorkspaceEntry? =
     when (active) {

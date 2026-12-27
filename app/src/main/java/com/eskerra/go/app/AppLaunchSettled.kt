@@ -72,8 +72,9 @@ internal fun OtherRouteReadyEffect(route: String?, onReady: () -> Unit) {
     StartSurfaceReadyEffect(isReadyOnComposition(route), onReady)
 }
 
-/** Home, reader and editor report their own readiness. */
+/** Home, inbox, reader and editor report their own readiness. */
 internal fun isReadyOnComposition(route: String?): Boolean = route != null &&
     route != AppRoute.HOME &&
+    route != AppRoute.INBOX &&
     route != AppRoute.NOTE_PATTERN &&
     route != AppRoute.EDITOR_PATTERN
