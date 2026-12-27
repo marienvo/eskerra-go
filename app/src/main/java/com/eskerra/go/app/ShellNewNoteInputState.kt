@@ -16,6 +16,7 @@ import com.eskerra.go.core.model.WorkspaceConfig
 import com.eskerra.go.core.repository.ActiveTodayHubStore
 import com.eskerra.go.core.usecase.CreateInboxNote
 import com.eskerra.go.core.usecase.TouchVaultSearchPaths
+import com.eskerra.go.data.notes.FileDraftStore
 import com.eskerra.go.feature.editor.CreateInboxNoteViewModel
 import com.eskerra.go.feature.editor.CreateInboxUiState
 import com.eskerra.go.feature.share.ShareIntakeViewModel
@@ -58,6 +59,10 @@ internal fun rememberShellNewNoteInputState(
             activeTodayHubStore = activeTodayHubStore
         )
     )
+    LaunchedEffect(createInboxNoteViewModel) {
+        createInboxNoteViewModel.useDrafts(FileDraftStore(filesDir, currentConfig))
+    }
+    AppLeftEffect(createInboxNoteViewModel, createInboxNoteViewModel::persistDraft)
     val createInboxState by createInboxNoteViewModel.uiState.collectAsState()
     val createInboxContent = createInboxState as? CreateInboxUiState.Content
     var fieldSignal by remember { mutableStateOf<ShellFieldSignal?>(null) }

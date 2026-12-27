@@ -20,6 +20,18 @@ interface NoteWriteRepository {
         markdown: String
     ): Result<Unit>
 
+    /**
+     * Writes only when the file still holds [expected], checked and written as one step.
+     * Returns `false`, changing nothing, when it does not.
+     */
+    suspend fun writeIfUnchanged(
+        config: WorkspaceConfig,
+        filesDir: File,
+        notePath: NotePath,
+        expected: String,
+        markdown: String
+    ): Result<Boolean> = Result.failure(UnsupportedOperationException())
+
     suspend fun exists(config: WorkspaceConfig, filesDir: File, notePath: NotePath): Result<Boolean>
 
     suspend fun delete(config: WorkspaceConfig, filesDir: File, notePath: NotePath): Result<Unit>

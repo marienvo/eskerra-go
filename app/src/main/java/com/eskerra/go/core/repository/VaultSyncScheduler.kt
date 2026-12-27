@@ -13,6 +13,9 @@ interface VaultSyncScheduler {
     /** Starts a sync after [delayMs], replacing an earlier delayed request. */
     fun scheduleDebouncedSync(delayMs: Long) = scheduleSync()
     fun cancelDebouncedSync() {}
+
+    /** Checks some time from now whether the user needs to be told something is not synced. */
+    fun scheduleAttentionCheck() {}
     fun cancelSync()
     suspend fun reconcile()
     suspend fun reconcileBackground() = reconcile()

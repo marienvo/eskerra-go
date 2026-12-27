@@ -89,6 +89,13 @@ class WorkManagerVaultSyncScheduler(
         cancelWork(WORK_NAME_DEBOUNCE)
     }
 
+    override fun scheduleAttentionCheck() {
+        val request = OneTimeWorkRequestBuilder<SyncAttentionWorker>()
+            .setInitialDelay(ATTENTION_DELAY_MINUTES, TimeUnit.MINUTES)
+            .build()
+        enqueueWork(WORK_NAME_ATTENTION, ExistingWorkPolicy.REPLACE, request)
+    }
+
     private fun enqueueSync(
         background: Boolean,
         policy: ExistingWorkPolicy = ExistingWorkPolicy.APPEND_OR_REPLACE,
@@ -162,6 +169,8 @@ class WorkManagerVaultSyncScheduler(
     companion object {
         const val WORK_NAME_VAULT_SYNC = "vault_sync"
         const val WORK_NAME_DEBOUNCE = "vault_sync_debounce"
+        const val WORK_NAME_ATTENTION = "vault_sync_attention"
+        private const val ATTENTION_DELAY_MINUTES = 10L
         const val TAG_VAULT_SYNC = "vault_sync_worker"
         const val BACKOFF_DELAY_SECONDS = 10L
     }

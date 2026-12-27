@@ -1,0 +1,68 @@
+package com.eskerra.go.feature.editor
+
+import com.eskerra.go.core.model.EditableNote
+import com.eskerra.go.core.model.InboxNoteDraft
+import com.eskerra.go.core.model.NoteId
+import com.eskerra.go.core.repository.Draft
+import com.eskerra.go.core.repository.DraftStore
+
+/** No note holds this, so a reopened draft stays marked as outdated. */
+private const val OUTDATED_BASE = "\u0000"
+
+internal fun persistedMarkdownToDraft(markdown: String, isInbox: Boolean): String =
+    if (isInbox) InboxNoteDraft.fromMarkdownToComposeInput(markdown) else markdown
+
+internal fun draftMarkdownToPersisted(draft: String, isInbox: Boolean): String =
+    if (isInbox) InboxNoteDraft.toMarkdown(draft) else draft
+
+/** The unsaved text of one note in the editor. */
+internal class EditorDrafts(private val store: DraftStore?, noteId: NoteId) {
+
+    private val key = "editor:${noteId.value}"
+
+    /** Set while the shown draft was typed over an older version of the note. */
+    private var outdated = false
+
+    suspend fun clear() {
+        outdated = false
+        store?.clear(key)
+    }
+
+    /**
+     * Stores what would be lost. Returns whether it may be saved over the note: it has changes,
+     * and they were typed over the version that is open.
+     */
+    suspend fun keep(content: NoteEditorUiState.Content): Boolean {
+        if (!content.isDirty) {
+            clear()
+            return false
+        }
+        val base = if (outdated) OUTDATED_BASE else content.note.markdown
+        store?.write(key, Draft(base, content.draftMarkdown))
+        return !outdated
+    }
+
+    /** Puts back text that was never saved. */
+    suspend fun restore(note: EditableNote): NoteEditorUiState.Content? {
+        outdated = false
+        val draft = store?.read(key) ?: return null
+        if (!note.canEdit || draftMarkdownToPersisted(draft.text, note.isInbox) == note.markdown) {
+            clear()
+            return null
+        }
+        outdated = draft.base != note.markdown
+        return NoteEditorUiState.Content(
+            note = note,
+            draftMarkdown = draft.text,
+            isDirty = true,
+            isSaving = false,
+            saveMessage = null,
+            errorMessage = if (outdated) {
+                NoteEditorViewModel.OUTDATED_DRAFT_MESSAGE
+            } else {
+                NoteEditorViewModel.RESTORED_DRAFT_MESSAGE
+            },
+            gitStatus = null
+        )
+    }
+}

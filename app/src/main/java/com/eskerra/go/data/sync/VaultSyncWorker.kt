@@ -127,6 +127,8 @@ class VaultSyncWorker(context: Context, params: WorkerParameters) :
                             completedAtEpochMs = completedAt
                         )
 
+                        syncRuntime.context?.let(SyncAttentionNotifier::cancel)
+
                         PostSyncNotificationRefresh.run(
                             syncRuntime,
                             result.updatedConfig ?: config,
@@ -160,6 +162,7 @@ class VaultSyncWorker(context: Context, params: WorkerParameters) :
                             syncRuntime.syncStateRepository.updateStatus(
                                 DurableSyncStatus.Blocked(reason = syncError.message())
                             )
+                            warnIfAway(syncRuntime, syncError)
                             Result.failure()
                         }
                     }
@@ -169,6 +172,14 @@ class VaultSyncWorker(context: Context, params: WorkerParameters) :
                     syncRuntime.syncStateRepository.updateStatus(DurableSyncStatus.Pending)
                 }
                 throw e
+            }
+        }
+
+        /** A blocker does not solve itself, so it is not left until the next visit. */
+        private fun warnIfAway(syncRuntime: SyncRuntime, error: SyncError) {
+            val context = syncRuntime.context ?: return
+            if (!syncRuntime.coordinator.isAppInForeground) {
+                SyncAttentionNotifier.show(context, error.message())
             }
         }
 

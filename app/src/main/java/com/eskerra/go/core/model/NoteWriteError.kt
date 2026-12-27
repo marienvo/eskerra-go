@@ -23,6 +23,9 @@ sealed interface SaveNoteError {
 
     data object ReadOnlyNote : SaveNoteError
 
+    /** The file is no longer what the editor opened. */
+    data object ChangedOnDisk : SaveNoteError
+
     data object InvalidWorkspacePath : SaveNoteError
 
     data object WorkspaceMissing : SaveNoteError

@@ -35,11 +35,14 @@ class VaultSyncCoordinator(
         schedulePending(state.getRecord())
     }
 
+    val isAppInForeground: Boolean get() = inForeground.get()
+
     fun onEnteredApp() = inForeground.set(true)
 
     suspend fun onLeftApp() {
         inForeground.set(false)
         flush()
+        scheduler.scheduleAttentionCheck()
     }
 
     suspend fun onNetworkRestored() {

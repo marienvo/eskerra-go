@@ -28,7 +28,9 @@ class SaveNote(
         config: WorkspaceConfig,
         filesDir: File,
         noteId: NoteId,
-        markdown: String
+        markdown: String,
+        /** When set, the write only happens if the file still holds this. */
+        expectedMarkdown: String? = null
     ): Result<SaveNoteResult> {
         val notePath = NotePath.fromRelativePath(noteId.value).getOrElse {
             return Result.failure(SaveNoteException(SaveNoteError.InvalidNoteId))
@@ -57,8 +59,17 @@ class SaveNote(
             return Result.failure(SaveNoteException(SaveNoteError.ReadOnlyNote))
         }
 
-        writeRepository.write(config, filesDir, notePath, markdown).getOrElse { error ->
-            return Result.failure(mapWriteFailure(error))
+        if (expectedMarkdown == null) {
+            writeRepository.write(config, filesDir, notePath, markdown).getOrElse { error ->
+                return Result.failure(mapWriteFailure(error))
+            }
+        } else {
+            val written = writeRepository
+                .writeIfUnchanged(config, filesDir, notePath, expectedMarkdown, markdown)
+                .getOrElse { error -> return Result.failure(mapWriteFailure(error)) }
+            if (!written) {
+                return Result.failure(SaveNoteException(SaveNoteError.ChangedOnDisk))
+            }
         }
 
         contentCache?.evict(noteId)

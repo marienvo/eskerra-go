@@ -93,6 +93,7 @@ fun SyncScreen(
                 ) {
                     Text("Sync now")
                 }
+                SyncWarningPermissionButton()
                 Button(
                     onClick = onOpenSettings,
                     modifier = Modifier.fillMaxWidth()

@@ -143,6 +143,31 @@ class FileNoteWriteRepository(
         )
     }
 
+    override suspend fun writeIfUnchanged(
+        config: WorkspaceConfig,
+        filesDir: File,
+        notePath: NotePath,
+        expected: String,
+        markdown: String
+    ): Result<Boolean> = withContext(Dispatchers.IO) {
+        val workspaceDir = resolveWorkspace(config, filesDir).getOrElse {
+            return@withContext Result.failure(it)
+        }
+        syncMutex.mutex.withLock {
+            runCatching {
+                val file = File(workspaceDir, notePath.value)
+                if (!file.isFile || file.readText(Charsets.UTF_8) != expected) {
+                    false
+                } else {
+                    gitRepository.writeFile(workspaceDir, notePath.value, markdown).getOrThrow()
+                    true
+                }
+            }.recoverCatching { error ->
+                throw NoteWriteException(NoteWriteError.WriteFailed(error.message))
+            }
+        }
+    }
+
     override suspend fun exists(
         config: WorkspaceConfig,
         filesDir: File,

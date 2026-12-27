@@ -38,6 +38,7 @@ import com.eskerra.go.core.usecase.SyncBinaries
 import com.eskerra.go.core.usecase.TestRemoteConnection
 import com.eskerra.go.core.usecase.TouchVaultSearchPaths
 import com.eskerra.go.core.usecase.WarmNote
+import com.eskerra.go.data.notes.FileDraftStore
 import com.eskerra.go.data.notifications.SharedPreferencesDatedReminderSettingsRepository
 import com.eskerra.go.data.sync.SyncRuntimeProvider
 import com.eskerra.go.feature.editor.NoteEditorScreen
@@ -290,6 +291,21 @@ internal fun NavGraphBuilder.sharedDestinations(ctx: AppNavGraphContext) {
                 loadGitStatusSummary = ctx.loadGitStatusSummary
             )
         )
+        LaunchedEffect(editorViewModel) {
+            editorViewModel.useDrafts(FileDraftStore(ctx.filesDir, ctx.currentConfig))
+        }
+        AppLeftEffect(editorViewModel, editorViewModel::saveOnLeave)
+        CollectEvents(editorViewModel.autoSavedEvents) {
+            ctx.markInboxNotesChanged()
+            ctx.appSyncViewModel.requestSyncAfterWrite()
+            ctx.navController.markNoteReaderChanged(noteId)
+            ctx.scope.touchVaultSearchPathsAsync(
+                ctx.touchVaultSearchPaths,
+                ctx.currentConfig,
+                ctx.filesDir,
+                listOf(noteId.value)
+            )
+        }
         val editorState by editorViewModel.uiState.collectAsState()
         StartSurfaceReadyEffect(editorState !is NoteEditorUiState.Loading, ctx.onStartSurfaceReady)
 
