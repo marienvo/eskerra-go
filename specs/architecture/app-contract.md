@@ -12,7 +12,8 @@ Product behavior and boundaries for the native Android app. Non-obvious rules th
 - Full-text vault search (SQLite FTS5).
 - HTTPS remote sync: commits all local vault changes; integrates remote via fast-forward or auto-merge with conflict sidecars. Runs on the sync button and automatically on note writes, boot, and foreground return — always foreground work, never a background scheduler.
 - R2 binary downloads with a downloaded-binaries tile in sync settings.
-- Floating shell chrome with a menu and sync status dot.
+- Floating shell chrome with a menu and sync status dot. The menu is a drawer from the side of its
+  button; it closes on a scrim tap, Back or a swipe to that edge, and opens only by the button.
 
 ## Workspaces and the title bar
 
