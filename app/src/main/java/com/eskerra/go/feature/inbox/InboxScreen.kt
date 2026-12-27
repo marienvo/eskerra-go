@@ -14,6 +14,10 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -65,6 +69,10 @@ fun InboxScreen(
         doneActions.onClear()
     }
 
+    // Fading in rewards clearing the last row; on opening, the empty page is just there.
+    var hadRows by remember { mutableStateOf(false) }
+    if (shown.isNotEmpty()) hadRows = true
+
     ShellTopScrimReveal { listState.scrolledFromTopPx() }
 
     if (selection.isActive) HideShellChrome()
@@ -72,6 +80,13 @@ fun InboxScreen(
 
     Box(modifier.fillMaxSize()) {
         ShellPullToRefresh(isSyncing, onPullToRefreshSync) {
+            // Under the list, so a pull still reaches the list above it.
+            if (state == InboxUiState.Empty) {
+                InboxEmptyState(
+                    fadeIn = hadRows,
+                    modifier = Modifier.padding(top = chrome.top, bottom = chrome.bottom)
+                )
+            }
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
@@ -93,14 +108,7 @@ fun InboxScreen(
                         }
                     }
                     is InboxUiState.Error -> item { InboxLoadFailed(state.message, onRetry) }
-                    InboxUiState.Empty -> item {
-                        Text(
-                            text = "No inbox notes yet. Tap + to add one.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
-                        )
-                    }
+                    InboxUiState.Empty -> Unit
                     is InboxUiState.Content -> items(state.entries) { entry ->
                         InboxRow(
                             entry = entry,
