@@ -246,3 +246,28 @@ on the lab emulator; ms from the action until the first / last change.
 **Classification:** Significant for the number of changes, the aim. The time until the screen is
 complete did not get shorter: opening a note may be some 20 ms slower, the way back is about equal.
 Home still needs most of its time to compose.
+
+## 2026-12-27 - A note with many links opened empty
+
+**Problem observed.** With the chrome fixed, a 450-line note with 450 links still opened as an empty
+page, and its text followed some 500 ms later. Its caches were warm.
+
+**Findings.**
+1. The reader looked up all links for prefetching on the main thread, right after publishing the
+   note and before it was drawn: 420 ms, and again after every pause in scrolling.
+2. Prefetch sent all 450 linked notes through caches of 64. That pushed out the note just tapped, and
+   kept the links farthest from the viewport.
+3. Even a warm note loaded through a check on another thread, which left the first frame empty.
+
+**Change.** Links are looked up in the background, once per version of a note. A prefetch batch holds
+at most 32 notes, the closest first. The reader starts with what is in memory, and the same load as
+before then checks and corrects it.
+
+Reproduce with `./lab/android/lab test --class com.eskerra.go.perf.LongNoteflowTest`, which now also
+requires one change of picture for opening a note. Four runs, debug build, ms until the last change.
+
+| Open a note | Before | 1 fixed | All fixed |
+| --- | --- | --- | --- |
+| Lists (450 links) | 588-606, 2 changes | 180-196, 2 changes | 113-221, 1 change |
+
+**Classification:** Significant.

@@ -28,6 +28,9 @@ name the active one in a title that stays put while the content scrolls.
   [Back](#leaving-the-editor) asks.
 - Title, Back and edge fades belong to the screen and are drawn with it (`ShellScreen`), so opening
   or leaving a screen is one change of picture. Only the menu and the compose pill stay put.
+- The page is always solid behind the title, which does not show at rest because nothing is there.
+  Below it content fades out; that fade grows with the first 24 dp of scrolling, so at rest nothing
+  is dimmed. An inbox selection brings its own solid bars instead.
 - A notification, and a link to a week file, activate the noteflow they belong to.
 
 ### Leaving the editor

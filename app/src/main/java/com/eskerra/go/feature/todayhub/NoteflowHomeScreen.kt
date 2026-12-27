@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.eskerra.go.app.LocalShellChromeInsets
 import com.eskerra.go.app.ShellPullToRefresh
+import com.eskerra.go.app.ShellTopScrimFeather
 import com.eskerra.go.app.ShellTopScrimReveal
 import com.eskerra.go.app.scrolledFromTopPx
 import com.eskerra.go.core.model.NoteId
@@ -80,7 +81,8 @@ fun NoteflowHomeScreen(
         state = todayHubState,
         listState = listState,
         highlight = hubHighlight,
-        topInset = chrome.top - headerTopPadding,
+        // Below the scrim's fade, which is at its longest there.
+        topInset = chrome.top + ShellTopScrimFeather - headerTopPadding,
         onRevealed = onWeekRevealed
     )
 
