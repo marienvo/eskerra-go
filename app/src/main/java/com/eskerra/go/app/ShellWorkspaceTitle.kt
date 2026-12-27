@@ -43,14 +43,14 @@ import com.eskerra.go.ui.theme.EskerraHeadingH1
 import kotlin.math.roundToInt
 
 /**
- * The workspace named between the floating buttons. A null [onTap] makes it passive, as in the
- * editor where leaving would drop unsaved work. It offers to switch when there are two [entries].
+ * The workspace named between the floating buttons. It offers to switch when there are two
+ * [entries].
  */
 data class ShellTitle(
     val label: String,
     val active: WorkspaceRef?,
     val entries: List<WorkspaceEntry>,
-    val onTap: (() -> Unit)?,
+    val onTap: () -> Unit,
     val onSelect: (WorkspaceRef) -> Unit
 )
 
@@ -62,7 +62,7 @@ private const val EDGE_RESISTANCE = 0.2f
 
 @Composable
 fun ShellWorkspaceTitle(title: ShellTitle, modifier: Modifier = Modifier) {
-    val switchable = title.onTap != null && title.entries.size > 1
+    val switchable = title.entries.size > 1
     val previous = WorkspaceOrder.neighbour(title.entries, title.active, -1)
     val next = WorkspaceOrder.neighbour(title.entries, title.active, 1)
     var dragPx by remember { mutableFloatStateOf(0f) }
@@ -129,7 +129,7 @@ fun ShellWorkspaceTitle(title: ShellTitle, modifier: Modifier = Modifier) {
             modifier = Modifier
                 .weight(1f, fill = false)
                 .offset { IntOffset(dragPx.roundToInt(), 0) }
-                .then(title.onTap?.let { Modifier.clickable(onClick = it) } ?: Modifier)
+                .clickable(onClick = title.onTap)
                 .semantics { if (switchable) customActions = actions }
                 .padding(top = 2.dp)
         )

@@ -215,3 +215,34 @@ complete/correct bullets, spacing, images/tables/code blocks, smooth scrolling, 
 scroll position after back navigation. Re-run home → wait 10s → tap the list note with
 `adb logcat -s NoteNav:I` and confirm that `reader.firstFrame - reader.published` is no longer a
 multi-second gap. The `LIST_ITEM_CHUNK_SIZE = 10` is intentionally un-tuned until that measurement.
+
+---
+
+## 2026-12-27 - The chrome ran ahead of the screen
+
+**Problem observed.** On Back, and on opening a note, the title and Back button changed first and the
+content followed: a flicker. The shell drew them from the current back stack entry, which changes at
+once, while `NavHost` starts composing the new screen a frame later and then needs its time.
+
+**Change.** Title, Back button and edge fades moved from `AppShell` into each destination
+(`ShellScreen`). The pill decides in the same composition as the screen. On the way back `NavHost`
+keeps the old screen on top for one more frame; it now stops drawing once its successor is composed.
+
+Reproduce with `./lab/android/lab test --class com.eskerra.go.perf.NavigationFlickerTest`. Debug build
+on the lab emulator; ms from the action until the first / last change.
+
+| Step | Before, 4 runs | After, 2 runs |
+| --- | --- | --- |
+| Changes of picture per step | 2 (editor to note: 3) | 1, for all 8 steps |
+| Home to note | 20-39 / 49-93 | 73-111 |
+| Note to Home | 14-33 / 154-236 | 177-192 |
+| Home to inbox | 29-40 / 59-84 | 73-77 |
+| Inbox to note | 15-37 / 37-66 | 61-73 |
+| Note to editor | 18-37 / 36-69 | 48-69 |
+| Editor to note | 31-46 / 79-88 | 74-82 |
+| Note to inbox | 20-35 / 79-101 | 66-78 |
+| Inbox to Home | 15-25 / 163-204 | 164-179 |
+
+**Classification:** Significant for the number of changes, the aim. The time until the screen is
+complete did not get shorter: opening a note may be some 20 ms slower, the way back is about equal.
+Home still needs most of its time to compose.

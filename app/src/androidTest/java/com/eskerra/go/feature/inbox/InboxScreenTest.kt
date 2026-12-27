@@ -96,6 +96,7 @@ class InboxScreenTest {
         state = InboxUiState.Empty
 
         compose.onNodeWithText("All clear").assertIsDisplayed()
+        compose.onNodeWithText("Inbox").assertIsDisplayed()
     }
 
     private fun select(title: String) {

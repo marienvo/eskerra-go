@@ -52,7 +52,6 @@ internal fun rememberShellInput(
         touchVaultSearchPaths = touchVaultSearchPaths,
         appSyncViewModel = appSyncViewModel,
         scope = scope,
-        currentRoute = currentRoute,
         markInboxNotesChanged = markInboxNotesChanged,
         shareIntake = shareIntake,
         onSharePrefillApplied = {
@@ -89,10 +88,6 @@ internal fun rememberShellInput(
             onMissingLinkTapped = noteNotFound
         )
     } else {
-        shellInput.copy(
-            presentation = shellInput.presentation.copy(
-                visible = shellInput.presentation.visible && active != ActiveWorkspace.Restoring
-            )
-        )
+        shellInput
     }
 }

@@ -11,14 +11,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import com.eskerra.go.app.HoldLeaving
 
 /**
- * What Back does in the editor: leave at once when nothing would be lost, otherwise ask. Handles
- * the system Back too and returns the action for the Back button. Back waits while a save runs.
+ * What leaving the editor does: go at once when nothing would be lost, otherwise ask. Handles the
+ * system Back and the shell's title, whose destination waits in [exit] for the answer, and returns
+ * the action for the Back button. While a save runs, leaving does nothing.
  */
 @Composable
 internal fun rememberLeaveEditor(
     state: NoteEditorUiState,
+    exit: EditorExit,
     onLeave: () -> Unit,
     onSave: () -> Unit,
     onDiscard: () -> Unit
@@ -32,12 +35,34 @@ internal fun rememberLeaveEditor(
     LaunchedEffect(unsaved) {
         if (!unsaved) asking = false
     }
-    BackHandler(enabled = unsaved || saving) {
-        if (!saving) asking = true
+    val stay = {
+        asking = false
+        exit.forget()
+    }
+    val back = {
+        when {
+            saving -> Unit
+            unsaved -> {
+                exit.forget()
+                asking = true
+            }
+            else -> onLeave()
+        }
+    }
+    BackHandler(enabled = unsaved || saving) { back() }
+    HoldLeaving { proceed ->
+        when {
+            saving -> Unit
+            unsaved -> {
+                exit.holdFor(proceed)
+                asking = true
+            }
+            else -> proceed()
+        }
     }
     if (asking && unsaved && !saving) {
         AlertDialog(
-            onDismissRequest = { asking = false },
+            onDismissRequest = stay,
             title = { Text("Save changes?") },
             text = { Text("You have unsaved changes to this note.") },
             confirmButton = {
@@ -50,7 +75,7 @@ internal fun rememberLeaveEditor(
             },
             dismissButton = {
                 Row {
-                    TextButton(onClick = { asking = false }) { Text("Cancel") }
+                    TextButton(onClick = stay) { Text("Cancel") }
                     TextButton(
                         onClick = {
                             asking = false
@@ -62,11 +87,5 @@ internal fun rememberLeaveEditor(
         )
     }
 
-    return {
-        when {
-            saving -> Unit
-            unsaved -> asking = true
-            else -> onLeave()
-        }
-    }
+    return back
 }

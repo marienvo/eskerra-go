@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -20,6 +21,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.eskerra.go.app.HideShellChrome
 import com.eskerra.go.app.LocalShellChromeInsets
@@ -28,6 +31,7 @@ import com.eskerra.go.app.ShellTopScrimReveal
 import com.eskerra.go.app.scrolledFromTopPx
 import com.eskerra.go.core.inbox.InboxEntry
 import com.eskerra.go.core.model.NoteId
+import com.eskerra.go.feature.todayhub.HomeMargin
 import com.eskerra.go.feature.todayhub.WorkspaceHeaderSpace
 import com.eskerra.go.feature.todayhub.workspaceHeaderTopPadding
 import com.eskerra.go.ui.DelayedProgressIndicator
@@ -95,6 +99,7 @@ fun InboxScreen(
             ) {
                 // Also while selecting: the rows must not move under the finger.
                 item { WorkspaceHeaderSpace() }
+                item { InboxHeading() }
                 if (error != null && !selection.isActive) {
                     item { InboxError(error) }
                 }
@@ -149,6 +154,25 @@ fun InboxScreen(
                 modifier = Modifier.align(Alignment.BottomCenter)
             )
         }
+    }
+}
+
+/** The page's name, in the place and style of the line on Home that leads here. */
+@Composable
+private fun InboxHeading() {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .padding(horizontal = HomeMargin),
+        contentAlignment = Alignment.CenterStart
+    ) {
+        Text(
+            text = "Inbox",
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.semantics { heading() }
+        )
     }
 }
 

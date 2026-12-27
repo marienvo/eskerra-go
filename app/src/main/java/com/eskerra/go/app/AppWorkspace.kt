@@ -33,10 +33,9 @@ internal fun rememberActiveWorkspaceViewModel(config: WorkspaceConfig): ActiveWo
         factory = ActiveWorkspaceViewModel.factory(LocalBoardUseCases.current?.activeStore)
     )
 
-/** The title bar of [currentRoute]; null on the routes that have none. */
-@Composable
-internal fun rememberShellTitle(
-    currentRoute: String?,
+/** The title bar of [route]; null on the routes that have none. */
+internal fun shellTitleOf(
+    route: String?,
     active: ActiveWorkspace,
     header: WorkspaceHeader?,
     todayHubState: TodayHubUiState,
@@ -44,13 +43,11 @@ internal fun rememberShellTitle(
     workspace: ActiveWorkspaceViewModel,
     todayHubViewModel: TodayHubViewModel,
     navController: NavHostController,
-    signals: HomeSignals
+    signals: HomeSignals,
+    leaveGuard: LeaveGuard
 ): ShellTitle? {
-    val onHome = currentRoute == AppRoute.HOME
-    val inEditor = currentRoute == AppRoute.EDITOR_PATTERN
-    // The inbox page names itself; switching workspace happens on Home.
-    if (currentRoute == AppRoute.INBOX) return INBOX_TITLE
-    if (!onHome && !inEditor && !AppRoute.isNoteReaderRoute(currentRoute)) return null
+    val onHome = route == AppRoute.HOME
+    if (!hasWorkspaceTitle(route)) return null
 
     val activeEntry = activeEntryOf(active, header)
     val showHome = {
@@ -88,18 +85,16 @@ internal fun rememberShellTitle(
             boards,
             activeEntry
         ),
-        onTap = tap.takeUnless { inEditor },
-        onSelect = select
+        onTap = { leaveGuard.leave(tap) },
+        onSelect = { target -> leaveGuard.leave { select(target) } }
     )
 }
 
-private val INBOX_TITLE = ShellTitle(
-    label = "Inbox",
-    active = null,
-    entries = emptyList(),
-    onTap = null,
-    onSelect = {}
-)
+/** Home, and every screen that is about something in the active workspace. */
+internal fun hasWorkspaceTitle(route: String?): Boolean = route == AppRoute.HOME ||
+    route == AppRoute.INBOX ||
+    route == AppRoute.EDITOR_PATTERN ||
+    AppRoute.isNoteReaderRoute(route)
 
 private fun activeEntryOf(active: ActiveWorkspace, header: WorkspaceHeader?): WorkspaceEntry? =
     when (active) {

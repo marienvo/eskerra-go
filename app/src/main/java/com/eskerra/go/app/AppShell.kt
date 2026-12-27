@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -27,12 +26,12 @@ import com.eskerra.go.ui.theme.EskerraChromeTokens
 
 /**
  * Floating navigation shell. It overlays controls on top of the current screen:
- * - top and bottom edge scrims so content fades under the floating chrome
  * - a bottom new-note input while reading the vault
  * - a top-right hamburger Menu button with a sync dot: none when all is pushed, yellow when that
  *   is not certain, red when the user has to act
- * - an optional top-left floating Back button (note reader) sharing the hamburger's center line
- * - the workspace [title] between them, on the screens that belong to a workspace
+ *
+ * These stay put from screen to screen. What differs per screen (title, Back, scrims) is drawn by
+ * [ShellScreen], so that it never runs ahead of the content it belongs to.
  *
  * The shell owns no app state. It reports the menu overlay through [onMenuClick], and renders the
  * active screen edge-to-edge via [content]. Scrollable screens
@@ -40,54 +39,21 @@ import com.eskerra.go.ui.theme.EskerraChromeTokens
  * the floating chrome while remaining reachable.
  */
 @Composable
-fun AppShell(
+internal fun AppShell(
     syncIndicator: ShellSyncIndicatorState?,
     shellInput: ShellInputPresentation? = null,
     onMenuClick: () -> Unit,
-    onBack: (() -> Unit)? = null,
-    title: ShellTitle? = null,
+    screens: ShellScreenChrome,
     content: @Composable (contentModifier: Modifier) -> Unit
 ) {
-    val chromeInsets = rememberShellChromeInsets(
-        newNoteInputVisible = shellInput?.visible == true
-    )
-    val topScrimController = remember { ShellTopScrimController() }
-
     val cover = remember { ShellChromeCover() }
 
     CompositionLocalProvider(
         LocalShellChromeCover provides cover,
-        LocalShellChromeInsets provides chromeInsets,
-        LocalShellTopScrim provides topScrimController
+        LocalShellScreenChrome provides screens
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            content(
-                Modifier
-                    .fillMaxSize()
-                    .shellEdgeScrimOverlay()
-            )
-
-            if (title != null && !cover.covered) {
-                ShellWorkspaceTitle(
-                    title = title,
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .statusBarsPadding()
-                        .padding(top = ShellChromeCenterFromStatusBar - ShellTopChromeHeight / 2)
-                )
-            }
-
-            if (onBack != null && !cover.covered) {
-                ShellChromeButton(
-                    onClick = onBack,
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .statusBarsPadding()
-                        .padding(start = 16.dp, top = ShellChromeButtonTop)
-                ) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                }
-            }
+            content(Modifier.fillMaxSize())
 
             if (!cover.covered) {
                 Row(
@@ -131,26 +97,36 @@ fun AppShell(
                 }
             }
 
-            if (shellInput?.visible == true && !cover.covered) {
-                ShellNewNoteInput(
-                    searchMode = shellInput.searchMode,
-                    onSearchModeChange = shellInput.onSearchModeChange,
-                    value = shellInput.value,
-                    onValueChange = shellInput.onValueChange,
-                    composeEnabled = shellInput.composeEnabled,
-                    onSubmit = shellInput.onSubmit,
-                    submitEnabled = shellInput.submitEnabled,
-                    isSaving = shellInput.isSaving,
-                    errorMessage = shellInput.errorMessage,
-                    fieldSignal = shellInput.fieldSignal,
-                    onFieldSignalHandled = shellInput.onFieldSignalHandled,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .navigationBarsPadding()
-                        .onGloballyPositioned { ColdStartTrace.markInputReady() }
-                        .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 11.dp)
-                )
+            if (shellInput != null && !cover.covered) {
+                ShellPill(shellInput, screens, Modifier.align(Alignment.BottomCenter))
             }
         }
     }
+}
+
+/** Its own composable, so that it alone recomposes, after the screen, when that screen changes. */
+@Composable
+private fun ShellPill(
+    input: ShellInputPresentation,
+    screens: ShellScreenChrome,
+    modifier: Modifier
+) {
+    if (!screens.hasPill(screens.shown.route ?: screens.currentRoute)) return
+    ShellNewNoteInput(
+        searchMode = input.searchMode,
+        onSearchModeChange = input.onSearchModeChange,
+        value = input.value,
+        onValueChange = input.onValueChange,
+        composeEnabled = input.composeEnabled,
+        onSubmit = input.onSubmit,
+        submitEnabled = input.submitEnabled,
+        isSaving = input.isSaving,
+        errorMessage = input.errorMessage,
+        fieldSignal = input.fieldSignal,
+        onFieldSignalHandled = input.onFieldSignalHandled,
+        modifier = modifier
+            .navigationBarsPadding()
+            .onGloballyPositioned { ColdStartTrace.markInputReady() }
+            .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 11.dp)
+    )
 }

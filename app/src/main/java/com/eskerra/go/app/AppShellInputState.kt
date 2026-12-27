@@ -17,7 +17,6 @@ import com.eskerra.go.feature.search.SearchViewModel
 import java.io.File
 
 data class ShellInputPresentation(
-    val visible: Boolean,
     val searchMode: Boolean,
     val value: String,
     val onSearchModeChange: (Boolean) -> Unit,
@@ -101,7 +100,6 @@ internal fun buildShellInputPresentation(
     onSearchSignalHandled: () -> Unit = {}
 ): ShellInputPresentation = if (searchMode) {
     ShellInputPresentation(
-        visible = newNoteInputState.visible,
         searchMode = true,
         value = searchQuery,
         onSearchModeChange = onSearchModeChange,
@@ -117,7 +115,6 @@ internal fun buildShellInputPresentation(
     )
 } else {
     ShellInputPresentation(
-        visible = newNoteInputState.visible,
         searchMode = false,
         value = newNoteInputState.draft,
         onSearchModeChange = onSearchModeChange,
