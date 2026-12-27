@@ -118,6 +118,8 @@ fun App(
     onStartSurfaceReady: () -> Unit = {},
     onTodayHubUiStateChanged: (TodayHubUiState) -> Unit = {}
 ) {
+    // First, so that every other back handler and the NavHost outrank it.
+    ExitWarningBackHandler()
     var currentConfig by remember(config) { mutableStateOf(config) }
     val workspaceRoot = remember(currentConfig, filesDir) {
         WorkspacePaths.resolve(filesDir, currentConfig.relativePath).getOrNull()
