@@ -2,8 +2,8 @@
 
 ## Purpose
 
-The inbox list: show the capture notes of the active Today Hub its unread dated
-notes, actions and due reminders (`core/inbox/ProjectInboxEntries.kt`), let the user select notes and delete them. This slice owns the inbox screen and its
+The inbox page: show the capture notes of the active Today Hub its unread dated
+notes, actions and due reminders (`core/inbox/ProjectInboxEntries.kt`), let the user select notes and delete them. Home shows only their count. This slice owns the inbox screen and its
 ViewModel; it does not own inbox scanning, note writing, or git sync.
 
 ## Key files
@@ -11,7 +11,10 @@ ViewModel; it does not own inbox scanning, note writing, or git sync.
 - `InboxScreen.kt` — composable screen; renders state, forwards selection and
   delete intents via callbacks.
 - `InboxRows.kt` — one row per `InboxEntry` kind.
-- `InboxSelectionBar.kt` — move/delete/snooze for notes, mark done for other rows.
+- `InboxEmptyState.kt` — the page with nothing in it.
+- `InboxSelection.kt` — what is selected among the shown rows, and what may join it.
+- `InboxSelectionBar.kt` — the count on top and the labelled actions at the bottom: move, snooze
+  and delete (with confirmation) for notes, mark done for other rows.
 - `InboxMoveButton.kt` — picks the Noteflow whose inbox receives the selection
   (`core/usecase/MoveInboxNotes`).
 - `InboxDoneViewModel.kt` — owns the selection of rows to mark done.
@@ -53,9 +56,9 @@ refresh loops. All use fakes — no Android framework, filesystem, or git.
   refresh, commit/push) — shared infrastructure on the vault-write surface.
 - Hub-scoped inbox rules (`InboxNotePath`, `TodayHubDiscovery` in `core/`) —
   this slice filters by hub folder, it does not define the layout.
-- `AppInboxRoute.kt` in `app/` — app-level wiring (ViewModel construction,
-  `inboxViewModelKey()`, refresh-signal plumbing); it intentionally stays in
-  `app/`, not this slice.
+- `AppInboxHost.kt`, `AppInboxRoute.kt` and `AppNoteflowHomeRoute.kt` in `app/` —
+  app-level wiring (ViewModel construction and ownership, `inboxViewModelKey()`,
+  refresh-signal plumbing); they intentionally stay in `app/`, not this slice.
 
 See [`specs/architecture/sync-hardening-and-recovery.md`](../../../../../../../../../specs/architecture/sync-hardening-and-recovery.md)
 for the sync/write rules this slice must not restate or bypass, and
