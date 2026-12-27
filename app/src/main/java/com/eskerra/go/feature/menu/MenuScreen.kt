@@ -8,10 +8,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 /** A hamburger menu entry: a stable [id] for click routing and a (possibly dynamic) [label]. */
@@ -44,6 +46,8 @@ fun MenuScreen(
         items(items) { entry ->
             ListItem(
                 headlineContent = { Text(entry.label) },
+                // Let the sheet's container color show through instead of painting `surface` on it.
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable { onItemClick(entry.id) }
