@@ -30,7 +30,7 @@ internal fun selectedPlainText(selected: AnnotatedString): String {
     var cursor = 0
 
     fun add(text: String, inList: Boolean) {
-        val clean = text.replace(OBJECT_PLACEHOLDER, "").trim('\n')
+        val clean = text.replace(OBJECT_PLACEHOLDER, "").trim('\n').trimEnd()
         if (clean.isNotBlank()) pieces += clean to inList
     }
 
