@@ -2,6 +2,9 @@ package com.eskerra.go.data.sync
 
 import com.eskerra.go.core.model.DurableSyncRecord
 import com.eskerra.go.core.model.DurableSyncStatus
+import com.eskerra.go.core.model.completed
+import com.eskerra.go.core.model.requested
+import com.eskerra.go.core.model.withStatus
 import com.eskerra.go.core.repository.SyncStateRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,42 +19,21 @@ class FakeSyncStateRepository(initialRecord: DurableSyncRecord = DurableSyncReco
 
     override suspend fun getRecord(): DurableSyncRecord = _record.value
 
-    override suspend fun markGenerationRequested(): Long {
-        var newRequested = 0L
-        _record.update { current ->
-            newRequested = current.requestedGeneration + 1L
-            val nextStatus = if (current.status !is DurableSyncStatus.Running &&
-                current.status !is DurableSyncStatus.Retrying
-            ) {
-                DurableSyncStatus.Pending
-            } else {
-                current.status
-            }
-            current.copy(
-                requestedGeneration = newRequested,
-                status = nextStatus
-            )
-        }
-        return newRequested
+    override suspend fun markGenerationRequested(nowEpochMs: Long, delayMs: Long): Long {
+        _record.update { it.requested(nowEpochMs, delayMs) }
+        return _record.value.requestedGeneration
     }
 
-    override suspend fun markGenerationCompleted(snapshot: Long, completedAtEpochMs: Long) {
-        _record.update { current ->
-            val newCompleted = maxOf(current.completedGeneration, snapshot)
-            val nextStatus = if (newCompleted >= current.requestedGeneration) {
-                DurableSyncStatus.Synced(completedAtEpochMs)
-            } else {
-                DurableSyncStatus.Pending
-            }
-            current.copy(
-                completedGeneration = newCompleted,
-                status = nextStatus
-            )
-        }
+    override suspend fun markGenerationCompleted(
+        snapshot: Long,
+        completedAtEpochMs: Long,
+        confirmed: Boolean
+    ) {
+        _record.update { it.completed(snapshot, completedAtEpochMs, confirmed) }
     }
 
     override suspend fun updateStatus(status: DurableSyncStatus) {
-        _record.update { it.copy(status = status) }
+        _record.update { it.withStatus(status) }
     }
 
     override suspend fun updateRunningStep(step: String) {

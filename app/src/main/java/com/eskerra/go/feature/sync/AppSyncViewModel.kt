@@ -13,6 +13,7 @@ import com.eskerra.go.core.model.SyncStatusSummary
 import com.eskerra.go.core.model.WorkspaceConfig
 import com.eskerra.go.core.repository.SyncStateRepository
 import com.eskerra.go.core.repository.VaultSyncScheduler
+import com.eskerra.go.core.usecase.VaultSyncCoordinator
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -33,7 +34,9 @@ class AppSyncViewModel(
     private val vaultSyncScheduler: VaultSyncScheduler,
     private val readConfig: suspend () -> WorkspaceConfig? = { null },
     private val refreshDebounceMs: Long = DEFAULT_REFRESH_DEBOUNCE_MS,
-    private val clock: () -> Long = System::currentTimeMillis
+    private val clock: () -> Long = System::currentTimeMillis,
+    private val coordinator: VaultSyncCoordinator =
+        VaultSyncCoordinator(syncStateRepository, vaultSyncScheduler, clock)
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<SyncUiState>(SyncUiState.Loading)
@@ -114,7 +117,11 @@ class AppSyncViewModel(
                 )
             }
 
-            is DurableSyncStatus.Pending -> {
+            is DurableSyncStatus.Pending -> if (record.pushDueAtEpochMs > clock()) {
+                // Bundling saves: nothing is running yet.
+                syncSpinnerRequested.value = false
+                emitReadyStateNow(loadSyncStatus(config).also { lastStatusSummary = it })
+            } else {
                 syncSpinnerRequested.value = true
                 val currentSummary = currentOrLoadedSummary()
                 if (_uiState.value !is SyncUiState.Syncing) {
@@ -246,8 +253,7 @@ class AppSyncViewModel(
                 refreshLocalStatusQuietly()
                 return@launch
             }
-            syncStateRepository.markGenerationRequested()
-            vaultSyncScheduler.scheduleSync()
+            coordinator.requestNow()
         }
     }
 
@@ -266,31 +272,42 @@ class AppSyncViewModel(
                 refreshLocalStatusQuietly()
                 return@launch
             }
-            syncStateRepository.markGenerationRequested()
-            vaultSyncScheduler.scheduleSync()
+            coordinator.requestNow()
         }
     }
 
-    /** Sole entry point for current and future foreground automatic sync triggers. */
-    fun requestAutoSync(
+    /** Sole entry point for automatic syncs that should run at once: app start and return. */
+    fun requestAutoSync() {
+        request(onUnavailable = {}) { coordinator.requestNow() }
+    }
+
+    /** A note was written; its push is bundled with the ones that follow shortly. */
+    fun requestSyncAfterWrite(
         onGenerationRequested: (Long) -> Unit = {},
         onUnavailable: () -> Unit = {}
     ) {
+        request(onUnavailable) { coordinator.requestAfterWrite(onGenerationRequested) }
+    }
+
+    fun onEnteredApp() = coordinator.onEnteredApp()
+
+    fun onLeftApp() {
+        viewModelScope.launch { coordinator.onLeftApp() }
+    }
+
+    private fun request(onUnavailable: () -> Unit, record: suspend () -> Unit) {
         ensureObservingDurableState()
         viewModelScope.launch {
             if (config.remoteUri.isNullOrBlank()) {
                 refreshLocalStatusQuietly()
                 return@launch
             }
-            val preflight = buildSyncPreflight(config)
-            if (!preflight.canSync) {
+            // Recorded first: a blocked sync stays pending and the worker reports why.
+            record()
+            if (!buildSyncPreflight(config).canSync) {
                 onUnavailable()
                 refreshLocalStatusQuietly()
-                return@launch
             }
-            val generation = syncStateRepository.markGenerationRequested()
-            onGenerationRequested(generation)
-            vaultSyncScheduler.scheduleSync()
         }
     }
 

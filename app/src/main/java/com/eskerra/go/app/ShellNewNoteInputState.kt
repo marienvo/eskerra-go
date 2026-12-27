@@ -70,7 +70,7 @@ internal fun rememberShellNewNoteInputState(
             fieldSignalToken += 1
             fieldSignal = ShellFieldSignal.ReleaseFocus(fieldSignalToken)
             markInboxNotesChanged()
-            appSyncViewModel.requestAutoSync()
+            appSyncViewModel.requestSyncAfterWrite()
             scope.touchVaultSearchPathsAsync(
                 touchVaultSearchPaths,
                 currentConfig,

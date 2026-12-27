@@ -33,6 +33,10 @@ class VaultSyncWorker(context: Context, params: WorkerParameters) :
         )
     }
 
+    /** Needed for expedited work below API 31. */
+    override suspend fun getForegroundInfo(): ForegroundInfo =
+        SyncNotificationHelper.buildForegroundInfo(applicationContext)
+
     companion object {
         const val KEY_BACKGROUND = "periodic_background"
         const val MAX_RETRY_ATTEMPTS = 10
@@ -73,7 +77,8 @@ class VaultSyncWorker(context: Context, params: WorkerParameters) :
                 if (background) {
                     syncRuntime.syncStateRepository.markGenerationCompleted(
                         snapshotGeneration,
-                        System.currentTimeMillis()
+                        System.currentTimeMillis(),
+                        confirmed = false
                     )
                     return@coroutineScope Result.success()
                 }
@@ -129,10 +134,7 @@ class VaultSyncWorker(context: Context, params: WorkerParameters) :
                         )
 
                         // If newer generations arrived while syncing, trigger next round
-                        val latest = syncRuntime.syncStateRepository.getRecord()
-                        if (latest.requestedGeneration > snapshotGeneration) {
-                            syncRuntime.vaultSyncScheduler.scheduleBackgroundSync()
-                        }
+                        syncRuntime.coordinator.onSyncFinished()
                         Result.success()
                     },
                     onFailure = { throwable ->
@@ -142,7 +144,10 @@ class VaultSyncWorker(context: Context, params: WorkerParameters) :
                         }
                         syncRuntime.recordLastSyncAttempt.recordFailure(syncError)
 
-                        if (isTransient(syncError) && attempt < MAX_RETRY_ATTEMPTS) {
+                        // A network problem solves itself, so it never ends in Blocked.
+                        val retry = isTransient(syncError) &&
+                            (syncError !is SyncError.GitFailed || attempt < MAX_RETRY_ATTEMPTS)
+                        if (retry) {
                             val backoffMs = calculateBackoffMs(attempt)
                             syncRuntime.syncStateRepository.updateStatus(
                                 DurableSyncStatus.Retrying(

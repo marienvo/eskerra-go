@@ -8,6 +8,7 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequest
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.OutOfQuotaPolicy
 import androidx.work.PeriodicWorkRequest
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkInfo
@@ -18,6 +19,8 @@ import com.eskerra.go.core.repository.SyncStateRepository
 import com.eskerra.go.core.repository.VaultSyncScheduler
 import com.eskerra.go.data.notifications.PostSyncNotificationRefresh
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class WorkManagerVaultSyncScheduler(
     private val context: Context,
@@ -44,10 +47,12 @@ class WorkManagerVaultSyncScheduler(
         )
     },
     private val getActiveWorkInfos: suspend (name: String) -> List<WorkInfo> = { name ->
-        try {
-            WorkManager.getInstance(context).getWorkInfosForUniqueWork(name).get()
-        } catch (_: Exception) {
-            emptyList()
+        withContext(Dispatchers.IO) {
+            try {
+                WorkManager.getInstance(context).getWorkInfosForUniqueWork(name).get()
+            } catch (_: Exception) {
+                emptyList()
+            }
         }
     }
 ) : VaultSyncScheduler {
@@ -56,7 +61,39 @@ class WorkManagerVaultSyncScheduler(
 
     override fun scheduleBackgroundSync() = enqueueSync(background = true)
 
-    private fun enqueueSync(background: Boolean) {
+    override suspend fun scheduleSyncNow() {
+        val active = getActiveWorkInfos(WORK_NAME_VAULT_SYNC)
+        // Appended work would wait out the backoff, which can grow to hours. Replacing is only
+        // safe while nothing runs.
+        val backingOff = active.none { it.state == WorkInfo.State.RUNNING } &&
+            active.any { it.state == WorkInfo.State.ENQUEUED && it.runAttemptCount > 0 }
+        enqueueSync(
+            background = false,
+            policy = if (backingOff) {
+                ExistingWorkPolicy.REPLACE
+            } else {
+                ExistingWorkPolicy.APPEND_OR_REPLACE
+            },
+            expedited = true
+        )
+    }
+
+    override fun scheduleDebouncedSync(delayMs: Long) {
+        val request = OneTimeWorkRequestBuilder<VaultSyncKickWorker>()
+            .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
+            .build()
+        enqueueWork(WORK_NAME_DEBOUNCE, ExistingWorkPolicy.REPLACE, request)
+    }
+
+    override fun cancelDebouncedSync() {
+        cancelWork(WORK_NAME_DEBOUNCE)
+    }
+
+    private fun enqueueSync(
+        background: Boolean,
+        policy: ExistingWorkPolicy = ExistingWorkPolicy.APPEND_OR_REPLACE,
+        expedited: Boolean = false
+    ) {
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build()
@@ -70,13 +107,14 @@ class WorkManagerVaultSyncScheduler(
                 TimeUnit.SECONDS
             )
             .addTag(TAG_VAULT_SYNC)
+            .apply {
+                if (expedited) {
+                    setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+                }
+            }
             .build()
 
-        enqueueWork(
-            WORK_NAME_VAULT_SYNC,
-            ExistingWorkPolicy.APPEND_OR_REPLACE,
-            request
-        )
+        enqueueWork(WORK_NAME_VAULT_SYNC, policy, request)
     }
 
     override fun cancelSync() {
@@ -123,6 +161,7 @@ class WorkManagerVaultSyncScheduler(
 
     companion object {
         const val WORK_NAME_VAULT_SYNC = "vault_sync"
+        const val WORK_NAME_DEBOUNCE = "vault_sync_debounce"
         const val TAG_VAULT_SYNC = "vault_sync_worker"
         const val BACKOFF_DELAY_SECONDS = 10L
     }

@@ -184,7 +184,11 @@ internal fun NavGraphBuilder.sharedDestinations(ctx: AppNavGraphContext) {
                 testRemoteConnection = ctx.testRemoteConnection
             )
         )
-        CollectEvents(settingsViewModel.configUpdates, ctx.onConfigUpdated)
+        CollectEvents(settingsViewModel.configUpdates) { updated ->
+            ctx.onConfigUpdated(updated)
+            // A replaced token does not change the config, so ask for the retry here.
+            ctx.appSyncViewModel.requestAutoSync()
+        }
         val vaultSettingsViewModel: VaultSettingsViewModel = viewModel(
             factory = VaultSettingsViewModel.factory(
                 config = ctx.currentConfig,
@@ -292,7 +296,7 @@ internal fun NavGraphBuilder.sharedDestinations(ctx: AppNavGraphContext) {
         LaunchedEffect(editorViewModel) {
             editorViewModel.noteSavedEvents.collect {
                 ctx.markInboxNotesChanged()
-                ctx.appSyncViewModel.requestAutoSync()
+                ctx.appSyncViewModel.requestSyncAfterWrite()
                 ctx.scope.touchVaultSearchPathsAsync(
                     ctx.touchVaultSearchPaths,
                     ctx.currentConfig,
