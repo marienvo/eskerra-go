@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.StateFlow
 
 /** Cache abstraction for the shared note registry; implemented by `NoteRegistryCache`. */
 interface NoteRegistryCachePort {
-    /** Shared in-memory registry; `null` until the first successful [current]/[refresh], or after [invalidate]. */
+    /** Shared in-memory registry; `null` until the first successful [current]/[refresh]. */
     val registry: StateFlow<NoteRegistry?>
 
     suspend fun current(config: WorkspaceConfig, filesDir: File): NoteRegistry?
@@ -17,10 +17,5 @@ interface NoteRegistryCachePort {
         config: WorkspaceConfig,
         filesDir: File,
         noteIds: Set<NoteId>
-    ): Result<NoteRegistry> {
-        invalidate(config, filesDir)
-        return refresh(config, filesDir)
-    }
-
-    suspend fun invalidate(config: WorkspaceConfig, filesDir: File)
+    ): Result<NoteRegistry> = refresh(config, filesDir)
 }

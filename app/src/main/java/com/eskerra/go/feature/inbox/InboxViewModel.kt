@@ -105,6 +105,7 @@ class InboxViewModel(
         viewModelScope.launch {
             loadInboxSummaries.registryUpdates.collect { registry ->
                 if (registry != null) {
+                    scope = scope.withCommitTimes(registry)
                     applyExternalInboxSummaries(registry.inboxSourceNotes)
                 }
             }
@@ -124,11 +125,12 @@ class InboxViewModel(
     }
 
     /**
-     * Switches the inbox to [next] (driven by the Today Hub). Re-filters the already-loaded notes
+     * Switches the inbox to [hubScope] (driven by the Today Hub). Re-filters the already-loaded notes
      * without rescanning and drops any selection from a previous hub.
      */
-    fun setScope(next: InboxScope) {
+    fun setScope(hubScope: InboxScope) {
         hubChosen = true
+        val next = hubScope.withCommitTimes(loadInboxSummaries.registryUpdates.value)
         if (next == scope) return
         val switched = next.hubFolder != scope.hubFolder
         scope = next

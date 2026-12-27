@@ -58,7 +58,9 @@ is named by the slug of its folder. Actions in fenced code are ignored. A remind
 folder shows only there; any other shows in every Noteflow. Action and reminder rows open their note.
 The order is that of Studio. Git keeps no file times, so an inbox or dated note whose content is
 committed is dated by the earlier of its file time and the commit that last changed it. History is
-read off the startup path, for new and changed notes only, up to 5000 commits back.
+read in the background after a scan, for new and changed notes only, up to 5000 commits back; until
+then the file time counts. A Noteflow switch never waits for a scan or a sync: it paints from the
+last known registry, which a full load then corrects.
 
 Selecting inbox notes offers delete and snooze; selecting other rows offers **Mark done**; a mixed
 selection offers neither. Marking a dated note done appends ✅ to its first H1, or adds

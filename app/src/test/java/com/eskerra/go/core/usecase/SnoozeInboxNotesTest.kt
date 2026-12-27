@@ -68,7 +68,6 @@ class SnoozeInboxNotesTest {
                 config: WorkspaceConfig,
                 filesDir: File
             ): Result<NoteRegistry> = throw IllegalStateException("scan failed")
-            override suspend fun invalidate(config: WorkspaceConfig, filesDir: File) = Unit
         }
         val writer = object : InboxSnoozeRepository {
             override suspend fun snooze(

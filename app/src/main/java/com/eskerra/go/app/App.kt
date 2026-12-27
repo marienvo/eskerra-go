@@ -214,7 +214,8 @@ fun App(
     val pullRefreshing by appSyncViewModel.pullRefreshing.collectAsState()
     val onSelectHub: (NoteId) -> Unit = { selected ->
         val activeHubId = (todayHubState as? TodayHubUiState.Content)?.activeHubId
-        if (selected != activeHubId) todayHubViewModel.selectHub(selected)
+        // Also for the hub still on screen: it may cancel a switch that has not landed yet.
+        todayHubViewModel.selectHub(selected)
         if (onInbox) {
             if (selected == activeHubId) homeReselectSignal++
         } else {
