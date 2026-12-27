@@ -107,7 +107,7 @@ A completed inbox-note save releases the field's focus and lets the keyboard go 
 
 ## Search entry
 
-At rest the compose pill only writes a note. Search has its own round button beside it.
+At rest the compose pill only writes a note. Search has its own round button to its left.
 
 - Tapping it focuses the field and raises the keyboard, with a previous term selected.
 - In search the pill shows back and clear. Results follow the typing; the keyboard's search key only hides the keyboard.
