@@ -3,6 +3,10 @@ package com.eskerra.go.app
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import com.eskerra.go.core.model.WorkspaceConfig
@@ -22,7 +26,8 @@ data class ShellInputPresentation(
     val submitEnabled: Boolean,
     val isSaving: Boolean,
     val errorMessage: String?,
-    val fieldSignal: ShellFieldSignal?
+    val fieldSignal: ShellFieldSignal?,
+    val onFieldSignalHandled: () -> Unit
 )
 
 internal data class AppShellInputState(
@@ -55,6 +60,9 @@ internal fun rememberAppShellInputState(
     )
     val searchQuery by searchViewModel.query.collectAsState()
     val searchMode = AppRoute.isSearchRoute(currentRoute)
+    // Raised by the search button only, so coming back from a result leaves the keyboard down.
+    var searchSignal by remember { mutableStateOf<ShellFieldSignal?>(null) }
+    var searchSignalToken by remember { mutableLongStateOf(0L) }
 
     val presentation = buildShellInputPresentation(
         searchMode = searchMode,
@@ -62,19 +70,16 @@ internal fun rememberAppShellInputState(
         newNoteInputState = newNoteInputState,
         onSearchModeChange = { enabled ->
             if (enabled) {
-                navController.navigate(
-                    if (searchQuery.isNotBlank()) AppRoute.search(searchQuery) else AppRoute.SEARCH
-                ) { launchSingleTop = true }
+                searchSignalToken += 1
+                searchSignal = ShellFieldSignal.FocusAndSelectAll(searchSignalToken)
+                navController.navigate(AppRoute.SEARCH) { launchSingleTop = true }
             } else if (AppRoute.isSearchRoute(currentRoute)) {
                 navController.popBackStack()
             }
         },
         onSearchQueryChange = searchViewModel::onQueryChange,
-        onSearchSubmit = {
-            navController.navigate(
-                if (searchQuery.isNotBlank()) AppRoute.search(searchQuery) else AppRoute.SEARCH
-            ) { launchSingleTop = true }
-        }
+        searchSignal = searchSignal,
+        onSearchSignalHandled = { searchSignal = null }
     )
     return AppShellInputState(
         presentation,
@@ -90,7 +95,8 @@ internal fun buildShellInputPresentation(
     newNoteInputState: ShellNewNoteInputState,
     onSearchModeChange: (Boolean) -> Unit,
     onSearchQueryChange: (String) -> Unit,
-    onSearchSubmit: () -> Unit
+    searchSignal: ShellFieldSignal? = null,
+    onSearchSignalHandled: () -> Unit = {}
 ): ShellInputPresentation = if (searchMode) {
     ShellInputPresentation(
         visible = newNoteInputState.visible,
@@ -98,12 +104,14 @@ internal fun buildShellInputPresentation(
         value = searchQuery,
         onSearchModeChange = onSearchModeChange,
         onValueChange = onSearchQueryChange,
-        onSubmit = onSearchSubmit,
-        submitEnabled = searchQuery.isNotBlank(),
+        // Results are live: search has nothing to submit.
+        onSubmit = {},
+        submitEnabled = false,
         isSaving = false,
         errorMessage = null,
-        // Search never receives focus/caret instructions: a share must never land in the query.
-        fieldSignal = null
+        // Search never receives the draft's instructions: a share must never land in the query.
+        fieldSignal = searchSignal,
+        onFieldSignalHandled = onSearchSignalHandled
     )
 } else {
     ShellInputPresentation(
@@ -116,6 +124,7 @@ internal fun buildShellInputPresentation(
         submitEnabled = newNoteInputState.canSave && !newNoteInputState.isSaving,
         isSaving = newNoteInputState.isSaving,
         errorMessage = newNoteInputState.errorMessage,
-        fieldSignal = newNoteInputState.fieldSignal
+        fieldSignal = newNoteInputState.fieldSignal,
+        onFieldSignalHandled = newNoteInputState.onFieldSignalHandled
     )
 }

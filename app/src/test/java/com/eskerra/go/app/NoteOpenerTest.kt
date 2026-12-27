@@ -95,7 +95,7 @@ class NoteOpenerTest {
 
     @Test
     fun backLeadsToTheScreenTheWeekWasOpenedFrom() {
-        assertEquals(AppRoute.SEARCH, returnRouteFor(AppRoute.SEARCH_PATTERN, null))
+        assertEquals(AppRoute.SEARCH, returnRouteFor(AppRoute.SEARCH, null))
         assertEquals(
             AppRoute.note(note),
             returnRouteFor(AppRoute.NOTE_PATTERN, "Flow%2FWork%2FPlan.md")

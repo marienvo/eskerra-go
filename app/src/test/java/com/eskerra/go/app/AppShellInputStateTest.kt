@@ -22,8 +22,7 @@ class AppShellInputStateTest {
                 onSave = { saveCount++ }
             ),
             onSearchModeChange = { requestedSearchMode = it },
-            onSearchQueryChange = { error("Search callback should not be exposed") },
-            onSearchSubmit = { error("Search callback should not be exposed") }
+            onSearchQueryChange = { error("Search callback should not be exposed") }
         )
 
         assertTrue(presentation.visible)
@@ -45,7 +44,6 @@ class AppShellInputStateTest {
     @Test
     fun searchMode_exposesQueryAndSearchCallbacks() {
         var changedQuery: String? = null
-        var submitCount = 0
         val presentation = buildShellInputPresentation(
             searchMode = true,
             searchQuery = "meeting notes",
@@ -54,13 +52,12 @@ class AppShellInputStateTest {
                 onSave = { error("Note callback should not be exposed") }
             ),
             onSearchModeChange = {},
-            onSearchQueryChange = { changedQuery = it },
-            onSearchSubmit = { submitCount++ }
+            onSearchQueryChange = { changedQuery = it }
         )
 
         assertTrue(presentation.searchMode)
         assertEquals("meeting notes", presentation.value)
-        assertTrue(presentation.submitEnabled)
+        assertFalse(presentation.submitEnabled)
         assertFalse(presentation.isSaving)
         assertNull(presentation.errorMessage)
 
@@ -68,55 +65,49 @@ class AppShellInputStateTest {
         presentation.onSubmit()
 
         assertEquals("updated query", changedQuery)
-        assertEquals(1, submitCount)
     }
 
     @Test
-    fun submitIsDisabled_forBlankSearchOrSavingNote() {
-        val blankSearch = buildShellInputPresentation(
-            searchMode = true,
-            searchQuery = " ",
-            newNoteInputState = newNoteState(),
-            onSearchModeChange = {},
-            onSearchQueryChange = {},
-            onSearchSubmit = {}
-        )
+    fun submitIsDisabled_forSavingNote() {
         val savingNote = buildShellInputPresentation(
             searchMode = false,
             searchQuery = "",
             newNoteInputState = newNoteState(isSaving = true),
             onSearchModeChange = {},
-            onSearchQueryChange = {},
-            onSearchSubmit = {}
+            onSearchQueryChange = {}
         )
 
-        assertFalse(blankSearch.submitEnabled)
         assertFalse(savingNote.submitEnabled)
     }
 
     @Test
-    fun fieldSignalReachesNoteModeOnly() {
-        val signal = ShellFieldSignal.ReleaseFocus(token = 7L)
-
-        val noteMode = buildShellInputPresentation(
-            searchMode = false,
-            searchQuery = "",
-            newNoteInputState = newNoteState(fieldSignal = signal),
-            onSearchModeChange = {},
-            onSearchQueryChange = {},
-            onSearchSubmit = {}
-        )
-        val searchMode = buildShellInputPresentation(
-            searchMode = true,
+    fun eachModeSeesOnlyItsOwnFieldSignal() {
+        val noteSignal = ShellFieldSignal.ReleaseFocus(token = 7L)
+        val searchSignal = ShellFieldSignal.FocusAndSelectAll(token = 1L)
+        var noteHandled = 0
+        var searchHandled = 0
+        fun presentation(searchMode: Boolean) = buildShellInputPresentation(
+            searchMode = searchMode,
             searchQuery = "query",
-            newNoteInputState = newNoteState(fieldSignal = signal),
+            newNoteInputState = newNoteState(
+                fieldSignal = noteSignal,
+                onFieldSignalHandled = { noteHandled++ }
+            ),
             onSearchModeChange = {},
             onSearchQueryChange = {},
-            onSearchSubmit = {}
+            searchSignal = searchSignal,
+            onSearchSignalHandled = { searchHandled++ }
         )
 
-        assertEquals(signal, noteMode.fieldSignal)
-        assertNull(searchMode.fieldSignal)
+        val noteMode = presentation(searchMode = false)
+        val searchMode = presentation(searchMode = true)
+        noteMode.onFieldSignalHandled()
+        searchMode.onFieldSignalHandled()
+
+        assertEquals(noteSignal, noteMode.fieldSignal)
+        assertEquals(searchSignal, searchMode.fieldSignal)
+        assertEquals(1, noteHandled)
+        assertEquals(1, searchHandled)
     }
 
     private fun newNoteState(
@@ -124,7 +115,8 @@ class AppShellInputStateTest {
         isSaving: Boolean = false,
         onDraftChange: (String) -> Unit = {},
         onSave: () -> Unit = {},
-        fieldSignal: ShellFieldSignal? = null
+        fieldSignal: ShellFieldSignal? = null,
+        onFieldSignalHandled: () -> Unit = {}
     ) = ShellNewNoteInputState(
         visible = true,
         draft = draft,
@@ -133,6 +125,7 @@ class AppShellInputStateTest {
         errorMessage = "Draft error",
         onDraftChange = onDraftChange,
         onSave = onSave,
-        fieldSignal = fieldSignal
+        fieldSignal = fieldSignal,
+        onFieldSignalHandled = onFieldSignalHandled
     )
 }

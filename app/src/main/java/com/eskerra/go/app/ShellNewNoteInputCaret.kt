@@ -17,6 +17,9 @@ sealed interface ShellFieldSignal {
     /** Focus the field, put the caret at [offset], and raise the keyboard. */
     data class PlaceCaret(override val token: Long, val offset: Int) : ShellFieldSignal
 
+    /** Focus the field with everything selected, so typing replaces a previous search term. */
+    data class FocusAndSelectAll(override val token: Long) : ShellFieldSignal
+
     /** Drop focus and let the keyboard go — what a completed save should always do. */
     data class ReleaseFocus(override val token: Long) : ShellFieldSignal
 }
@@ -38,3 +41,19 @@ internal fun syncFieldValue(current: TextFieldValue, externalText: String): Text
 /** Field value for an explicit caret placement; [offset] is clamped into [text]. */
 internal fun caretFieldValue(text: String, offset: Int): TextFieldValue =
     TextFieldValue(text, TextRange(offset.coerceIn(0, text.length)))
+
+/** Field value with all of [text] selected. */
+internal fun selectAllFieldValue(text: String): TextFieldValue =
+    TextFieldValue(text, TextRange(0, text.length))
+
+private val LineBreaks = Regex("[\\r\\n]+")
+
+/**
+ * The search term is one line: pasted line breaks become spaces. Returns [value] unchanged when it
+ * has none, so typing never disturbs the IME composition.
+ */
+internal fun singleLineFieldValue(value: TextFieldValue): TextFieldValue {
+    if (value.text.none { it == '\n' || it == '\r' }) return value
+    val text = value.text.replace(LineBreaks, " ")
+    return TextFieldValue(text, TextRange(value.selection.end.coerceAtMost(text.length)))
+}

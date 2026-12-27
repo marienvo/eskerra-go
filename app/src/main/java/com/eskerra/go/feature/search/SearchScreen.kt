@@ -2,9 +2,14 @@ package com.eskerra.go.feature.search
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
@@ -34,6 +39,9 @@ fun SearchScreen(
         modifier = modifier
             .fillMaxSize()
             .padding(top = chrome.top, bottom = chrome.bottom)
+            // The pill rides on the keyboard: lift the results with it so the last one stays
+            // reachable. The navigation bar is already part of the chrome inset.
+            .windowInsetsPadding(WindowInsets.ime.exclude(WindowInsets.navigationBars))
     ) {
         // The bottom shell pill is the search input; this page just renders status + results.
         SearchStatusLine(

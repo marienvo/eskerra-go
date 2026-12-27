@@ -32,7 +32,7 @@ class ShareNavActionTest {
         assertEquals(ShareNavAction.PopSearch, shareNavAction(AppRoute.SEARCH))
         assertEquals(
             ShareNavAction.PopSearch,
-            shareNavAction(AppRoute.search("meeting"))
+            shareNavAction(AppRoute.SEARCH)
         )
     }
 
