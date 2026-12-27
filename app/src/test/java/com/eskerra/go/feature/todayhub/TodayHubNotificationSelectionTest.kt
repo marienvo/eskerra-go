@@ -95,9 +95,40 @@ class TodayHubNotificationSelectionTest {
         vm.startDeferredRefresh()
         advanceUntilIdle()
 
-        vm.onNotificationNote(workDated)
+        vm.openFromNotification(workDated)
 
         assertEquals(workHub, vm.header.value?.hubId)
+    }
+
+    @Test
+    fun inboxNotificationActivatesTheHubOfItsInbox() = runTest {
+        val store = FakeActiveTodayHubStore()
+        val vm = viewModel(store = store)
+        vm.startDeferredRefresh()
+        advanceUntilIdle()
+        vm.selectHub(homeHub)
+        advanceUntilIdle()
+
+        vm.openFromNotification(NoteId("Work/Inbox/New item.md"))
+        advanceUntilIdle()
+
+        assertSelected(vm, store, workHub, workDated)
+        assertEquals(workHub, vm.header.value?.hubId)
+    }
+
+    @Test
+    fun inboxNotificationBeforeAnyHubIsLoadedActivatesItsHub() = runTest {
+        for (hub in listOf(workHub to workDated, homeHub to homeDated)) {
+            val store = FakeActiveTodayHubStore()
+            val vm = viewModel(store = store)
+            val folder = hub.first.value.substringBefore('/')
+
+            vm.openFromNotification(NoteId("$folder/Inbox/New item.md"))
+            vm.startDeferredRefresh()
+            advanceUntilIdle()
+
+            assertSelected(vm, store, hub.first, hub.second)
+        }
     }
 
     @Test
@@ -115,6 +146,10 @@ class TodayHubNotificationSelectionTest {
 
         assertEquals(content, vm.uiState.value)
         assertEquals(header, vm.header.value)
+    }
+
+    private suspend fun TodayHubViewModel.openFromNotification(noteId: NoteId) {
+        owningHubOf(noteId)?.let(::selectHubFromNotification)
     }
 
     private fun assertSelected(
@@ -145,7 +180,7 @@ class TodayHubNotificationSelectionTest {
         refreshDelayMs: Long = 0L,
         notes: FakeNoteRegistryRepository = registryRepository(refreshDelayMs)
     ): TodayHubViewModel {
-        val filesDir = temp.newFolder("files")
+        val filesDir = temp.newFolder()
         File(filesDir, config.relativePath).mkdirs()
         return TodayHubViewModel(
             config = config,

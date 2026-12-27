@@ -32,7 +32,8 @@ internal class NoteOpener(
     private val weekTargetOf: suspend (NoteId) -> WeekRowTarget?,
     private val openWeek: (WeekRowTarget, WeekLineAnchor?) -> Unit,
     private val warm: suspend (NoteId) -> Unit,
-    private val onNotificationNote: (NoteId) -> Unit,
+    private val owningHubOf: suspend (NoteId) -> NoteId?,
+    private val selectHub: (NoteId) -> Unit,
     private val navigate: (String) -> Unit,
     private val showHome: () -> Unit,
     private val returnRoute: MutableState<String?> = mutableStateOf(null)
@@ -76,11 +77,13 @@ internal class NoteOpener(
         val requestId = gate.supersede()
         val id = noteId?.let(::NoteId)
         val week = id?.let { weekTargetOf(it) }
+        val hub = if (week == null) id?.let { owningHubOf(it) } else null
         if (!gate.isLatest(requestId)) return
         if (week != null) {
             showWeek(week, anchorHash?.let { WeekLineAnchor.Token(it) })
         } else {
-            id?.let(onNotificationNote)
+            // Together with the note, so the header never names another workspace.
+            hub?.let(selectHub)
             navigate(destination)
         }
     }
@@ -136,7 +139,8 @@ internal fun rememberNoteOpener(
             weekTargetOf = todayHubViewModel::weekTargetOf,
             openWeek = todayHubViewModel::openWeek,
             warm = { warmNote(config, filesDir, it) },
-            onNotificationNote = todayHubViewModel::onNotificationNote,
+            owningHubOf = todayHubViewModel::owningHubOf,
+            selectHub = todayHubViewModel::selectHubFromNotification,
             navigate = { navController.navigate(it) },
             showHome = {
                 // The search field becomes Home's composer: do not take its keyboard along.

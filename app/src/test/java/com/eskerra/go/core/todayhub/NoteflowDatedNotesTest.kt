@@ -11,6 +11,25 @@ import org.junit.Test
 
 class NoteflowDatedNotesTest {
     @Test
+    fun owningMarkerCoversDatedFoldersAndInboxes() {
+        val root = NoteId(".flow")
+        val work = NoteId("Work/.flow")
+        val home = NoteId("Home/.flow")
+        val all = listOf(root, home, work)
+        fun owner(path: String, markers: List<NoteId> = all) =
+            NoteflowDatedNotes.owningMarker(markers, NoteId(path))
+
+        assertEquals(work, owner("Work/Journal/2026-11-01.md"))
+        assertEquals(work, owner("Work/Inbox/New item.md"))
+        assertEquals(work, owner("Work/Inbox/2026-11-01.md"))
+        assertEquals(home, owner("Home/Inbox/New item.md"))
+        assertEquals(root, owner("Inbox/New item.md"))
+        assertEquals(null, owner("Inbox/New item.md", listOf(home, work)))
+        assertEquals(null, owner("Other/Inbox/New item.md"))
+        assertEquals(null, owner("Work/Plan.md"))
+    }
+
+    @Test
     fun selectsCurrentOrEarliestFutureInDirectVisibleFolders() {
         val paths = listOf(
             "Work/2026-10-26.md", "Work/Journal/2026-10-27.md",
