@@ -1,5 +1,6 @@
 package com.eskerra.go.core.todayhub
 
+import com.eskerra.go.core.inbox.InboxNotePath
 import com.eskerra.go.core.model.NoteId
 import com.eskerra.go.core.model.NoteRegistry
 import com.eskerra.go.core.vault.VaultVisibility
@@ -10,9 +11,14 @@ object NoteflowDatedNotes {
     data class Target(val folder: String, val noteId: NoteId)
     data class Neighbours(val previous: NoteId?, val next: NoteId?, val date: LocalDate)
 
-    /** The marker whose dated folders hold [noteId], judged by its path alone. */
+    /** The marker whose dated folders or inbox hold [noteId], judged by its path alone. */
     fun owningMarker(markers: List<NoteId>, noteId: NoteId): NoteId? =
-        markers.firstOrNull { datedIn(it, noteId) != null }
+        markers.firstOrNull { datedIn(it, noteId) != null || isInInboxOf(it, noteId) }
+
+    private fun isInInboxOf(marker: NoteId, noteId: NoteId): Boolean =
+        InboxNotePath.isInboxRelativePath(noteId.value) &&
+            InboxNotePath.inboxHubFolderOf(noteId.value) ==
+            TodayHubDiscovery.directoryOf(marker.value)
 
     private fun datedIn(marker: NoteId, noteId: NoteId): LocalDate? {
         val folderPath = TodayHubDiscovery.directoryOf(noteId.value)

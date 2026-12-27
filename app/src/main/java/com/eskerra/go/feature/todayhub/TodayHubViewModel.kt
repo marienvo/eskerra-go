@@ -91,19 +91,18 @@ class TodayHubViewModel(
         headerState.show(loaded?.data?.hubs.orEmpty(), noteId)
     }
 
-    /** Switches to the hub owning a dated note as it opens, so header and note change together. */
-    fun onNotificationNote(noteId: NoteId) {
-        val markers = loaded?.data?.hubs.orEmpty().map { it.noteId }
-        NoteflowDatedNotes.owningMarker(markers, noteId)?.let(::selectHubFromNotification)
-    }
+    /** The hub whose dated folder or inbox holds [noteId], or null when none does. */
+    suspend fun owningHubOf(noteId: NoteId): NoteId? =
+        NoteflowDatedNotes.owningMarker(knownMarkers(), noteId)
 
     /** The week [noteId] stands for, or null when it is an ordinary note. */
     suspend fun weekTargetOf(noteId: NoteId): WeekRowTarget? {
         if (!TodayHubDiscovery.hasRowFileName(noteId)) return null
-        val markers = loaded?.data?.hubs?.map { it.noteId }
-            ?: loadTodayHub.markers(config, filesDir)
-        return TodayHubDiscovery.weekRowTarget(markers, noteId)
+        return TodayHubDiscovery.weekRowTarget(knownMarkers(), noteId)
     }
+
+    private suspend fun knownMarkers(): List<NoteId> = loaded?.data?.hubs?.map { it.noteId }
+        ?: loadTodayHub.markers(config, filesDir)
 
     /** Shows [target] on Home, switching noteflows when needed. */
     fun openWeek(target: WeekRowTarget, anchor: WeekLineAnchor?) {

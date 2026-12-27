@@ -23,7 +23,8 @@ class NoteOpenerTest {
         weekTargetOf = { id -> target.takeIf { id == week } },
         openWeek = { week, anchor -> opened = week to anchor },
         warm = {},
-        onNotificationNote = { events += "hub" },
+        owningHubOf = { id -> target.hubId.takeIf { id == note } },
+        selectHub = { events += "hub:${it.value}" },
         navigate = { events += it },
         showHome = { events += "home" }
     )
@@ -66,12 +67,30 @@ class NoteOpenerTest {
     }
 
     @Test
-    fun notificationForANoteKeepsItsRoute() = runTest {
+    fun notificationForANoteSelectsItsHubAndKeepsItsRoute() = runTest {
         val request = NotificationOpenRequest(listOf(note.value))
 
         opener.openNotification(request, AppRoute.notificationNote(note))
 
-        assertEquals(listOf("hub", AppRoute.notificationNote(note)), events)
+        assertEquals(listOf("hub:Flow/Work/.flow", AppRoute.notificationNote(note)), events)
+    }
+
+    @Test
+    fun notificationForANoteWithoutAHubLeavesTheActiveOne() = runTest {
+        val loose = NoteId("Loose.md")
+        val request = NotificationOpenRequest(listOf(loose.value))
+
+        opener.openNotification(request, AppRoute.notificationNote(loose))
+
+        assertEquals(listOf(AppRoute.notificationNote(loose)), events)
+    }
+
+    @Test
+    fun noteListedInAGroupedNotificationSelectsItsHub() = runTest {
+        opener.openListed(this, note.value, null)
+        advanceUntilIdle()
+
+        assertEquals(listOf("hub:Flow/Work/.flow", AppRoute.notificationNote(note)), events)
     }
 
     @Test
