@@ -40,6 +40,7 @@ import com.eskerra.go.core.usecase.LoadTodayHubRow
 import com.eskerra.go.core.usecase.LoadVaultSettings
 import com.eskerra.go.core.usecase.MaintainVaultSearchIndex
 import com.eskerra.go.core.usecase.MarkInboxEntriesDone
+import com.eskerra.go.core.usecase.MoveInboxNotes
 import com.eskerra.go.core.usecase.NotePrefetchScheduler
 import com.eskerra.go.core.usecase.RepairVaultSearchIndex
 import com.eskerra.go.core.usecase.SaveLocalSettings
@@ -147,6 +148,8 @@ class MainActivity : ComponentActivity() {
             noteRegistryCache,
             noteContentCache
         )
+        val moveInboxNotes =
+            MoveInboxNotes(noteWriteRepository, noteRegistryCache, noteContentCache)
         val markInboxEntriesDone = MarkInboxEntriesDone(
             FileInboxDoneRepository(syncRuntime.gitSyncMutex),
             noteRegistryCache,
@@ -253,7 +256,7 @@ class MainActivity : ComponentActivity() {
                 warmNote = warmNote,
                 createInboxNote = createInboxNote,
                 deleteInboxNotes = deleteInboxNotes,
-                inboxWrites = InboxWrites(snoozeInboxNotes, markInboxEntriesDone),
+                inboxWrites = InboxWrites(snoozeInboxNotes, markInboxEntriesDone, moveInboxNotes),
                 loadEditableNote = loadEditableNote,
                 saveNote = saveNote,
                 setDatedNoteReadStatus = setDatedNoteReadStatus,

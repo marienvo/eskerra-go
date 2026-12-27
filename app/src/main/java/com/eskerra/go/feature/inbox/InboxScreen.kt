@@ -67,6 +67,8 @@ fun InboxScreen(
     onClearSelection: () -> Unit,
     onDeleteSelected: () -> Unit,
     onSnoozeSelected: (LocalDate) -> Unit = {},
+    moveTargets: List<InboxMoveTarget> = emptyList(),
+    onMoveSelected: (String) -> Unit = {},
     done: InboxDoneState = InboxDoneState(),
     doneActions: InboxDoneActions = InboxDoneActions(),
     scrollToTopSignal: Int = 0,
@@ -135,6 +137,8 @@ fun InboxScreen(
                         },
                         onDeleteSelected = onDeleteSelected,
                         onSnoozeSelected = onSnoozeSelected,
+                        moveTargets = moveTargets,
+                        onMoveSelected = onMoveSelected,
                         onMarkDone = {
                             doneActions.onMarkDone(
                                 (state as? InboxUiState.Content)?.entries.orEmpty()

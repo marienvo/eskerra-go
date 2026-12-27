@@ -29,6 +29,7 @@ import com.eskerra.go.core.usecase.TouchVaultSearchPaths
 import com.eskerra.go.core.usecase.WarmNote
 import com.eskerra.go.feature.inbox.InboxDoneActions
 import com.eskerra.go.feature.inbox.InboxDoneViewModel
+import com.eskerra.go.feature.inbox.InboxMoveTarget
 import com.eskerra.go.feature.inbox.InboxScreen
 import com.eskerra.go.feature.inbox.InboxUiState
 import com.eskerra.go.feature.inbox.InboxViewModel
@@ -84,6 +85,7 @@ internal fun AppInboxRoute(
         )
     )
     inboxViewModel.configureSnooze(inboxWrites.snooze)
+    inboxViewModel.configureMove(inboxWrites.move)
     val doneViewModel: InboxDoneViewModel = viewModel(
         key = "done:${inboxViewModelKey(currentConfig.remoteUri)}",
         factory = InboxDoneViewModel.factory { entries ->
@@ -215,6 +217,8 @@ internal fun AppInboxRoute(
         onClearSelection = inboxViewModel::clearSelection,
         onDeleteSelected = inboxViewModel::deleteSelected,
         onSnoozeSelected = inboxViewModel::snoozeSelected,
+        moveTargets = moveTargetsOf(todayHubState),
+        onMoveSelected = inboxViewModel::moveSelected,
         done = done,
         doneActions = InboxDoneActions(
             onToggle = doneViewModel::toggle,
@@ -249,6 +253,13 @@ private fun inboxScopeOf(hub: TodayHubUiState.Content): InboxScope {
         },
         noteflowFolders = hub.hubs.map { TodayHubDiscovery.directoryOf(it.noteId.value) }
     )
+}
+
+private fun moveTargetsOf(state: TodayHubUiState): List<InboxMoveTarget> {
+    val content = state as? TodayHubUiState.Content ?: return emptyList()
+    return content.hubs.filter { it.noteId != content.activeHubId }.map {
+        InboxMoveTarget(TodayHubDiscovery.directoryOf(it.noteId.value), it.folderLabel)
+    }
 }
 
 internal fun inboxViewModelKey(remoteUri: String?): String = "inbox:${remoteUri.orEmpty()}"

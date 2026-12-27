@@ -49,7 +49,9 @@ internal fun InboxSelectionBar(
     onClearSelection: () -> Unit,
     onDeleteSelected: () -> Unit,
     onSnoozeSelected: (LocalDate) -> Unit,
-    onMarkDone: () -> Unit
+    onMarkDone: () -> Unit,
+    moveTargets: List<InboxMoveTarget> = emptyList(),
+    onMoveSelected: (String) -> Unit = {}
 ) {
     Row(
         modifier = Modifier
@@ -75,6 +77,7 @@ internal fun InboxSelectionBar(
             CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
         }
         if (canRemove) {
+            InboxMoveButton(moveTargets, enabled = !isBusy, onTargetSelected = onMoveSelected)
             InboxSnoozeButton(enabled = !isBusy, onDateSelected = onSnoozeSelected)
             IconButton(onClick = onDeleteSelected, enabled = !isBusy) {
                 Icon(

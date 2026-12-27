@@ -11,6 +11,7 @@ import com.eskerra.go.data.git.GitSyncMutex
 import com.eskerra.go.data.git.WorkspaceGitRepository
 import com.eskerra.go.data.workspace.WorkspacePaths
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import kotlinx.coroutines.Dispatchers
@@ -194,6 +195,44 @@ class FileNoteWriteRepository(
                 )
             }
         )
+    }
+
+    override suspend fun move(
+        config: WorkspaceConfig,
+        filesDir: File,
+        from: NotePath,
+        to: NotePath
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        val workspaceDir = resolveWorkspace(config, filesDir).getOrElse {
+            return@withContext Result.failure(it)
+        }
+
+        syncMutex.mutex.withLock {
+            try {
+                val root = workspaceDir.canonicalFile
+                val source = File(root, from.value)
+                val target = File(root, to.value)
+                val inside = listOf(source, target).all {
+                    FileNoteContentRepository.isStrictlyInsideWorkspace(root, it.canonicalFile)
+                }
+                if (!inside) {
+                    return@withLock Result.failure(
+                        NoteWriteException(NoteWriteError.InvalidNotePath)
+                    )
+                }
+                check(Files.isRegularFile(source.toPath(), LinkOption.NOFOLLOW_LINKS)) {
+                    "Note not found"
+                }
+                target.parentFile?.let { Files.createDirectories(it.toPath()) }
+                // Without REPLACE_EXISTING an occupied target throws.
+                Files.move(source.toPath(), target.toPath())
+                Result.success(Unit)
+            } catch (error: IOException) {
+                Result.failure(NoteWriteException(NoteWriteError.WriteFailed(error.message)))
+            } catch (error: IllegalStateException) {
+                Result.failure(NoteWriteException(NoteWriteError.WriteFailed(error.message)))
+            }
+        }
     }
 
     private fun resolveWorkspace(config: WorkspaceConfig, filesDir: File): Result<File> {

@@ -62,8 +62,10 @@ read in the background after a scan, for new and changed notes only, up to 5000 
 then the file time counts. A Noteflow switch never waits for a scan or a sync: it paints from the
 last known registry, which a full load then corrects.
 
-Selecting inbox notes offers delete and snooze; selecting other rows offers **Mark done**; a mixed
-selection offers neither. Marking a dated note done appends ✅ to its first H1, or adds
+Selecting inbox notes offers delete, snooze and, with more than one Noteflow, **Move to
+workspace**: the file is renamed into that Noteflow's `Inbox/`, byte for byte. A taken name gets a
+numeric suffix, so nothing is replaced. Links inside the note are not rewritten. Selecting other
+rows offers **Mark done**; a mixed selection offers none of these. Marking a dated note done appends ✅ to its first H1, or adds
 `# <file name> ✅` below any frontmatter. It refuses a note that changed since it was listed, and one
 with a Setext title.
 

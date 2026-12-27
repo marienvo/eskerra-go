@@ -11,7 +11,9 @@ ViewModel; it does not own inbox scanning, note writing, or git sync.
 - `InboxScreen.kt` — composable screen; renders state, forwards selection and
   delete intents via callbacks.
 - `InboxRows.kt` — one row per `InboxEntry` kind.
-- `InboxSelectionBar.kt` — delete/snooze for notes, mark done for other rows.
+- `InboxSelectionBar.kt` — move/delete/snooze for notes, mark done for other rows.
+- `InboxMoveButton.kt` — picks the Noteflow whose inbox receives the selection
+  (`core/usecase/MoveInboxNotes`).
 - `InboxDoneViewModel.kt` — owns the selection of rows to mark done.
 - `InboxUiState.kt` — sealed UI state (`Loading`, `Content`, `Empty`, `Error`).
 - `InboxViewModel.kt` — owns `uiState`/`selectedNoteIds`/`isDeleting`/
