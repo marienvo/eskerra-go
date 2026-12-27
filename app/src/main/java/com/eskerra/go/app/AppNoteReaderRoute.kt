@@ -40,7 +40,7 @@ internal fun NavGraphBuilder.noteReaderGraph(ctx: AppNavGraphContext) {
     ) { entry ->
         val noteRouteScope = rememberCoroutineScope()
         val raw = entry.arguments?.getString(AppRoute.NOTE_ARG).orEmpty()
-        val noteId = AppRoute.decodeNoteId(raw)
+        val noteId = AppRoute.noteIdOf(raw)
         val parsedMarkdownCache = LocalParsedMarkdownCache.current
         val noteReaderContext = LocalContext.current
         val noteReaderViewModel: NoteReaderViewModel = viewModel(

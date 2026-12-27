@@ -20,10 +20,7 @@ internal fun AppSearchRoute(
 ) {
     val scope = rememberCoroutineScope()
     val routeQuery = remember(entry) {
-        entry.arguments
-            ?.getString(AppRoute.SEARCH_QUERY_ARG)
-            ?.let(AppRoute::decodeSearchQuery)
-            .orEmpty()
+        entry.arguments?.getString(AppRoute.SEARCH_QUERY_ARG).orEmpty()
     }
     LaunchedEffect(routeQuery) {
         if (routeQuery.isNotBlank()) {
