@@ -41,7 +41,7 @@ private const val SELECTED_ALPHA = 0.14f
 private const val UNSELECTABLE_ALPHA = 0.38f
 
 /** What a row shows, whatever kind of entry it is. */
-private data class RowText(
+internal data class RowText(
     val title: String,
     val snippet: String,
     val date: String,
@@ -49,7 +49,7 @@ private data class RowText(
     val kindName: String
 )
 
-private fun InboxEntry.rowText(): RowText {
+internal fun InboxEntry.rowText(): RowText {
     val label = RelativeCalendarLabel.format(sortMillis)
     return when (this) {
         is InboxEntry.Note -> RowText(
@@ -177,7 +177,7 @@ private fun InboxAgeDot(
     enabled: Boolean,
     onClick: () -> Unit
 ) {
-    val color = parseHexColor(InboxTileColor.backgroundColor(entry.sortMillis))
+    val color = entry.ageColor()
     Box(
         modifier = Modifier
             .size(48.dp)
@@ -197,10 +197,18 @@ private fun InboxAgeDot(
                 )
             }
         } else {
-            Box(Modifier.size(12.dp).background(color, CircleShape))
+            AgeDot(entry)
         }
     }
 }
+
+/** How old the row is, as a small colored dot. */
+@Composable
+internal fun AgeDot(entry: InboxEntry) {
+    Box(Modifier.size(12.dp).background(entry.ageColor(), CircleShape))
+}
+
+private fun InboxEntry.ageColor(): Color = parseHexColor(InboxTileColor.backgroundColor(sortMillis))
 
 private fun parseHexColor(hex: String): Color {
     val value = hex.removePrefix("#").toLong(16)

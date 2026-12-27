@@ -14,8 +14,7 @@ private const val PROGRESS_CELL_WEIGHT = 1
 internal data class LoadedHub(
     val data: TodayHubData,
     val navigableStems: List<String>,
-    val selectedStem: String,
-    val intro: HubMarkdown
+    val selectedStem: String
 ) {
     fun toContent(
         today: LocalDate,
@@ -27,7 +26,6 @@ internal data class LoadedHub(
             hubs = data.hubs,
             activeHubId = data.activeHubId,
             folderLabel = data.folderLabel,
-            introMarkdown = data.introMarkdown,
             registry = data.registry,
             columnHeaders = listOf(TodayHubLabels.weekDateLong(weekStart)) + data.settings.columns,
             selectedWeekStem = selectedStem,
@@ -44,7 +42,6 @@ internal data class LoadedHub(
             row = prepared?.row,
             rowLoading = rowLoading,
             datedLinks = data.datedLinks,
-            intro = intro,
             columns = prepared?.columns.orEmpty()
         )
     }
@@ -53,7 +50,6 @@ internal data class LoadedHub(
         hubs = content.hubs,
         activeHubId = content.activeHubId,
         settings = data.settings,
-        introMarkdown = content.introMarkdown,
         availableWeekStems = data.availableWeekStems,
         selectedWeekStem = content.selectedWeekStem,
         row = content.row,

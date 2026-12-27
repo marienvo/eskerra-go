@@ -40,12 +40,9 @@ data class TodayHubActions(
     val onRetry: () -> Unit
 )
 
-/** Draws the hub's texts: the intro belongs to the hub's marker, the columns to the week note. */
+/** Draws the hub's texts: the columns of the week note. */
 @Immutable
-class TodayHubRenderers internal constructor(
-    internal val intro: VaultMarkdownRenderer,
-    internal val columns: VaultMarkdownRenderer
-)
+class TodayHubRenderers internal constructor(internal val columns: VaultMarkdownRenderer)
 
 /** The renderers for [state], or null while there is no hub to draw. */
 @Composable
@@ -55,12 +52,6 @@ fun rememberTodayHubRenderers(
     links: VaultLinkActions
 ): TodayHubRenderers? {
     val content = state as? TodayHubUiState.Content ?: return null
-    val intro = rememberVaultMarkdownRenderer(
-        registry = content.registry,
-        sourceNoteId = content.activeHubId,
-        workspaceRoot = workspaceRoot,
-        actions = links
-    )
     val columns = rememberVaultMarkdownRenderer(
         registry = content.registry,
         sourceNoteId = content.row?.rowNoteId,
@@ -68,7 +59,7 @@ fun rememberTodayHubRenderers(
         actions = links,
         preserveLineBreaks = true
     )
-    return remember(intro, columns) { TodayHubRenderers(intro, columns) }
+    return remember(columns) { TodayHubRenderers(columns) }
 }
 
 /** Home's scroll position. It belongs to one hub: another hub starts at the top, in one frame. */
@@ -79,7 +70,7 @@ fun rememberHomeListState(state: TodayHubUiState): LazyListState {
 }
 
 /**
- * Home below the inbox list (spec §11): hub intro, week selector, and week columns, or an inline
+ * Home below the inbox (spec §11): week selector, and week columns, or an inline
  * loading/empty/error state when the hub isn't ready. The title above it belongs to the shell.
  *
  * Every block of text is an item of its own, so opening Home costs what is on screen and not what
@@ -121,7 +112,6 @@ private fun LazyListScope.hubContentItems(
     highlight: HubHighlight?
 ) {
     item(key = "hub-top") { Spacer(Modifier.height(8.dp)) }
-    markdownItems("intro", state.intro, renderers.intro)
     item(key = HUB_WEEK_KEY) {
         Column(Modifier.padding(horizontal = HomeMargin)) {
             DisableSelection {

@@ -22,7 +22,6 @@ class TodayHubSnapshotCodecTest {
             columns = listOf("Tasks", "Notes"),
             start = TodayHubFrontmatter.StartDay.MONDAY
         ),
-        introMarkdown = "Intro \"quoted\"\nbody",
         availableWeekStems = listOf("2026-03-30", "2026-04-06"),
         selectedWeekStem = "2026-04-06",
         row = TodayHubRow(
@@ -72,6 +71,17 @@ class TodayHubSnapshotCodecTest {
         }.exceptionOrNull()
 
         assertEquals("snapshot fingerprint mismatch", result?.message)
+    }
+
+    @Test
+    fun decode_acceptsSnapshotThatStillHasAnIntro() {
+        val fingerprint = GateFingerprint("abc123")
+        val raw = TodayHubSnapshotCodec.encode(fingerprint, 99L, snapshot).replace(
+            ",\"availableWeekStems\":",
+            ",\"introMarkdown\":\"Old intro\",\"availableWeekStems\":"
+        )
+
+        assertEquals(snapshot, TodayHubSnapshotCodec.decode(raw, fingerprint))
     }
 
     @Test

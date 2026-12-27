@@ -17,36 +17,20 @@ class TodayHubPrefetchTargetsTest {
     private fun note(path: String, title: String) =
         NoteSummary(id = NoteId(path), title = title, snippet = "", isInbox = false)
 
-    private fun content(introMarkdown: String, registry: NoteRegistry, row: TodayHubRow? = null) =
-        TodayHubUiState.Content(
-            hubs = listOf(TodayHubRef(NoteId("Today.md"), "Today")),
-            activeHubId = NoteId("Today.md"),
-            folderLabel = "",
-            introMarkdown = introMarkdown,
-            registry = registry,
-            columnHeaders = emptyList(),
-            selectedWeekStem = "2026-W01",
-            weekRangeLabel = "",
-            canGoPrev = false,
-            canGoNext = false,
-            progressSegments = emptyList(),
-            row = row,
-            rowLoading = false
-        )
-
-    @Test
-    fun resolvesIntroLinks() = runTest {
-        val hub = note("Today.md", "Today")
-        val target = note("Notes/Target.md", "Target")
-        val registry = NoteRegistry.fromNotes(listOf(hub, target))
-
-        val result = TodayHubPrefetchTargets.resolve(
-            content(introMarkdown = "See [[Target]].", registry = registry),
-            parsedMarkdownCache
-        )
-
-        assertEquals(listOf(target.id), result)
-    }
+    private fun content(registry: NoteRegistry, row: TodayHubRow? = null) = TodayHubUiState.Content(
+        hubs = listOf(TodayHubRef(NoteId("Today.md"), "Today")),
+        activeHubId = NoteId("Today.md"),
+        folderLabel = "",
+        registry = registry,
+        columnHeaders = emptyList(),
+        selectedWeekStem = "2026-W01",
+        weekRangeLabel = "",
+        canGoPrev = false,
+        canGoNext = false,
+        progressSegments = emptyList(),
+        row = row,
+        rowLoading = false
+    )
 
     @Test
     fun resolvesRowColumnLinks_usingRowNoteIdAsSource() = runTest {
@@ -61,7 +45,7 @@ class TodayHubPrefetchTargetsTest {
         )
 
         val result = TodayHubPrefetchTargets.resolve(
-            content(introMarkdown = "", registry = registry, row = row),
+            content(registry = registry, row = row),
             parsedMarkdownCache
         )
 
@@ -69,12 +53,12 @@ class TodayHubPrefetchTargetsTest {
     }
 
     @Test
-    fun noRow_resolvesIntroOnly() = runTest {
+    fun noRow_resolvesNothing() = runTest {
         val hub = note("Today.md", "Today")
         val registry = NoteRegistry.fromNotes(listOf(hub))
 
         val result = TodayHubPrefetchTargets.resolve(
-            content(introMarkdown = "No links.", registry = registry, row = null),
+            content(registry = registry, row = null),
             parsedMarkdownCache
         )
 
@@ -82,7 +66,7 @@ class TodayHubPrefetchTargetsTest {
     }
 
     @Test
-    fun blankIntroAndBlankColumn_areSkipped() = runTest {
+    fun blankColumns_areSkipped() = runTest {
         val hub = note("Today.md", "Today")
         val rowNote = note("Weeks/2026-W01.md", "Week")
         val registry = NoteRegistry.fromNotes(listOf(hub, rowNote))
@@ -93,7 +77,7 @@ class TodayHubPrefetchTargetsTest {
         )
 
         val result = TodayHubPrefetchTargets.resolve(
-            content(introMarkdown = "", registry = registry, row = row),
+            content(registry = registry, row = row),
             parsedMarkdownCache
         )
 

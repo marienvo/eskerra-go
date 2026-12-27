@@ -14,7 +14,6 @@ data class TodayHubData(
     val hubs: List<TodayHubRef>,
     val activeHubId: NoteId,
     val settings: TodayHubFrontmatter.Settings,
-    val introMarkdown: String,
     val availableWeekStems: List<String>,
     val registry: NoteRegistry,
     val datedLinks: List<TodayHubDatedLink> = emptyList()

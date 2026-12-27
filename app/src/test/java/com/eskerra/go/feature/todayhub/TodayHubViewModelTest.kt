@@ -131,7 +131,6 @@ class TodayHubViewModelTest {
         assertEquals("Daily hub", state.folderLabel)
         assertEquals("2026-04-06", state.selectedWeekStem)
         assertEquals(listOf("Monday, April 6, 2026", "Tasks"), state.columnHeaders)
-        assertEquals("Intro body here.", state.introMarkdown)
         assertTrue(state.canGoPrev)
         assertFalse(state.canGoNext)
         assertFalse(state.rowLoading)
@@ -376,7 +375,6 @@ class TodayHubViewModelTest {
             columns = listOf("Tasks"),
             start = TodayHubFrontmatter.StartDay.MONDAY
         ),
-        introMarkdown = "Intro body here.",
         availableWeekStems = listOf("2026-04-06"),
         selectedWeekStem = "2026-04-06",
         row = TodayHubRow(

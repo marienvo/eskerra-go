@@ -77,7 +77,7 @@ class LoadTodayHub(
 
     /** Parses everything [snapshot] shows, so it paints complete in its first frame. */
     suspend fun prepare(snapshot: TodayHubSnapshot) {
-        (listOf(snapshot.introMarkdown) + snapshot.row?.columns.orEmpty())
+        snapshot.row?.columns.orEmpty()
             .filter { it.isNotBlank() }
             .forEach { parsedMarkdownCache?.warm(it) }
     }
@@ -125,8 +125,6 @@ class LoadTodayHub(
         val links = datedLinks(config, filesDir, registry, active.id, skipUnreadable).getOrElse {
             return Result.failure(it)
         }
-        val intro = active.links.joinToString(" ")
-        if (intro.isNotBlank()) parsedMarkdownCache?.warm(intro)
         return Result.success(
             TodayHubData(
                 hubs = flows.map { flow ->
@@ -139,7 +137,6 @@ class LoadTodayHub(
                 },
                 activeHubId = active.id,
                 settings = active.settings,
-                introMarkdown = intro,
                 availableWeekStems = TodayHubDiscovery.availableWeekStems(
                     active.id.value,
                     registry

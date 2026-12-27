@@ -22,7 +22,7 @@ class NavigationFlickerTest : NoteflowPerfTest() {
                 val inbox = "$HUB inbox 0"
                 listOf(
                     recorder.tap(index, "home-to-note") {
-                        clickableWithDescription("Daily, unfinished")
+                        clickableWithText("Daily")
                     },
                     recorder.back(activity, index, "note-to-home"),
                     recorder.tap(index, "home-to-inbox") { clickableWithText("Inbox") },
@@ -69,13 +69,6 @@ class NavigationFlickerTest : NoteflowPerfTest() {
         Thread.sleep(IDLE_MS)
         return step to recording.changes.size
     }
-
-    private fun clickableWithText(text: String) = node("clickable '$text'") {
-        it.isClickable && !it.isEditable && it.says(text)
-    }
-
-    private fun AccessibilityNodeInfo.says(wanted: String): Boolean = text?.toString() == wanted ||
-        (0 until childCount).any { getChild(it)?.says(wanted) == true }
 
     private companion object {
         const val HUB = "Charlie"

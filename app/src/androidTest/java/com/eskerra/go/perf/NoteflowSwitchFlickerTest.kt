@@ -2,6 +2,7 @@ package com.eskerra.go.perf
 
 import android.app.Activity
 import android.content.Intent
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.runner.lifecycle.ActivityLifecycleCallback
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
@@ -21,7 +22,7 @@ class NoteflowSwitchFlickerTest : NoteflowPerfTest() {
     fun landingOnHomeFromANoteChangesThePictureOnce() = withApp { activity ->
         val worst = FrameRecorder(activity).use { recorder ->
             (0 until REPEATS).maxOf { index ->
-                click("Daily, unfinished")
+                check(clickableWithText("Daily").performAction(AccessibilityNodeInfo.ACTION_CLICK))
                 Thread.sleep(RECORD_MS)
                 val recording = recorder.record(RECORD_MS) {
                     activity.onBackPressedDispatcher.onBackPressed()
@@ -83,6 +84,25 @@ class NoteflowSwitchFlickerTest : NoteflowPerfTest() {
             }.max()
         }
         assertTrue("A switch changed the picture $worst times", worst <= MAX_CHANGES)
+    }
+
+    @Test
+    fun switchingNoteflowOnTheInboxChangesThePictureOnce() = withApp { activity ->
+        val hub = hubViewModel(activity)
+        val inbox = clickableWithText("Inbox")
+        check(inbox.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+        Thread.sleep(RECORD_MS)
+        val hubs = SyntheticNoteflowVault.hubs
+        val worst = FrameRecorder(activity).use { recorder ->
+            (hubs.drop(1) + hubs).mapIndexed { index, name ->
+                val recording = recorder.record(RECORD_MS) {
+                    hub.selectHub(NoteId(SyntheticNoteflowVault.flowPath(name)))
+                }
+                report(index, "inbox-$name", "switch", recording)
+                recording.changes.size
+            }.max()
+        }
+        assertTrue("A switch on the inbox changed the picture $worst times", worst == 1)
     }
 
     private companion object {

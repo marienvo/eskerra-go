@@ -3,10 +3,12 @@ package com.eskerra.go.app
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import com.eskerra.go.core.board.BoardRef
+import com.eskerra.go.core.model.NoteId
 import com.eskerra.go.core.model.WorkspaceConfig
 import com.eskerra.go.core.workspace.WorkspaceEntry
 import com.eskerra.go.core.workspace.WorkspaceOrder
@@ -19,6 +21,9 @@ import com.eskerra.go.feature.workspace.ActiveWorkspaceViewModel
 
 /** One-off requests from the shell to the screens: go back to the start, or make room. */
 internal class HomeSignals {
+    /** The notes behind the inbox rows Home shows; they are read ahead with Home's links. */
+    var homePreviewNotes by mutableStateOf(emptyList<NoteId>())
+
     var noteflowReselect by mutableIntStateOf(0)
     var boardToTop by mutableIntStateOf(0)
 
@@ -65,7 +70,9 @@ internal fun shellTitleOf(
                 // Also for the hub still on screen: it may cancel a switch that has not landed.
                 target.noteId?.let(todayHubViewModel::selectHub)
                 if (onHome && alreadyThere) signals.noteflowReselect++
-                showHome()
+                // Another noteflow has an inbox too. Leaving it here would show that inbox for a
+                // moment before Home arrives. The name of the current one still leads Home.
+                if (route != AppRoute.INBOX || alreadyThere) showHome()
             }
         }
     }

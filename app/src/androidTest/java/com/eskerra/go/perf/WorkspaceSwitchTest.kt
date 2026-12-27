@@ -38,6 +38,16 @@ class WorkspaceSwitchTest : NoteflowPerfTest() {
     }
 
     @Test
+    fun aNoteflowChosenOnTheInboxStaysOnTheInbox() = onHome {
+        tap("Inbox")
+        switchTo("Bravo flow")
+
+        assertEquals("Bravo inbox 0", titleOnScreen("Bravo inbox 0"))
+        // Home's week is not on screen.
+        assertEquals(false, isOnScreen("Tasks"))
+    }
+
+    @Test
     fun theEditorAsksBeforeASwitchAndThenGoesThere() = onHome {
         tap("Inbox")
         tap("$HUB inbox 0")

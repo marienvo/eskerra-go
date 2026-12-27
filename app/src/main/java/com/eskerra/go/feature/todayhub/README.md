@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The Today Hub (spec §11): pick a `Today.md` hub, show its intro, and page
+The Today Hub (spec §11): pick a `Today.md` hub, and page
 through one week of rows at a time. The slice orchestrates and renders only —
 week math, stem parsing, and navigation windows live in `core/todayhub`, and
 every read goes through `LoadTodayHub` / `LoadTodayHubRow`.
@@ -17,7 +17,7 @@ every read goes through `LoadTodayHub` / `LoadTodayHubRow`.
 - `WeekRevealEffect.kt` / `HubItemPositions.kt` — scroll to and highlight an opened week line.
   `HubItemPositions` mirrors the items of `todayHubItems`; change both together.
 - `HubMarkdown.kt` — a hub text parsed and cut into blocks, carried by the state.
-- `NoteflowHomeScreen.kt` — Home: the inbox line, the dated folders and the hub items.
+- `NoteflowHomeScreen.kt` — Home: what the app gives it of the inbox, then the hub items.
 - `TodayHubScreen.kt` — week nav bar and hub columns, as separate items of Home's `LazyColumn`.
   The title above them, which also switches hubs, is `app/ShellWorkspaceTitle.kt`.
 - `TodayHubWeekProgressStrip.kt` — the date-column bar; segment `widthPx` is

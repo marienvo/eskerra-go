@@ -52,7 +52,6 @@ class LoadTodayHubTest {
         val result = useCase(config, File("."), NoteId("Work/Today.md")).getOrThrow()!!
         assertEquals(marker, result.activeHubId)
         assertEquals("Work title", result.folderLabel)
-        assertEquals("[[Plan]]", result.introMarkdown)
         assertEquals(listOf("2026-11-02"), result.availableWeekStems)
         assertEquals(false, result.datedLinks.single().isIncomplete)
     }

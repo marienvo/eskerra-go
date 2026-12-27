@@ -33,7 +33,7 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
 
 /**
- * Drives the Today Hub screen (spec §11): discovers hubs, loads the active hub intro + settings,
+ * Drives the Today Hub screen (spec §11): discovers hubs, loads the active hub settings,
  * tracks the selected week, and fetches week rows. Week math and navigation live in `core/todayhub`;
  * this view model only orchestrates and persists the active hub id.
  */
@@ -233,7 +233,6 @@ class TodayHubViewModel(
     private suspend fun showHub(data: TodayHubData, isFinal: Boolean = false) {
         val currentStem = TodayHubNavigation.currentWeekStem(today(), data.settings.start)
         val onDisk = TodayHubNavigation.navigableWeekStems(data.availableWeekStems, currentStem)
-        val intro = HubMarkdown.of(data.introMarkdown, loadTodayHub::parsed)
         fun targetStem() = selection.stemFor(data.activeHubId) ?: currentStem
         var stem = targetStem()
         var result = readRow(data, stem)
@@ -246,7 +245,7 @@ class TodayHubViewModel(
         if (isFinal) requestedHubId = null
         val retained = shownRow(data.activeHubId, stem)
         loadedDay = today()
-        loaded = LoadedHub(data, selection.navigable(data.activeHubId, onDisk), stem, intro)
+        loaded = LoadedHub(data, selection.navigable(data.activeHubId, onDisk), stem)
         activeTodayHubStore.persist(data.activeHubId)
         showRow(result, fallback = retained)
     }
@@ -336,7 +335,6 @@ class TodayHubViewModel(
             hubs = snapshot.hubs,
             activeHubId = snapshot.activeHubId,
             settings = snapshot.settings,
-            introMarkdown = snapshot.introMarkdown,
             availableWeekStems = snapshot.availableWeekStems,
             registry = registry,
             datedLinks = snapshot.datedLinks
@@ -346,10 +344,9 @@ class TodayHubViewModel(
             snapshot.availableWeekStems,
             currentStem
         )
-        val intro = HubMarkdown.of(data.introMarkdown, loadTodayHub::parsed)
         val row = snapshot.row?.takeIf { it.weekStartStem == currentStem }
             ?.let { PreparedRow.of(it, loadTodayHub::parsed) }
-        loaded = LoadedHub(data, navigable, currentStem, intro)
+        loaded = LoadedHub(data, navigable, currentStem)
         emitContent(rowLoading = false, row = row)
     }
 

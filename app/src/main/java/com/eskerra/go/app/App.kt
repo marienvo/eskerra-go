@@ -190,6 +190,7 @@ fun App(
         launchSettled = launchSettled,
         todayHubUiState = todayHubState,
         notePrefetchScheduler = notePrefetchScheduler,
+        homePreviewNotes = homeSignals.homePreviewNotes,
         reconcileWorkspaceSyncBranch = reconcileWorkspaceSyncBranch,
         appSyncViewModel = appSyncViewModel,
         reportWeeklyPerformance = reportWeeklyPerformance,
