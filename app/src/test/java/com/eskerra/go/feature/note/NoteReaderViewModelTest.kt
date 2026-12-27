@@ -291,6 +291,26 @@ class NoteReaderViewModelTest {
         assertEquals("# Updated after save", refreshed.document.content.markdown)
     }
 
+    @Test
+    fun refreshNeverEmptiesTheScreen() = runTest {
+        val noteId = NoteId("Inbox/First.md")
+        val registry = FakeNoteRegistryRepository.withInboxNotes(summary(noteId, "First"))
+        val content = FakeNoteContentRepository.withContent(noteId, "# Original")
+        val viewModel = NoteReaderViewModel(
+            config = config,
+            filesDir = temp.newFolder("files"),
+            noteId = noteId,
+            loadNoteForReading = LoadNoteForReading(NoteRegistryCache(registry), content),
+            parsedMarkdownCache = instantParsedMarkdownCache()
+        )
+        val original = viewModel.uiState.value
+        content.setLoadDelayMs(1_000L)
+
+        viewModel.refresh()
+
+        assertEquals(original, viewModel.uiState.value)
+    }
+
     private fun summary(id: NoteId, title: String): NoteSummary =
         NoteSummary(id = id, title = title, snippet = "", isInbox = true)
 }

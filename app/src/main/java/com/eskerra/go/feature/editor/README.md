@@ -15,7 +15,8 @@ itself — that lives in `core/usecase` + `data/notes`.
   unsaved text ask to save, discard or stay.
 - `EditorExit.kt` — where a workspace switch leads once that is answered.
 - `NoteTextField.kt` — the borderless, screen-filling text field. It holds only
-  the cursor and selection, and keeps the cursor above the keyboard.
+  the cursor and selection, and keeps the cursor above the keyboard. A save locks
+  it instead of making it read-only, because that would close the keyboard.
 - `NoteEditorUiState.kt` — sealed UI state (`Loading`, `Content`,
   `InvalidNoteId`, `NotFound`, `Error`) plus `CreateInboxUiState`.
 - `NoteEditorViewModel.kt` — owns the editor's `StateFlow` and `noteSavedEvents`
@@ -30,7 +31,9 @@ itself — that lives in `core/usecase` + `data/notes`.
 dirty flag, and save-in-flight state; `CreateInboxNoteViewModel` likewise for
 the shell's new-note input. Both screens are stateless — no composable caches
 or re-derives draft text, and a save in flight is rejected at the ViewModel
-(`isSaving` guard), never by disabling a button alone.
+(`isSaving` guard), never by disabling a button alone. After a successful save the
+state stays as it was, `isSaving` included, until the editor is closed: any change
+there is visible as a jump.
 
 ## Tests to run
 

@@ -18,6 +18,7 @@ import com.eskerra.go.data.notes.NoteRegistryCache
 import com.eskerra.go.data.workspace.WorkspacePaths
 import java.io.File
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -108,12 +109,16 @@ class NoteEditorErrorMappingTest {
             loadGitStatusSummary = loadGitStatusSummary()
         )
 
+        val events = mutableListOf<Unit>()
+        val collectJob = launch { viewModel.noteSavedEvents.collect { events.add(Unit) } }
+
         viewModel.updateDraft("First\n\nEdited")
         viewModel.save()
         advanceUntilIdle()
+        collectJob.cancel()
 
+        assertEquals(1, events.size)
         val state = viewModel.uiState.value as NoteEditorUiState.Content
-        assertEquals(NoteEditorViewModel.SAVED_MESSAGE, state.saveMessage)
         assertEquals(null, state.errorMessage)
     }
 

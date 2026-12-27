@@ -43,6 +43,10 @@ going; if saving fails they stay, and the switch is forgotten. Without changes l
 and while a save runs it does nothing. The menu does not ask: it opens on top of the editor, which
 keeps its text.
 
+Saving is one change of picture: from the editor to the note with its new text. Until then the
+editor does not move: the keyboard stays up, no message appears, and the button says "Saving…" only
+when the save takes long enough to notice (300 ms). A failed save shows its message there.
+
 ## Noteflow Home and the inbox page
 
 Each screen has one job: Home is for reading the week, the inbox is for working through what came
@@ -105,6 +109,8 @@ Rules that follow from that:
 ## Compose pill focus
 
 A completed inbox-note save releases the field's focus and lets the keyboard go — for every note, not only shared ones. A failed save keeps focus so the error can be fixed in place.
+
+The pill rides on its own keyboard only. One that another field leaves behind, such as the note editor's, closes over it.
 
 ## Search entry
 

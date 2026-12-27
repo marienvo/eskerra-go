@@ -98,7 +98,7 @@ class NoteEditorViewModelTest {
     }
 
     @Test
-    fun saveTransitionsToSavedState() = runTest {
+    fun afterASaveNothingChangesUntilTheEditorCloses() = runTest {
         val noteId = NoteId("Inbox/First.md")
         val registry = FakeNoteRegistryRepository.withInboxNotes(summary(noteId, "First"))
         val content = FakeNoteContentRepository.withContent(noteId, "# First")
@@ -106,13 +106,36 @@ class NoteEditorViewModelTest {
         val viewModel = editorViewModel(noteId, registry, content, writeRepository)
 
         viewModel.updateDraft("First\n\nSaved body")
+        val typed = viewModel.uiState.value as NoteEditorUiState.Content
         viewModel.save()
         advanceUntilIdle()
 
-        val state = viewModel.uiState.value as NoteEditorUiState.Content
-        assertFalse(state.isSaving)
-        assertFalse(state.isDirty)
-        assertEquals(NoteEditorViewModel.SAVED_MESSAGE, state.saveMessage)
+        assertEquals("# First\n\nSaved body", writeRepository.writtenPaths.single().second)
+        assertEquals(typed.copy(isSaving = true), viewModel.uiState.value)
+    }
+
+    @Test
+    fun theSavedTextIsWarmBeforeTheEditorCloses() = runTest {
+        val noteId = NoteId("Inbox/First.md")
+        val registry = FakeNoteRegistryRepository.withInboxNotes(summary(noteId, "First"))
+        val content = FakeNoteContentRepository.withContent(noteId, "# First")
+        val steps = mutableListOf<String>()
+        val viewModel = NoteEditorViewModel(
+            config = config,
+            filesDir = temp.newFolder("files"),
+            noteId = noteId,
+            loadEditableNote = LoadEditableNote(NoteRegistryCache(registry), content),
+            saveNote = SaveNote(FakeNoteWriteRepository(), NoteRegistryCache(registry)),
+            loadGitStatusSummary = loadGitStatusSummary()
+        )
+        val collectJob = launch { viewModel.noteSavedEvents.collect { steps += "close" } }
+
+        viewModel.updateDraft("First\n\nSaved body")
+        viewModel.save(beforeClosing = { steps += "warm" })
+        advanceUntilIdle()
+
+        assertEquals(listOf("warm", "close"), steps)
+        collectJob.cancel()
     }
 
     @Test
@@ -289,7 +312,6 @@ class NoteEditorViewModelTest {
         viewModel.updateDraft("First\n\nSaved body")
         viewModel.save()
         val saved = viewModel.uiState.value as NoteEditorUiState.Content
-        assertEquals(NoteEditorViewModel.SAVED_MESSAGE, saved.saveMessage)
         advanceUntilIdle()
 
         assertEquals(saved, viewModel.uiState.value)

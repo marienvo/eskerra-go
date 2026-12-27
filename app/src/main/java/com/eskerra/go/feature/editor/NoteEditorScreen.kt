@@ -28,6 +28,7 @@ import com.eskerra.go.app.LocalShellChromeInsets
 import com.eskerra.go.feature.todayhub.WorkspaceHeaderSpace
 import com.eskerra.go.feature.todayhub.workspaceHeaderTopPadding
 import com.eskerra.go.ui.DelayedProgressIndicator
+import com.eskerra.go.ui.rememberLongWait
 
 /**
  * Stateless markdown editor. Receives [NoteEditorUiState] and reports user actions
@@ -66,9 +67,12 @@ fun NoteEditorScreen(
                 state = state,
                 onDraftChange = onDraftChange,
                 onSave = {
-                    // Not an answer to a question asked earlier.
-                    exit.forget()
-                    onSave()
+                    // A tap while saving must not drop where that save leads.
+                    if (!state.isSaving) {
+                        // Not an answer to a question asked earlier.
+                        exit.forget()
+                        onSave()
+                    }
                 },
                 modifier = Modifier.weight(1f)
             )
@@ -112,6 +116,8 @@ private fun EditorContent(
     modifier: Modifier = Modifier
 ) {
     val chrome = LocalShellChromeInsets.current
+    // A quick save changes nothing here: the next picture is the note itself.
+    val slowSave = rememberLongWait(state.isSaving)
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -129,15 +135,16 @@ private fun EditorContent(
         NoteTextField(
             text = state.draftMarkdown,
             onTextChange = onDraftChange,
-            readOnly = !state.note.canEdit || state.isSaving,
+            readOnly = !state.note.canEdit,
+            locked = state.isSaving,
             modifier = Modifier.weight(1f).fillMaxWidth(),
             bottomPadding = if (state.note.canEdit) 0.dp else chrome.bottom
         )
 
         if (state.note.canEdit) {
             EditorSaveBar(
-                buttonText = if (state.isSaving) "Saving…" else "Save",
-                enabled = !state.isSaving && state.isDirty,
+                buttonText = if (slowSave) "Saving…" else "Save",
+                enabled = !slowSave && state.isDirty,
                 message = state.errorMessage ?: state.saveMessage,
                 messageIsError = state.errorMessage != null,
                 onSave = onSave
