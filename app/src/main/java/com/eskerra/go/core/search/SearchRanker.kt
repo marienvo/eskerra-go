@@ -1,136 +1,117 @@
 package com.eskerra.go.core.search
 
-import kotlin.math.abs
-
 private const val SNIPPET_MAX_CHARS = 160
+private const val BODY_RANK_MAX_CHARS = 12_000
 
+/**
+ * Orders hits as Studio does (notebox `crates/eskerra-vault-search/src/ranking.rs`): title before
+ * path before body, closer words first, relevance last. Keep the weights identical to Studio's.
+ *
+ * As in Studio, the file name is the title that counts; a note's H1 ranks as body text.
+ */
 object SearchRanker {
+    private const val TITLE_TIER = 10_000f
+    private const val PATH_TIER = 5_000f
+    private const val RELEVANCE_WEIGHT = 0.02f
+
     fun rank(candidate: SearchCandidate, fullQuery: String, tokens: List<String>): RankedNote {
         val qLower = fullQuery.lowercase()
-        val titleL = candidate.title.lowercase()
-        val fileL = candidate.filename.lowercase()
-        val relL = candidate.relPath.lowercase()
-        val bodyL = candidate.body.lowercase()
-        var tier = 0f
-        var best = VaultSearchBestField.BODY
-        if (titleL.contains(qLower) || relL.contains(qLower)) {
-            tier = 40_000f
-            best =
-                if (titleL.contains(
-                        qLower
-                    )
-                ) {
-                    VaultSearchBestField.TITLE
-                } else {
-                    VaultSearchBestField.PATH
-                }
-        } else if (hasPrefixHit(titleL, fileL, relL, tokens)) {
-            tier = 25_000f
-            best = VaultSearchBestField.PATH
-        } else if (fullQuery.length >= 4 && fuzzyTitlePathHit(titleL, fileL, relL, tokens)) {
-            tier = 12_000f
-            best = VaultSearchBestField.PATH
-        }
+        val tokensLower = tokens.map { it.lowercase() }
+        val name = candidate.name
+        val nameMatch = matchName(name, qLower, tokensLower)
+        val tierScore = nameMatch?.tierScore ?: distanceBoost(
+            minWordDistance(
+                "${candidate.title}\n${candidate.body}".take(BODY_RANK_MAX_CHARS).lowercase(),
+                tokensLower,
+                ::maxEditDistance
+            )
+        )
         val snippet = firstBodySnippetLine(candidate.body, qLower, tokens)
-        val matchCount = countTokenMatches(tokens, titleL, fileL, relL, bodyL)
         return RankedNote(
             uri = candidate.uri,
-            relPath = candidate.relPath,
+            relPath = name.relPath,
             title = candidate.title,
-            bestField = best,
-            matchCount = matchCount,
-            score = tier + candidate.bm25 * 0.02f,
+            bestField = nameMatch?.field ?: VaultSearchBestField.BODY,
+            matchCount = countTokenMatches(candidate, tokensLower),
+            score = tierScore + candidate.relevance * RELEVANCE_WEIGHT,
             snippetText = snippet?.second,
             snippetLine = snippet?.first
         )
     }
 
+    /**
+     * Row ids of the [limit] strongest hits, judged without reading bodies. Every name match goes
+     * before every body match, so a common word in many bodies never crowds out a note's name.
+     */
+    fun shortlist(
+        names: List<VaultNoteName>,
+        relevance: Map<Long, Float>,
+        fullQuery: String,
+        tokens: List<String>,
+        limit: Int
+    ): List<Long> {
+        val qLower = fullQuery.lowercase()
+        val tokensLower = tokens.map { it.lowercase() }
+        return names.mapNotNull { name ->
+            val score = relevance[name.rowId] ?: return@mapNotNull null
+            val tierScore = matchName(name, qLower, tokensLower)?.tierScore ?: 0f
+            name to tierScore + score * RELEVANCE_WEIGHT
+        }
+            .sortedWith(
+                compareByDescending<Pair<VaultNoteName, Float>> { it.second }
+                    .thenBy { it.first.relPath }
+            )
+            .take(limit)
+            .map { it.first.rowId }
+    }
+
     /** A body line as a search snippet shows it. */
     fun snippetOf(line: String): String = line.trim().take(SNIPPET_MAX_CHARS)
 
-    private fun countTokenMatches(
-        tokens: List<String>,
-        titleL: String,
-        fileL: String,
-        relL: String,
-        bodyL: String
-    ): Int {
-        var count = 0
-        for (token in tokens) {
-            val lowered = token.lowercase().trim()
-            if (lowered.length < 2) continue
-            if (titleL.contains(lowered) ||
-                fileL.contains(lowered) ||
-                relL.contains(lowered) ||
-                bodyL.contains(lowered)
-            ) {
-                count++
-            }
+    private class NameMatch(val field: VaultSearchBestField, val tierScore: Float)
+
+    private fun matchName(
+        name: VaultNoteName,
+        qLower: String,
+        tokensLower: List<String>
+    ): NameMatch? {
+        val stemL = name.stem.lowercase()
+        val fileL = name.filename.lowercase()
+        val relL = name.relPath.lowercase()
+        fun near(text: String) = minWordDistance(text, tokensLower, ::maxNameEditDistance) != null
+        fun distance(text: String) = minWordDistance(text, tokensLower, ::maxEditDistance)
+        return when {
+            stemL.contains(qLower) || near(stemL) -> NameMatch(
+                VaultSearchBestField.TITLE,
+                TITLE_TIER + distanceBoost(distance(stemL))
+            )
+            fileL.contains(qLower) || relL.contains(qLower) || near(fileL) || near(relL) ->
+                NameMatch(
+                    VaultSearchBestField.PATH,
+                    PATH_TIER + distanceBoost(
+                        listOfNotNull(distance(fileL), distance(relL), distance(stemL)).minOrNull()
+                    )
+                )
+            else -> null
         }
-        return if (count > 0) count else 1
     }
 
-    private fun hasPrefixHit(
-        titleL: String,
-        fileL: String,
-        relL: String,
-        tokens: List<String>
-    ): Boolean {
-        for (token in tokens) {
-            if (token.length < 3) continue
-            val lowered = token.lowercase()
-            if (titleL.split(Regex("\\s+")).any { it.startsWith(lowered) }) return true
-            if (fileL.split(Regex("\\s+|[/\\\\]")).any { it.startsWith(lowered) }) return true
-            if (relL.split(Regex("\\s+|[/\\\\]")).any { it.startsWith(lowered) }) return true
-        }
-        return false
+    private fun distanceBoost(distance: Int?): Float = when (distance) {
+        0 -> 5_000f
+        1 -> 3_200f
+        2 -> 1_400f
+        else -> 0f
     }
 
-    private fun fuzzyTitlePathHit(
-        titleL: String,
-        fileL: String,
-        relL: String,
-        tokens: List<String>
-    ): Boolean {
-        val haystack = "$titleL $fileL $relL"
-        for (token in tokens) {
-            if (token.length < 4) continue
-            val lowered = token.lowercase()
-            val maxDistance = maxEditDistanceForQuery(lowered.length)
-            for (word in haystack.split(Regex("\\s+|[/\\\\._-]+"))) {
-                if (word.isEmpty()) continue
-                val trimmed = word.trim().lowercase()
-                if (abs(trimmed.length - lowered.length) > maxDistance) continue
-                if (boundedLevenshtein(trimmed, lowered, maxDistance) != null) return true
-            }
-        }
-        return false
-    }
-
-    private fun maxEditDistanceForQuery(length: Int): Int = when {
-        length <= 2 -> 0
-        length <= 5 -> 1
-        else -> 2
-    }
-
-    private fun boundedLevenshtein(a: String, b: String, maxDist: Int): Int? {
-        val n = a.length
-        val m = b.length
-        if (abs(n - m) > maxDist) return null
-        var previous = IntArray(m + 1) { it }
-        var current = IntArray(m + 1)
-        for (i in 1..n) {
-            current[0] = i
-            for (j in 1..m) {
-                val cost = if (a[i - 1] == b[j - 1]) 0 else 1
-                current[j] = minOf(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + cost)
-            }
-            val swap = previous
-            previous = current
-            current = swap
-        }
-        val distance = previous[m]
-        return if (distance <= maxDist) distance else null
+    private fun countTokenMatches(candidate: SearchCandidate, tokensLower: List<String>): Int {
+        val texts = listOf(
+            candidate.title,
+            candidate.name.relPath,
+            candidate.body
+        ).map { it.lowercase() }
+        return tokensLower
+            .count { token -> token.length >= 2 && texts.any { it.contains(token) } }
+            .coerceAtLeast(1)
     }
 
     private fun firstBodySnippetLine(

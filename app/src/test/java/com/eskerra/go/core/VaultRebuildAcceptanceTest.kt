@@ -1,6 +1,8 @@
 package com.eskerra.go.core
 
+import com.eskerra.go.core.search.SearchCandidate
 import com.eskerra.go.core.search.SearchRanker
+import com.eskerra.go.core.search.VaultNoteName
 import com.eskerra.go.core.search.VaultSearchBestField
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -15,7 +17,7 @@ class VaultRebuildAcceptanceTest {
     @Test
     fun search_titleMatchRanksAboveBodyOnly() {
         val titleHit = SearchRanker.rank(
-            SearchRankerTestSupport.candidate(title = "Alpha Note"),
+            SearchRankerTestSupport.candidate(filename = "Alpha Note.md"),
             "alpha",
             listOf("alpha")
         )
@@ -29,24 +31,26 @@ class VaultRebuildAcceptanceTest {
     }
 
     @Test
-    fun search_fuzzyPrefixOnFilename() {
+    fun search_partialFilenameCountsAsTitleMatch() {
         val ranked = SearchRanker.rank(
             SearchRankerTestSupport.candidate(filename = "projectplan.md", title = "Plan"),
             "proj",
             listOf("proj")
         )
-        assertTrue(ranked.score >= 25_000f)
+        assertEquals(VaultSearchBestField.TITLE, ranked.bestField)
     }
 }
 
 /** Shared fixtures for acceptance tests without duplicating SearchRankerTest helpers. */
 internal object SearchRankerTestSupport {
     fun candidate(
-        uri: String = "u.md",
-        relPath: String = "Inbox/u.md",
-        title: String = "Title",
         filename: String = "u.md",
+        folder: String = "Inbox",
+        title: String = "Heading",
         body: String = "",
-        bm25: Float = 0f
-    ) = com.eskerra.go.core.search.SearchCandidate(uri, relPath, title, filename, body, bm25)
+        relevance: Float = 0f
+    ): SearchCandidate {
+        val path = "$folder/$filename"
+        return SearchCandidate(path, VaultNoteName(1, path, filename), title, body, relevance)
+    }
 }
