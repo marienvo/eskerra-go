@@ -7,11 +7,9 @@ import com.eskerra.go.core.model.NoteSummary
 import com.eskerra.go.core.model.WorkspaceConfig
 import com.eskerra.go.core.repository.InboxSnoozeRepository
 import com.eskerra.go.core.usecase.DeleteInboxNotes
-import com.eskerra.go.core.usecase.LoadGitStatusSummary
 import com.eskerra.go.core.usecase.LoadInboxSummaries
 import com.eskerra.go.core.usecase.LoadInboxSummariesCached
 import com.eskerra.go.core.usecase.SnoozeInboxNotes
-import com.eskerra.go.data.git.JGitWorkspaceRepository
 import com.eskerra.go.data.notes.FakeInboxSnapshotStore
 import com.eskerra.go.data.notes.FakeNoteContentRepository
 import com.eskerra.go.data.notes.FakeNoteRegistryRepository
@@ -66,8 +64,7 @@ class InboxSnoozeRaceTest {
             LoadInboxSummariesCached(LoadInboxSummaries(cache), FakeInboxSnapshotStore()),
             DeleteInboxNotes(
                 FakeNoteWriteRepository(),
-                cache,
-                LoadGitStatusSummary(JGitWorkspaceRepository())
+                cache
             )
         )
         val store = ViewModelStore()
@@ -105,8 +102,7 @@ class InboxSnoozeRaceTest {
             LoadInboxSummariesCached(LoadInboxSummaries(cache), FakeInboxSnapshotStore()),
             DeleteInboxNotes(
                 FakeNoteWriteRepository(),
-                cache,
-                LoadGitStatusSummary(JGitWorkspaceRepository())
+                cache
             )
         )
         val store = ViewModelStore()

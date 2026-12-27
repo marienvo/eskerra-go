@@ -2,6 +2,8 @@ package com.eskerra.go.feature.editor
 
 import com.eskerra.go.core.model.NoteId
 import com.eskerra.go.core.model.NoteSummary
+import com.eskerra.go.core.model.NoteWriteError
+import com.eskerra.go.core.model.NoteWriteException
 import com.eskerra.go.core.model.WorkspaceConfig
 import com.eskerra.go.core.share.SharePrefill
 import com.eskerra.go.core.usecase.CreateInboxNote
@@ -227,17 +229,21 @@ class CreateInboxNoteViewModelPrefillTest {
         writeDelayMs
     )
 
-    private fun failingViewModel(writeDelayMs: Long = 0L): CreateInboxNoteViewModel =
-        viewModelWith(FakeNoteRegistryRepository.failing(), writeDelayMs)
+    private fun failingViewModel(writeDelayMs: Long = 0L): CreateInboxNoteViewModel = viewModelWith(
+        FakeNoteRegistryRepository(),
+        writeDelayMs,
+        Result.failure(NoteWriteException(NoteWriteError.WriteFailed(null)))
+    )
 
     private fun viewModelWith(
         registry: FakeNoteRegistryRepository,
-        writeDelayMs: Long = 0L
+        writeDelayMs: Long = 0L,
+        writeResult: Result<Unit> = Result.success(Unit)
     ): CreateInboxNoteViewModel = CreateInboxNoteViewModel(
         config = config,
         filesDir = temp.newFolder(),
         createInboxNote = CreateInboxNote(
-            writeRepository = FakeNoteWriteRepository().apply {
+            writeRepository = FakeNoteWriteRepository(writeResult).apply {
                 setWriteDelayMs(writeDelayMs)
             },
             registryCache = NoteRegistryCache(registry)

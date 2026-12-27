@@ -157,8 +157,7 @@ class MainActivity : ComponentActivity() {
         )
         val deleteInboxNotes = DeleteInboxNotes(
             writeRepository = noteWriteRepository,
-            registryCache = noteRegistryCache,
-            loadGitStatusSummary = loadGitStatusSummary
+            registryCache = noteRegistryCache
         )
         val loadEditableNote = LoadEditableNote(
             registryCache = noteRegistryCache,

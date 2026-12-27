@@ -3,7 +3,6 @@ package com.eskerra.go.core.usecase
 import com.eskerra.go.core.inbox.InboxNotePath
 import com.eskerra.go.core.model.DeleteInboxNoteError
 import com.eskerra.go.core.model.DeleteInboxNoteException
-import com.eskerra.go.core.model.DeleteInboxNotesResult
 import com.eskerra.go.core.model.NoteId
 import com.eskerra.go.core.model.NotePath
 import com.eskerra.go.core.model.NoteSummary
@@ -17,8 +16,7 @@ import java.io.File
 /** Deletes inbox notes after inbox-only and stale-entry guards. */
 class DeleteInboxNotes(
     private val writeRepository: NoteWriteRepository,
-    private val registryCache: NoteRegistryCachePort,
-    private val loadGitStatusSummary: LoadGitStatusSummary
+    private val registryCache: NoteRegistryCachePort
 ) {
 
     suspend operator fun invoke(
@@ -26,9 +24,9 @@ class DeleteInboxNotes(
         filesDir: File,
         noteIds: List<NoteId>,
         availableInboxNotes: List<NoteSummary>
-    ): Result<DeleteInboxNotesResult> {
+    ): Result<Unit> {
         if (noteIds.isEmpty()) {
-            return Result.success(DeleteInboxNotesResult(loadGitStatusSummary(config, filesDir)))
+            return Result.success(Unit)
         }
 
         val canonicalNotes = noteIds.map { noteId ->
@@ -55,19 +53,10 @@ class DeleteInboxNotes(
             }
         }
 
-        val registryResult = registryCache.refresh(config, filesDir)
-        if (registryResult.isFailure) {
-            return Result.failure(
-                DeleteInboxNoteException(
-                    DeleteInboxNoteError.RegistryRefreshFailed(
-                        registryResult.exceptionOrNull()?.message
-                    )
-                )
-            )
-        }
+        // The files are gone, so the delete has succeeded; the next scan corrects a failed patch.
+        registryCache.patch(config, filesDir, canonicalNotes.filterNotNull().map { it.id }.toSet())
 
-        val gitStatus = loadGitStatusSummary(config, filesDir)
-        return Result.success(DeleteInboxNotesResult(gitStatus = gitStatus))
+        return Result.success(Unit)
     }
 
     internal companion object {

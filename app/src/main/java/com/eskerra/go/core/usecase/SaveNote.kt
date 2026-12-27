@@ -15,7 +15,7 @@ import com.eskerra.go.core.repository.NoteWriteRepository
 import java.io.File
 
 /**
- * Validates editability, writes markdown, and refreshes the registry. It does not read Git status:
+ * Validates editability, writes markdown, and updates that note in the registry. It does not read Git status:
  * that walks the whole working tree, and the caller leaves the editor as soon as this returns.
  */
 class SaveNote(
@@ -62,29 +62,20 @@ class SaveNote(
         }
 
         contentCache?.evict(noteId)
-        val refreshedRegistry = registryCache.refresh(config, filesDir)
-        if (refreshedRegistry.isFailure) {
-            return Result.failure(
-                SaveNoteException(
-                    SaveNoteError.RegistryRefreshFailed(
-                        refreshedRegistry.exceptionOrNull()?.message
-                    )
-                )
-            )
-        }
-
-        val refreshedSummary = refreshedRegistry.getOrThrow().notes.find { it.id == noteId }
-            ?: return Result.failure(SaveNoteException(SaveNoteError.NotFound))
+        // The note is on disk now, so the save has succeeded even if reading it back does not.
+        val saved = registryCache.patch(config, filesDir, setOf(noteId)).getOrNull()
+            ?.notes?.find { it.id == noteId }
+            ?: summary
 
         return Result.success(
             SaveNoteResult(
                 note = EditableNote(
-                    id = refreshedSummary.id,
+                    id = saved.id,
                     path = notePath,
-                    title = refreshedSummary.title,
+                    title = saved.title,
                     markdown = markdown,
-                    isInbox = refreshedSummary.isInbox,
-                    canEdit = refreshedSummary.isInbox
+                    isInbox = saved.isInbox,
+                    canEdit = saved.isInbox
                 )
             )
         )

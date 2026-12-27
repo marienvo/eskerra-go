@@ -1,7 +1,5 @@
 package com.eskerra.go.core.usecase
 
-import com.eskerra.go.core.model.CreateNoteError
-import com.eskerra.go.core.model.CreateNoteException
 import com.eskerra.go.core.model.NoteId
 import com.eskerra.go.core.model.NoteSummary
 import com.eskerra.go.core.model.WorkspaceConfig
@@ -184,7 +182,7 @@ class CreateInboxNoteTest {
     }
 
     @Test
-    fun registryRefreshFailureReturnsTypedError() = runTest {
+    fun writtenNoteIsASuccessEvenWhenTheScanFails() = runTest {
         val filesDir = temp.newFolder("files")
         gitWorkspace(filesDir)
         val registry = FakeNoteRegistryRepository.failing()
@@ -195,9 +193,7 @@ class CreateInboxNoteTest {
 
         val result = useCase(config, filesDir, "My idea")
 
-        assertTrue(result.isFailure)
-        val error = (result.exceptionOrNull() as CreateNoteException).error
-        assertTrue(error is CreateNoteError.RegistryRefreshFailed)
+        assertEquals("My idea", result.getOrThrow().note.title)
     }
 
     private fun gitWorkspace(filesDir: File): File {

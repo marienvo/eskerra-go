@@ -338,8 +338,6 @@ class CreateInboxNoteViewModel(
             CreateNoteError.InvalidWorkspacePath,
             CreateNoteError.WorkspaceMissing,
             is CreateNoteError.WriteFailed,
-            is CreateNoteError.RegistryRefreshFailed,
-            is CreateNoteError.VerificationFailed,
             null -> CREATE_ERROR_MESSAGE
         }
     }

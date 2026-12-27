@@ -1,6 +1,8 @@
 package com.eskerra.go.data.notes
 
+import com.eskerra.go.core.model.NoteId
 import com.eskerra.go.core.model.NoteRegistry
+import com.eskerra.go.core.model.NoteSummary
 import com.eskerra.go.core.model.WorkspaceConfig
 import com.eskerra.go.core.repository.NoteRegistryRepository
 import java.io.File
@@ -34,6 +36,13 @@ class CoalescingNoteRegistryRepository(private val delegate: NoteRegistryReposit
         previousRegistry: NoteRegistry?
     ): Result<NoteRegistry> =
         refreshInternal(config, filesDir, previousRegistry, forceOwnScan = true)
+
+    override suspend fun summarize(
+        config: WorkspaceConfig,
+        filesDir: File,
+        noteId: NoteId,
+        previous: NoteSummary?
+    ): Result<NoteSummary?> = delegate.summarize(config, filesDir, noteId, previous)
 
     private suspend fun refreshInternal(
         config: WorkspaceConfig,

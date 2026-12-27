@@ -2,6 +2,7 @@ package com.eskerra.go.feature.editor
 
 import com.eskerra.go.core.model.NoteId
 import com.eskerra.go.core.model.NoteSummary
+import com.eskerra.go.core.model.NoteWriteError
 import com.eskerra.go.core.model.WorkspaceConfig
 import com.eskerra.go.core.usecase.CreateInboxNote
 import com.eskerra.go.data.notes.FakeNoteRegistryRepository
@@ -90,10 +91,9 @@ class CreateInboxNoteViewModelTest {
 
     @Test
     fun saveFailureShowsErrorState() = runTest {
-        val registry = FakeNoteRegistryRepository.failing()
         val useCase = CreateInboxNote(
-            writeRepository = FakeNoteWriteRepository(),
-            registryCache = NoteRegistryCache(registry)
+            writeRepository = FakeNoteWriteRepository.failing(NoteWriteError.WriteFailed(null)),
+            registryCache = NoteRegistryCache(FakeNoteRegistryRepository())
         )
         val viewModel = CreateInboxNoteViewModel(
             config = config,

@@ -23,6 +23,10 @@ import java.nio.file.attribute.BasicFileAttributes
 interface NoteWorkspaceScanner {
     fun scan(workspaceDir: File, previousRegistry: NoteRegistry?): Result<NoteRegistry>
     fun scan(workspaceDir: File): Result<NoteRegistry> = scan(workspaceDir, null)
+
+    /** One note as a scan would list it; `null` when a scan would not list it. */
+    fun summarize(workspaceDir: File, relativePath: String, previous: NoteSummary?): NoteSummary? =
+        throw UnsupportedOperationException()
 }
 
 /**
@@ -74,55 +78,10 @@ class MarkdownNoteScanner : NoteWorkspaceScanner {
                         val notePath = NotePath.fromRelativePath(relativePath).getOrElse { error ->
                             throw NoteIndexException(NoteIndexError.ScanFailed(error.message))
                         }
-                        val isInbox = isInboxNote(notePath.value)
-                        val mtime = attrs.lastModifiedTime().toMillis()
-                        val size = attrs.size()
                         val previous = previousByPath[relativePath]
-                        val derived = previous?.takeIf {
-                            it.lastModifiedEpochMillis == mtime &&
-                                it.sizeBytes == size &&
-                                it.derivedVersion == DERIVED_VERSION
-                        } ?: derive(file, isInbox).also { reReadCount++ }
-
-                        val snoozedUntil = if (!isInbox) {
-                            0L
-                        } else if (previous != null &&
-                            previous.lastModifiedEpochMillis == mtime &&
-                            previous.sizeBytes == size &&
-                            previous.snoozedUntilEpochMillis != Long.MIN_VALUE
-                        ) {
-                            previous.snoozedUntilEpochMillis
-                        } else {
-                            InboxSnoozeMetadataReader.read(file)
-                        }
-
-                        val contentHash = if (!isInbox) {
-                            null
-                        } else if (previous != null &&
-                            previous.lastModifiedEpochMillis == mtime &&
-                            previous.sizeBytes == size &&
-                            previous.inboxContentSha256 != null
-                        ) {
-                            previous.inboxContentSha256
-                        } else {
-                            InboxContentHash.of(file)
-                        }
-
-                        summaries += NoteSummary(
-                            id = NoteId(notePath.value),
-                            title = derived.title,
-                            snippet = derived.snippet,
-                            isInbox = isInbox,
-                            lastModifiedEpochMillis = mtime,
-                            sizeBytes = size,
-                            snoozedUntilEpochMillis = snoozedUntil,
-                            inboxContentSha256 = contentHash,
-                            tokens = derived.tokens,
-                            derivedVersion = DERIVED_VERSION,
-                            committedAtEpochMillis = previous?.takeIf {
-                                it.lastModifiedEpochMillis == mtime && it.sizeBytes == size
-                            }?.committedAtEpochMillis ?: 0L
-                        )
+                        val summary = summaryOf(notePath, file, attrs, previous)
+                        if (summary.second) reReadCount++
+                        summaries += summary.first
                         return FileVisitResult.CONTINUE
                     }
                 }
@@ -141,6 +100,67 @@ class MarkdownNoteScanner : NoteWorkspaceScanner {
             reRead = reReadCount
         )
         return Result.success(NoteRegistry.fromNotes(summaries))
+    }
+
+    override fun summarize(
+        workspaceDir: File,
+        relativePath: String,
+        previous: NoteSummary?
+    ): NoteSummary? {
+        val root = workspaceDir.canonicalFile
+        val segments = relativePath.split('/')
+        if (segments.dropLast(1).any(VaultVisibility::isExcludedDirectorySegment)) return null
+        val file = File(root, relativePath)
+        if (!Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS)) return null
+        if (!isMarkdownFile(file) || !VaultVisibility.isEligibleMarkdownFileName(file.name)) {
+            return null
+        }
+        val notePath = NotePath.fromRelativePath(relativePath).getOrThrow()
+        val attrs = Files.readAttributes(file.toPath(), BasicFileAttributes::class.java)
+        return summaryOf(notePath, file, attrs, previous).first
+    }
+
+    /** The summary of one file, and whether its content had to be read again. */
+    private fun summaryOf(
+        notePath: NotePath,
+        file: File,
+        attrs: BasicFileAttributes,
+        previous: NoteSummary?
+    ): Pair<NoteSummary, Boolean> {
+        val isInbox = isInboxNote(notePath.value)
+        val mtime = attrs.lastModifiedTime().toMillis()
+        val size = attrs.size()
+        val unchanged = previous?.takeIf {
+            it.lastModifiedEpochMillis == mtime && it.sizeBytes == size
+        }
+        val reused = unchanged?.takeIf { it.derivedVersion == DERIVED_VERSION }
+        val derived = reused ?: derive(file, isInbox)
+
+        val snoozedUntil = if (!isInbox) {
+            0L
+        } else {
+            unchanged?.snoozedUntilEpochMillis?.takeIf { it != Long.MIN_VALUE }
+                ?: InboxSnoozeMetadataReader.read(file)
+        }
+        val contentHash = if (!isInbox) {
+            null
+        } else {
+            unchanged?.inboxContentSha256 ?: InboxContentHash.of(file)
+        }
+
+        return NoteSummary(
+            id = NoteId(notePath.value),
+            title = derived.title,
+            snippet = derived.snippet,
+            isInbox = isInbox,
+            lastModifiedEpochMillis = mtime,
+            sizeBytes = size,
+            snoozedUntilEpochMillis = snoozedUntil,
+            inboxContentSha256 = contentHash,
+            tokens = derived.tokens,
+            derivedVersion = DERIVED_VERSION,
+            committedAtEpochMillis = unchanged?.committedAtEpochMillis ?: 0L
+        ) to (reused == null)
     }
 
     private fun isMarkdownFile(file: File): Boolean {

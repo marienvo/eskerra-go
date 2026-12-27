@@ -6,10 +6,8 @@ import com.eskerra.go.core.model.NoteSummary
 import com.eskerra.go.core.model.WorkspaceConfig
 import com.eskerra.go.core.repository.ActiveTodayHubStore
 import com.eskerra.go.core.usecase.DeleteInboxNotes
-import com.eskerra.go.core.usecase.LoadGitStatusSummary
 import com.eskerra.go.core.usecase.LoadInboxSummaries
 import com.eskerra.go.core.usecase.LoadInboxSummariesCached
-import com.eskerra.go.data.git.JGitWorkspaceRepository
 import com.eskerra.go.data.notes.FakeInboxSnapshotStore
 import com.eskerra.go.data.notes.FakeNoteRegistryRepository
 import com.eskerra.go.data.notes.FakeNoteWriteRepository
@@ -441,8 +439,7 @@ class InboxViewModelTest {
             ),
             deleteInboxNotes = DeleteInboxNotes(
                 writeRepository = FakeNoteWriteRepository(),
-                registryCache = cache,
-                loadGitStatusSummary = LoadGitStatusSummary(JGitWorkspaceRepository())
+                registryCache = cache
             ),
             activeTodayHubStore = activeTodayHubStore
         )
