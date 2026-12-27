@@ -27,7 +27,7 @@ internal class HomeSignals {
 internal fun rememberActiveWorkspaceViewModel(config: WorkspaceConfig): ActiveWorkspaceViewModel =
     viewModel(
         key = "workspace:${config.remoteUri.orEmpty()}",
-        factory = ActiveWorkspaceViewModel.factory(null)
+        factory = ActiveWorkspaceViewModel.factory(LocalBoardUseCases.current?.activeStore)
     )
 
 /** The title bar of [currentRoute]; null on the routes that have none. */

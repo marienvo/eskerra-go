@@ -38,7 +38,7 @@ class BoardViewModelTest {
 
     /** Stands for the screen: the Board is read only while its state is collected. */
     private fun TestScope.viewModel(load: () -> Flow<Board?> = ::nextLoad) =
-        BoardViewModel(load, dispatcher).also { vm ->
+        BoardViewModel({ load() }, dispatcher).also { vm ->
             backgroundScope.launch(dispatcher) { vm.uiState.collect {} }
         }
 
@@ -134,7 +134,7 @@ class BoardViewModelTest {
 
     @Test
     fun aBoardNobodyShowsStopsReadingAndReadsAgainOnReturn() = runTest {
-        val vm = BoardViewModel(::nextLoad, dispatcher)
+        val vm = BoardViewModel({ nextLoad() }, dispatcher)
         val screen = backgroundScope.launch(dispatcher) { vm.uiState.collect {} }
         publish(board("a"))
 
@@ -144,5 +144,26 @@ class BoardViewModelTest {
         backgroundScope.launch(dispatcher) { vm.uiState.collect {} }
         assertEquals(2, loads.size)
         assertEquals(listOf("a"), vm.names())
+    }
+
+    @Test
+    fun versionHistoryWaitsForTheLaunchToBeOver() = runTest {
+        var read = false
+        val vm = BoardViewModel(
+            { awaitHistory ->
+                flow {
+                    emit(board("a"))
+                    awaitHistory()
+                    read = true
+                }
+            },
+            dispatcher
+        )
+        backgroundScope.launch(dispatcher) { vm.uiState.collect {} }
+        assertEquals(false, read)
+
+        vm.allowHistory()
+
+        assertEquals(true, read)
     }
 }

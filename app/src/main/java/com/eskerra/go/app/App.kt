@@ -249,6 +249,7 @@ fun App(
             syncState = syncState,
             homeSignals = homeSignals,
             activeWorkspace = active,
+            onBoardMissing = workspace::onBoardMissing,
             inboxRefreshSignal = inboxRefreshSignal,
             launchSettled = launchSettled,
             todayHubViewModel = todayHubViewModel,

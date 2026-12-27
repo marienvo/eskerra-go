@@ -12,6 +12,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import androidx.navigation.navigation
+import com.eskerra.go.core.board.BoardRef
 import com.eskerra.go.core.model.WorkspaceConfig
 import com.eskerra.go.core.repository.ActiveTodayHubStore
 import com.eskerra.go.core.usecase.ClearRemoteSyncSettings
@@ -76,6 +77,7 @@ internal data class AppNavGraphContext(
     val syncState: SyncUiState,
     val homeSignals: HomeSignals,
     val activeWorkspace: ActiveWorkspace,
+    val onBoardMissing: (BoardRef) -> Unit,
     val inboxRefreshSignal: Int,
     val launchSettled: Boolean,
     val todayHubViewModel: TodayHubViewModel,

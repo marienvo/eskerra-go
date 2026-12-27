@@ -22,26 +22,32 @@ import kotlinx.coroutines.flow.transformLatest
 
 /**
  * One Board, again for every registry the app publishes; `null` when it is no Board any more.
- * Cards come first; dates that must be read from history follow as a second value.
+ * Cards come first; dates that must be read from history follow as a second value, once
+ * `awaitHistory` returns.
  */
 class LoadBoard(
     private val registryCache: NoteRegistryCachePort,
     private val repository: BoardRepository
 ) {
     @OptIn(ExperimentalCoroutinesApi::class)
-    operator fun invoke(config: WorkspaceConfig, filesDir: File, ref: BoardRef): Flow<Board?> =
-        registryCache.registry
-            // Promotes the stored registry after a restart; it does not scan.
-            .onStart { registryCache.current(config, filesDir) }
-            .filterNotNull()
-            .transformLatest { emitBoard(config, filesDir, ref, it) }
-            .distinctUntilChanged()
+    operator fun invoke(
+        config: WorkspaceConfig,
+        filesDir: File,
+        ref: BoardRef,
+        awaitHistory: suspend () -> Unit = {}
+    ): Flow<Board?> = registryCache.registry
+        // Promotes the stored registry after a restart; it does not scan.
+        .onStart { registryCache.current(config, filesDir) }
+        .filterNotNull()
+        .transformLatest { emitBoard(config, filesDir, ref, it, awaitHistory) }
+        .distinctUntilChanged()
 
     private suspend fun FlowCollector<Board?>.emitBoard(
         config: WorkspaceConfig,
         filesDir: File,
         ref: BoardRef,
-        registry: NoteRegistry
+        registry: NoteRegistry,
+        awaitHistory: suspend () -> Unit
     ) {
         val notes = BoardNotes.membersOf(registry, ref.directory)
         val files = repository.read(config, filesDir, ref, notes) ?: return emit(null)
@@ -50,6 +56,7 @@ class LoadBoard(
             it.committedAtEpochMillis == 0L && (files.knownCommitTimes[it.id] ?: 0L) == 0L
         }
         if (undated.isEmpty()) return
+        awaitHistory()
         val found = repository.commitTimes(config, filesDir, undated)
         emit(board(ref, notes, files, files.knownCommitTimes + found))
     }
