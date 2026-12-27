@@ -16,16 +16,27 @@ Product behavior and boundaries for the native Android app. Non-obvious rules th
 
 ## Workspaces and the title bar
 
-A workspace is a noteflow or a [Board](boards.md). Home, the reader and the editor name the active
-one in a title that stays put while the content scrolls.
+A workspace is a noteflow or a [Board](boards.md). Home, the inbox page, the reader and the editor
+name the active one in a title that stays put while the content scrolls.
 
 - Tapping the name leads to that workspace's Home. On Home already, a noteflow returns to the
   current week and a Board scrolls to the top.
 - With two or more workspaces the title has a ▾ that lists them, noteflows first, and a horizontal
   swipe over the title goes to the next or previous one, stopping at both ends. Switching from a
   note leads to Home.
-- In the editor the title is passive, so no text is dropped. The inbox page shows its own name instead.
+- In the editor each of these is a way out, so with unsaved text it asks what
+  [Back](#leaving-the-editor) asks.
+- Title, Back and edge fades belong to the screen and are drawn with it (`ShellScreen`), so opening
+  or leaving a screen is one change of picture. Only the menu and the compose pill stay put.
 - A notification, and a link to a week file, activate the noteflow they belong to.
+
+### Leaving the editor
+
+With unsaved text, Back (button or system) and the workspace title ask "Save changes?": Save, Discard
+(drops the text and its draft) or Cancel. After Save or Discard the user ends up where they were
+going; if saving fails they stay, and the switch is forgotten. Without changes leaving is immediate,
+and while a save runs it does nothing. The menu does not ask: it opens on top of the editor, which
+keeps its text.
 
 ## Noteflow Home and the inbox page
 
@@ -35,8 +46,9 @@ in.
 - A noteflow's Home starts with one **Inbox** line, then the dated folders and the week. The line
   shows how many rows the inbox holds, is muted without a number when there are none, and keeps its
   height whatever it shows. While the inbox is not read yet it shows no number.
-- The line opens the inbox page. It has Back, the menu, the compose pill and pull to sync. Its title
-  is passive: switching workspace happens on Home.
+- The line opens the inbox page. It has Back, the menu, the compose pill and pull to sync. It has
+  the workspace title like any other screen; its own name is a heading above the rows, where Home
+  has the line that leads to it.
 - A note saved from the pill on Home raises the count.
 - A week opened from an inbox row shows on Home; Back returns to the inbox.
 - An empty inbox shows "All clear" in the middle of the page. It fades in only when the last row
@@ -151,10 +163,6 @@ bundled and leaving the app delivers them; see
 Boot's sync waits until launch has settled and one frame has been drawn, keeping Git and network work
 off the startup path ([boot-optimization.md](boot-optimization.md)); the first `ON_START` of the
 process is boot's, so it does not sync twice.
-
-**Back in the editor.** With unsaved text, Back (button or system) asks "Save changes?": Save,
-Discard (drops the text and its draft) or Cancel. Without changes it leaves at once. Other ways out
-of the editor, such as the menu, do not ask.
 
 Delivery uses WorkManager, so it continues after the app is left.
 
