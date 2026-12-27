@@ -23,7 +23,10 @@ import kotlinx.coroutines.flow.runningReduce
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 
-/** One open Board. [load] keeps following the note registry; [reload] starts it anew. */
+/**
+ * One Board. [load] keeps following the note registry; [reload] starts it anew. It reads only
+ * while the Board is shown, so the Boards visited earlier cost nothing.
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
 class BoardViewModel(
     private val load: () -> Flow<Board?>,
@@ -62,7 +65,9 @@ class BoardViewModel(
                 Loaded.Failed -> BoardUiState.Error
                 is Loaded.Found -> contentOf(loaded.board, query, picked)
             }
-        }.flowOn(dispatcher).stateIn(viewModelScope, SharingStarted.Eagerly, BoardUiState.Loading)
+        }.flowOn(
+            dispatcher
+        ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(), BoardUiState.Loading)
 
     fun onQueryChange(value: String) {
         _query.value = value

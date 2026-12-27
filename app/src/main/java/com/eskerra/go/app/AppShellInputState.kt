@@ -27,13 +27,15 @@ data class ShellInputPresentation(
     val isSaving: Boolean,
     val errorMessage: String?,
     val fieldSignal: ShellFieldSignal?,
-    val onFieldSignalHandled: () -> Unit
+    val onFieldSignalHandled: () -> Unit,
+    /** False on a Board: only search is offered. */
+    val composeEnabled: Boolean = true
 )
 
 internal data class AppShellInputState(
     val presentation: ShellInputPresentation,
     val searchViewModel: SearchViewModel,
-    val onTextSelected: (String) -> Unit,
+    val onTextSelected: ((String) -> Unit)?,
     val onMissingLinkTapped: (String) -> Unit
 )
 

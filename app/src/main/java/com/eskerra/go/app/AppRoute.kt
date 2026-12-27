@@ -1,6 +1,5 @@
 package com.eskerra.go.app
 
-import com.eskerra.go.core.board.BoardRef
 import com.eskerra.go.core.model.NoteId
 
 enum class NoteOpenSource(val routeValue: String) {
@@ -29,12 +28,6 @@ object AppRoute {
 
     const val EDITOR_ARG = "noteId"
     const val EDITOR_PATTERN = "editor/{$EDITOR_ARG}"
-
-    const val BOARD_ARG = "directory"
-    const val BOARD_PATTERN = "board/{$BOARD_ARG}"
-
-    /** Builds a concrete Board route. Navigation itself decodes the argument again. */
-    fun board(ref: BoardRef): String = "board/${NoteRouteCodec.encode(ref.directory)}"
 
     /** Builds a concrete note route, encoding the id for safe use in a URL path. */
     fun note(id: NoteId, source: NoteOpenSource = NoteOpenSource.IN_APP): String {
@@ -76,6 +69,5 @@ object AppRoute {
         route == NOTE_PATTERN || isConcreteNoteRoute(route)
 
     /** Whether the shell shows its Back button on [route]. */
-    internal fun hasBackButton(route: String?): Boolean =
-        isNoteReaderRoute(route) || route == BOARD_PATTERN
+    internal fun hasBackButton(route: String?): Boolean = isNoteReaderRoute(route)
 }

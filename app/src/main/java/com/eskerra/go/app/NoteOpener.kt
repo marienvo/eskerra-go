@@ -19,6 +19,7 @@ import com.eskerra.go.core.todayhub.WeekRowTarget
 import com.eskerra.go.core.usecase.WarmNote
 import com.eskerra.go.data.perf.NoteNavTrace
 import com.eskerra.go.feature.todayhub.TodayHubViewModel
+import com.eskerra.go.feature.workspace.ActiveWorkspaceViewModel
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -36,6 +37,7 @@ internal class NoteOpener(
     private val selectHub: (NoteId) -> Unit,
     private val navigate: (String) -> Unit,
     private val showHome: () -> Unit,
+    private val activateNoteflow: () -> Unit = {},
     private val returnRoute: MutableState<String?> = mutableStateOf(null)
 ) {
     fun open(scope: CoroutineScope, noteId: NoteId, anchor: WeekLineAnchor? = null) {
@@ -83,12 +85,16 @@ internal class NoteOpener(
             showWeek(week, anchorHash?.let { WeekLineAnchor.Token(it) })
         } else {
             // Together with the note, so the header never names another workspace.
-            hub?.let(selectHub)
+            hub?.let {
+                activateNoteflow()
+                selectHub(it)
+            }
             navigate(destination)
         }
     }
 
     private fun showWeek(target: WeekRowTarget, anchor: WeekLineAnchor?) {
+        activateNoteflow()
         openWeek(target, anchor)
         showHome()
     }
@@ -120,7 +126,8 @@ internal fun rememberNoteOpener(
     filesDir: File,
     warmNote: WarmNote,
     navController: NavHostController,
-    todayHubViewModel: TodayHubViewModel
+    todayHubViewModel: TodayHubViewModel,
+    workspace: ActiveWorkspaceViewModel
 ): NoteOpener {
     val gate = remember { NoteOpenGate() }
     val focusManager = LocalFocusManager.current
@@ -133,7 +140,7 @@ internal fun rememberNoteOpener(
         navController.addOnDestinationChangedListener(listener)
         onDispose { navController.removeOnDestinationChangedListener(listener) }
     }
-    return remember(config, filesDir, warmNote, navController, todayHubViewModel) {
+    return remember(config, filesDir, warmNote, navController, todayHubViewModel, workspace) {
         NoteOpener(
             gate = gate,
             weekTargetOf = todayHubViewModel::weekTargetOf,
@@ -154,6 +161,7 @@ internal fun rememberNoteOpener(
                     returnRoute.value = origin
                 }
             },
+            activateNoteflow = workspace::showNoteflow,
             returnRoute = returnRoute
         )
     }

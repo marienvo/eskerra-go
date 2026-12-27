@@ -1,6 +1,5 @@
 package com.eskerra.go.app
 
-import com.eskerra.go.core.board.BoardRef
 import com.eskerra.go.core.model.NoteId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -79,17 +78,8 @@ class AppRouteTest {
     }
 
     @Test
-    fun boardRouteIsOneSegmentWhateverTheFolderIsCalled() {
-        assertEquals(
-            "board/Topics%2FC%2B%2B%20100%25",
-            AppRoute.board(BoardRef("Topics/C++ 100%"))
-        )
-    }
-
-    @Test
-    fun backButtonShowsOnTheReaderAndOnABoard() {
+    fun backButtonShowsOnTheReaderOnly() {
         assertTrue(AppRoute.hasBackButton(AppRoute.NOTE_PATTERN))
-        assertTrue(AppRoute.hasBackButton(AppRoute.BOARD_PATTERN))
         assertFalse(AppRoute.hasBackButton(AppRoute.INBOX))
         assertFalse(AppRoute.hasBackButton(null))
     }

@@ -16,7 +16,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import com.eskerra.go.core.model.NoteId
 import com.eskerra.go.core.model.WorkspaceConfig
 import com.eskerra.go.core.repository.ActiveTodayHubStore
 import com.eskerra.go.core.repository.SyncStateRepository
@@ -58,8 +57,6 @@ import com.eskerra.go.core.usecase.UpdateSyncToken
 import com.eskerra.go.core.usecase.WarmNote
 import com.eskerra.go.data.workspace.WorkspacePaths
 import com.eskerra.go.feature.sync.AppSyncViewModel
-import com.eskerra.go.feature.todayhub.LocalNoteWorkspaceHeader
-import com.eskerra.go.feature.todayhub.NoteWorkspaceHeader
 import com.eskerra.go.feature.todayhub.TodayHubUiState
 import com.eskerra.go.feature.todayhub.TodayHubViewModel
 import com.eskerra.go.ui.selection.LocalNewInboxNoteFromLink
@@ -131,8 +128,7 @@ fun App(
     val datedHeaderRetention = remember { DatedNoteHeaderRetention() }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
-    var homeReselectSignal by remember { mutableIntStateOf(0) }
-    var hubPickerVisible by remember { mutableStateOf(false) }
+    val homeSignals = remember { HomeSignals() }
     var inboxRefreshSignal by remember { mutableIntStateOf(0) }
     var menuOpen by remember { mutableStateOf(false) }
     val markInboxNotesChanged: () -> Unit = {
@@ -172,8 +168,16 @@ fun App(
         )
     )
     val todayHubState by todayHubViewModel.uiState.collectAsState()
-    val noteOpener =
-        rememberNoteOpener(currentConfig, filesDir, warmNote, navController, todayHubViewModel)
+    val workspace = rememberActiveWorkspaceViewModel(currentConfig)
+    val active by workspace.active.collectAsState()
+    val noteOpener = rememberNoteOpener(
+        currentConfig,
+        filesDir,
+        warmNote,
+        navController,
+        todayHubViewModel,
+        workspace
+    )
     val workspaceHeader by todayHubViewModel.header.collectAsState()
     LaunchedEffect(todayHubState) { onTodayHubUiStateChanged(todayHubState) }
     AppTodayHubEffects(todayHubViewModel, launchSettled)
@@ -212,21 +216,15 @@ fun App(
         maintainVaultSearchIndex = maintainVaultSearchIndex,
         repairVaultSearchIndex = repairVaultSearchIndex,
         navController = navController,
-        shareIntake = shareIntake
+        shareIntake = shareIntake,
+        workspace = workspace,
+        active = active
     )
-    val onInbox = currentRoute == AppRoute.INBOX || currentRoute == null
     val boards = rememberBoards(currentConfig, filesDir, launchSettled, inboxRefreshSignal)
-    val pullRefreshing by appSyncViewModel.pullRefreshing.collectAsState()
-    val onSelectHub: (NoteId) -> Unit = { selected ->
-        val activeHubId = (todayHubState as? TodayHubUiState.Content)?.activeHubId
-        // Also for the hub still on screen: it may cancel a switch that has not landed yet.
-        todayHubViewModel.selectHub(selected)
-        if (onInbox) {
-            if (selected == activeHubId) homeReselectSignal++
-        } else {
-            navController.popBackStack(AppRoute.INBOX, inclusive = false)
-        }
-    }
+    val title = rememberShellTitle(
+        currentRoute, active, workspaceHeader, todayHubState, boards,
+        workspace, todayHubViewModel, navController, homeSignals
+    )
     AppShell(
         syncIndicator = syncIndicator,
         shellInput = shellInputState.presentation,
@@ -236,11 +234,7 @@ fun App(
         } else {
             null
         },
-        onWorkspaceSwitch = if (onInbox && canSwitchWorkspace(todayHubState, boards)) {
-            { hubPickerVisible = true }
-        } else {
-            null
-        }
+        title = title
     ) { contentModifier ->
         val navGraphContext = AppNavGraphContext(
             currentConfig = currentConfig,
@@ -253,7 +247,8 @@ fun App(
             datedHeaderRetention = datedHeaderRetention,
             appSyncViewModel = appSyncViewModel,
             syncState = syncState,
-            homeReselectSignal = homeReselectSignal,
+            homeSignals = homeSignals,
+            activeWorkspace = active,
             inboxRefreshSignal = inboxRefreshSignal,
             launchSettled = launchSettled,
             todayHubViewModel = todayHubViewModel,
@@ -296,10 +291,6 @@ fun App(
             onStartSurfaceReady = onStartSurfaceReady
         )
         CompositionLocalProvider(
-            LocalNoteWorkspaceHeader provides NoteWorkspaceHeader(
-                header = workspaceHeader,
-                onSelectHub = onSelectHub
-            ),
             LocalNewInboxNoteFromSelection provides shellInputState.onTextSelected,
             LocalNewInboxNoteFromLink provides shellInputState.onMissingLinkTapped
         ) {
@@ -320,15 +311,6 @@ fun App(
 
     OtherRouteReadyEffect(currentRoute, onStartSurfaceReady)
     NotificationOpenEffect(notificationOpen, launchSettled, noteOpener::openNotification)
-
-    AppHubPicker(
-        visible = hubPickerVisible,
-        state = todayHubState,
-        boards = boards,
-        onSelectHub = onSelectHub,
-        onOpenBoard = { navController.navigate(AppRoute.board(it)) },
-        onDismiss = { hubPickerVisible = false }
-    )
 
     if (menuOpen) {
         AppMenu(

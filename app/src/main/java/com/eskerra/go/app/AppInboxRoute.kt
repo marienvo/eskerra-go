@@ -200,13 +200,19 @@ internal fun AppInboxRoute(
         onRetry = todayHubViewModel::retry
     )
 
+    // Coming from a Board, the chosen Noteflow may not be the loaded one yet: Home stays blank
+    // for that moment (InboxScreen bounds it) so the previous one does not flash.
+    val header by todayHubViewModel.header.collectAsState()
+    var landed by remember { mutableStateOf(false) }
+    if (hasArrived(todayHubState, header?.hubId)) landed = true
+
     val weekReveal by todayHubViewModel.weekReveal.collectAsState()
     val hubHighlight = remember { HubHighlight() }
     noteOpener.ReturnBackHandler()
 
     InboxScreen(
         state = inboxState,
-        todayHubState = todayHubState,
+        todayHubState = if (landed) todayHubState else TodayHubUiState.Loading,
         selectedNoteIds = selectedNoteIds,
         isDeleting = isDeleting,
         deleteError = deleteError,
@@ -252,6 +258,10 @@ internal fun AppInboxRoute(
         )
     }
 }
+
+/** Whether the loaded hub is the one the title names. */
+internal fun hasArrived(state: TodayHubUiState, namedHubId: NoteId?): Boolean =
+    state !is TodayHubUiState.Content || namedHubId == null || namedHubId == state.activeHubId
 
 private fun inboxScopeOf(hub: TodayHubUiState.Content): InboxScope {
     val unread = hub.datedLinks.filter { it.isIncomplete }

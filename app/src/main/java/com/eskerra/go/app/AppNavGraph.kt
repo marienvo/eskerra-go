@@ -1,10 +1,12 @@
 package com.eskerra.go.app
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -55,6 +57,7 @@ import com.eskerra.go.feature.sync.SyncUiState
 import com.eskerra.go.feature.sync.VaultSettingsViewModel
 import com.eskerra.go.feature.todayhub.TodayHubUiState
 import com.eskerra.go.feature.todayhub.TodayHubViewModel
+import com.eskerra.go.feature.workspace.ActiveWorkspace
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -71,7 +74,8 @@ internal data class AppNavGraphContext(
     val datedHeaderRetention: DatedNoteHeaderRetention,
     val appSyncViewModel: AppSyncViewModel,
     val syncState: SyncUiState,
-    val homeReselectSignal: Int,
+    val homeSignals: HomeSignals,
+    val activeWorkspace: ActiveWorkspace,
     val inboxRefreshSignal: Int,
     val launchSettled: Boolean,
     val todayHubViewModel: TodayHubViewModel,
@@ -114,29 +118,38 @@ internal data class AppNavGraphContext(
 internal fun NavGraphBuilder.homeGraph(ctx: AppNavGraphContext) {
     navigation(startDestination = AppRoute.INBOX, route = AppRoute.HOME_GRAPH) {
         opaqueComposable(AppRoute.INBOX) { entry ->
-            AppInboxRoute(
-                currentConfig = ctx.currentConfig,
-                filesDir = ctx.filesDir,
-                loadInboxSummaries = ctx.loadInboxSummaries,
-                deleteInboxNotes = ctx.deleteInboxNotes,
-                inboxWrites = ctx.inboxWrites,
-                todayHubViewModel = ctx.todayHubViewModel,
-                todayHubState = ctx.todayHubUiState,
-                activeTodayHubStore = ctx.activeTodayHubStore,
-                noteOpener = ctx.noteOpener,
-                workspaceRoot = ctx.workspaceRoot,
-                currentRoute = ctx.currentRoute,
-                entry = entry,
-                navController = ctx.navController,
-                appSyncViewModel = ctx.appSyncViewModel,
-                touchVaultSearchPaths = ctx.touchVaultSearchPaths,
-                onStartSurfaceReady = ctx.onStartSurfaceReady,
-                homeReselectSignal = ctx.homeReselectSignal,
-                inboxRefreshSignal = ctx.inboxRefreshSignal,
-                launchSettled = ctx.launchSettled
-            )
+            when (val active = ctx.activeWorkspace) {
+                ActiveWorkspace.Restoring -> Unit
+                is ActiveWorkspace.Board -> AppBoardHome(ctx, active.ref)
+                ActiveWorkspace.Noteflow -> AppNoteflowHome(ctx, entry)
+            }
         }
     }
+}
+
+@Composable
+private fun AppNoteflowHome(ctx: AppNavGraphContext, entry: NavBackStackEntry) {
+    AppInboxRoute(
+        currentConfig = ctx.currentConfig,
+        filesDir = ctx.filesDir,
+        loadInboxSummaries = ctx.loadInboxSummaries,
+        deleteInboxNotes = ctx.deleteInboxNotes,
+        inboxWrites = ctx.inboxWrites,
+        todayHubViewModel = ctx.todayHubViewModel,
+        todayHubState = ctx.todayHubUiState,
+        activeTodayHubStore = ctx.activeTodayHubStore,
+        noteOpener = ctx.noteOpener,
+        workspaceRoot = ctx.workspaceRoot,
+        currentRoute = ctx.currentRoute,
+        entry = entry,
+        navController = ctx.navController,
+        appSyncViewModel = ctx.appSyncViewModel,
+        touchVaultSearchPaths = ctx.touchVaultSearchPaths,
+        onStartSurfaceReady = ctx.onStartSurfaceReady,
+        homeReselectSignal = ctx.homeSignals.noteflowReselect,
+        inboxRefreshSignal = ctx.inboxRefreshSignal,
+        launchSettled = ctx.launchSettled
+    )
 }
 
 internal fun NavGraphBuilder.sharedDestinations(ctx: AppNavGraphContext) {
@@ -255,8 +268,6 @@ internal fun NavGraphBuilder.sharedDestinations(ctx: AppNavGraphContext) {
     }
 
     noteReaderGraph(ctx)
-
-    boardDestination(ctx)
 
     opaqueComposable(
         route = AppRoute.EDITOR_PATTERN,

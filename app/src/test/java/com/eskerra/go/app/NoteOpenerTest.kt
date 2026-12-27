@@ -26,7 +26,8 @@ class NoteOpenerTest {
         owningHubOf = { id -> target.hubId.takeIf { id == note } },
         selectHub = { events += "hub:${it.value}" },
         navigate = { events += it },
-        showHome = { events += "home" }
+        showHome = { events += "home" },
+        activateNoteflow = { events += "noteflow" }
     )
 
     @Test
@@ -34,7 +35,7 @@ class NoteOpenerTest {
         opener.open(this, week, WeekLineAnchor.Text("line"))
         advanceUntilIdle()
 
-        assertEquals(listOf("home"), events)
+        assertEquals(listOf("noteflow", "home"), events)
         assertEquals(target to WeekLineAnchor.Text("line"), opened)
     }
 
@@ -62,7 +63,7 @@ class NoteOpenerTest {
 
         opener.openNotification(request, AppRoute.notificationNote(week))
 
-        assertEquals(listOf("home"), events)
+        assertEquals(listOf("noteflow", "home"), events)
         assertEquals(target to WeekLineAnchor.Token("hash"), opened)
     }
 
@@ -72,7 +73,10 @@ class NoteOpenerTest {
 
         opener.openNotification(request, AppRoute.notificationNote(note))
 
-        assertEquals(listOf("hub:Flow/Work/.flow", AppRoute.notificationNote(note)), events)
+        assertEquals(
+            listOf("noteflow", "hub:Flow/Work/.flow", AppRoute.notificationNote(note)),
+            events
+        )
     }
 
     @Test
@@ -90,7 +94,10 @@ class NoteOpenerTest {
         opener.openListed(this, note.value, null)
         advanceUntilIdle()
 
-        assertEquals(listOf("hub:Flow/Work/.flow", AppRoute.notificationNote(note)), events)
+        assertEquals(
+            listOf("noteflow", "hub:Flow/Work/.flow", AppRoute.notificationNote(note)),
+            events
+        )
     }
 
     @Test

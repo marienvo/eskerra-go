@@ -25,6 +25,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -38,13 +43,13 @@ import com.eskerra.go.ui.theme.EskerraChromeTokens
 
 @Composable
 fun BoardScreen(
-    name: String,
     state: BoardUiState,
     query: String,
     onQueryChange: (String) -> Unit,
     onSortChange: (BoardSort) -> Unit,
     onOpenNote: (NoteId) -> Unit,
-    onRetry: () -> Unit
+    onRetry: () -> Unit,
+    scrollToTopSignal: Int = 0
 ) {
     when (state) {
         BoardUiState.Loading -> Centered { DelayedProgressIndicator() }
@@ -54,28 +59,36 @@ fun BoardScreen(
             Button(onClick = onRetry) { Text("Retry") }
         }
         is BoardUiState.Content -> BoardGrid(
-            name = name,
             state = state,
             query = query,
             onQueryChange = onQueryChange,
             onSortChange = onSortChange,
-            onOpenNote = onOpenNote
+            onOpenNote = onOpenNote,
+            scrollToTopSignal = scrollToTopSignal
         )
     }
 }
 
 @Composable
 private fun BoardGrid(
-    name: String,
     state: BoardUiState.Content,
     query: String,
     onQueryChange: (String) -> Unit,
     onSortChange: (BoardSort) -> Unit,
-    onOpenNote: (NoteId) -> Unit
+    onOpenNote: (NoteId) -> Unit,
+    scrollToTopSignal: Int
 ) {
     val chrome = LocalShellChromeInsets.current
     val gridState = rememberLazyStaggeredGridState()
     ShellTopScrimReveal { gridState.scrolledFromTopPx() }
+    // Only a signal that arrives while the Board is shown scrolls; returning to it does not.
+    var handledSignal by remember { mutableIntStateOf(scrollToTopSignal) }
+    LaunchedEffect(scrollToTopSignal) {
+        if (scrollToTopSignal != handledSignal) {
+            handledSignal = scrollToTopSignal
+            gridState.animateScrollToItem(0)
+        }
+    }
     LazyVerticalStaggeredGrid(
         columns = StaggeredGridCells.Fixed(2),
         modifier = Modifier.fillMaxSize().imePadding(),
@@ -90,7 +103,7 @@ private fun BoardGrid(
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item(key = "header", span = StaggeredGridItemSpan.FullLine) {
-            BoardHeader(name, state, query, onQueryChange, onSortChange)
+            BoardHeader(state, query, onQueryChange, onSortChange)
         }
         if (state.notes.isEmpty()) {
             item(key = "empty", span = StaggeredGridItemSpan.FullLine) {
@@ -112,18 +125,12 @@ private fun BoardGrid(
 
 @Composable
 private fun BoardHeader(
-    name: String,
     state: BoardUiState.Content,
     query: String,
     onQueryChange: (String) -> Unit,
     onSortChange: (BoardSort) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            text = name,
-            style = MaterialTheme.typography.headlineSmall,
-            color = EskerraChromeTokens.HeaderText
-        )
         Text(
             text = if (state.noteCount == 1) "1 note" else "${state.noteCount} notes",
             style = MaterialTheme.typography.bodySmall,
