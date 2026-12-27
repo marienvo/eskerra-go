@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import com.eskerra.go.app.HideShellTitle
 import com.eskerra.go.app.LocalShellChromeInsets
 import com.eskerra.go.app.ShellChromeCenterFromStatusBar
+import com.eskerra.go.app.ShellTopScrimFeather
 import com.eskerra.go.app.ShellTopScrimReveal
 import com.eskerra.go.app.scrolledFromTopPx
 import com.eskerra.go.core.inbox.InboxEntry
@@ -112,7 +113,8 @@ fun InboxScreen(
             state = todayHubState,
             listState = listState,
             highlight = hubHighlight,
-            topInset = chrome.top - headerTopPadding,
+            // Below the scrim's fade, which is at its longest there.
+            topInset = chrome.top + ShellTopScrimFeather - headerTopPadding,
             onRevealed = onWeekRevealed
         )
     }

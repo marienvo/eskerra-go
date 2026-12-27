@@ -27,37 +27,49 @@ class ShellTopScrimScrollTest {
     private val controller = ShellTopScrimController()
     private val listState = LazyListState()
 
-    // At density 1 a dp is a px, so the scrim's height is exact.
+    // At density 1 a dp is a px, so the scrim's size is exact.
     private val statusBarTop = 24.dp
-    private val fullPx = (statusBarTop + ShellTopScrimExtra).value
+    private val restPx = (statusBarTop + ShellTopScrimExtra).value
+    private val featherPx = ShellTopScrimFeather.value
+    private val fadePx = ShellTopChromeHeight.value
 
     @Test
     fun scrimFollowsTheScrollPixelByPixelInBothDirections() {
         showList(rows = 100)
-        val distances = 0..(fullPx.toInt() + 20)
+        val distances = 0..(restPx.toInt() + 20)
 
         distances.forEach { scrolled ->
-            assertEquals("down at $scrolled", expected(scrolled), revealedPx())
+            assertScrim("down", scrolled)
             scrollBy(1f)
         }
         distances.reversed().forEach { scrolled ->
             scrollBy(-1f)
-            assertEquals("up at $scrolled", expected(scrolled), revealedPx())
+            assertScrim("up", scrolled)
         }
     }
 
     @Test
-    fun scrimStaysHiddenWhenThePageFits() {
+    fun scrimStaysAtRestWhenThePageFits() {
         showList(rows = 1)
 
         scrollBy(200f)
 
-        assertEquals(0f, revealedPx())
+        assertScrim("still", 0)
     }
 
-    private fun expected(scrolled: Int) = scrolled.toFloat().coerceAtMost(fullPx)
-
-    private fun revealedPx() = compose.runOnIdle { controller.revealedPx(fullPx) }
+    private fun assertScrim(direction: String, scrolled: Int) {
+        val measured = compose.runOnIdle { checkNotNull(controller.scrolledPx()) }
+        assertEquals(
+            "bottom, $direction at $scrolled",
+            restPx + scrolled.toFloat().coerceAtMost(featherPx),
+            topScrimBottomPx(measured, restPx, featherPx)
+        )
+        assertEquals(
+            "alpha over a selection bar, $direction at $scrolled",
+            (scrolled / fadePx).coerceAtMost(1f),
+            topScrimAlpha(measured, titleCovered = true, fadePx = fadePx)
+        )
+    }
 
     private fun scrollBy(px: Float) {
         compose.runOnIdle { listState.dispatchRawDelta(px) }

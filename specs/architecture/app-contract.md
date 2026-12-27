@@ -25,6 +25,9 @@ one in a title that stays put while the content scrolls.
   swipe over the title goes to the next or previous one, stopping at both ends. Switching from a
   note leads to Home.
 - In the editor the title is passive, so no text is dropped. An inbox selection replaces it.
+- The page is always solid behind the title, which does not show at rest because nothing is there.
+  Below it content fades out; that fade grows with the first 24 dp of scrolling, so at rest nothing
+  is dimmed. An inbox selection bar scrolls with the list, so there the scrim fades in instead.
 - A notification, and a link to a week file, activate the noteflow they belong to.
 
 ## Share target (other apps → inbox draft)

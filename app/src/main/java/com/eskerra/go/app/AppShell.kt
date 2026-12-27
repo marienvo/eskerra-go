@@ -64,7 +64,7 @@ fun AppShell(
             content(
                 Modifier
                     .fillMaxSize()
-                    .shellEdgeScrimOverlay()
+                    .shellEdgeScrimOverlay(titleCovered = { titleController.covered })
             )
 
             if (title != null && !titleController.covered) {
