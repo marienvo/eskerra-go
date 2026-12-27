@@ -37,6 +37,11 @@ class ShareNavActionTest {
     }
 
     @Test
+    fun aBoardHasNoPillSoTheShareGoesHome() {
+        assertEquals(ShareNavAction.ShowHome, shareNavAction(AppRoute.BOARD_PATTERN))
+    }
+
+    @Test
     fun unknownRouteKeepsTheUserWhereTheyAre() {
         assertEquals(ShareNavAction.NoOp, shareNavAction(null))
         assertEquals(ShareNavAction.NoOp, shareNavAction("some-other-route"))

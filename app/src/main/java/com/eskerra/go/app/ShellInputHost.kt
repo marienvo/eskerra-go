@@ -52,6 +52,8 @@ internal fun rememberShellInput(
             when (shareNavAction(currentRoute)) {
                 ShareNavAction.NoOp -> Unit
                 ShareNavAction.PopSearch -> navController.popBackStack()
+                ShareNavAction.ShowHome ->
+                    navController.popBackStack(AppRoute.INBOX, inclusive = false)
             }
         }
     )

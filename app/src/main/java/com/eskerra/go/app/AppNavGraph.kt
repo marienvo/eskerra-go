@@ -256,6 +256,8 @@ internal fun NavGraphBuilder.sharedDestinations(ctx: AppNavGraphContext) {
 
     noteReaderGraph(ctx)
 
+    boardDestination(ctx)
+
     opaqueComposable(
         route = AppRoute.EDITOR_PATTERN,
         arguments = listOf(
