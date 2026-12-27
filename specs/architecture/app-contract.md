@@ -12,7 +12,8 @@ Product behavior and boundaries for the native Android app. Non-obvious rules th
 - Full-text vault search (SQLite FTS5).
 - HTTPS remote sync: commits all local vault changes; integrates remote via fast-forward or auto-merge with conflict sidecars. Runs on the sync button and automatically on note writes, boot, and foreground return — always foreground work, never a background scheduler.
 - R2 binary downloads with a downloaded-binaries tile in sync settings.
-- Floating shell chrome with a menu and sync status dot.
+- Floating shell chrome with a menu and sync status dot. The menu is a drawer from the side of its
+  button; it closes on a scrim tap, Back or a swipe to that edge, and opens only by the button.
 
 ## Workspaces and the title bar
 
@@ -47,6 +48,10 @@ keeps its text.
 Each screen has one job: Home is for reading the week, the inbox is for working through what came
 in.
 
+- One **week header** names the shown week (`This week`, `Last week`, `3 weeks ago`, `Next week`,
+  …) with its date range, today's place in it and the previous/next arrows. The date column has no
+  heading of its own. Outside the current week a **Today** button before the arrows returns to it;
+  the arrows do not move.
 - A noteflow's Home starts with the **Inbox**, then the week. The Inbox line shows how many rows
   the inbox holds, is muted without a number when there are none, and keeps its height whatever it
   shows. While the inbox is not read yet it shows no number and no rows.
@@ -103,7 +108,7 @@ A completed inbox-note save releases the field's focus and lets the keyboard go 
 
 ## Search entry
 
-At rest the compose pill only writes a note. Search has its own round button beside it.
+At rest the compose pill only writes a note. Search has its own round button to its left.
 
 - Tapping it focuses the field and raises the keyboard, with a previous term selected.
 - In search the pill shows back and clear. Results follow the typing; the keyboard's search key only hides the keyboard.

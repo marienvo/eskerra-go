@@ -22,13 +22,16 @@ sealed interface TodayHubUiState {
         val activeHubId: NoteId,
         val folderLabel: String,
         val registry: NoteRegistry,
-        /** One header per column: index 0 is the long week-start date, the rest are configured names. */
-        val columnHeaders: List<String>,
+        /** One header per column: the configured names; index 0 has none, the week header names it. */
+        val columnHeaders: List<String?>,
         val selectedWeekStem: String,
+        /** Where the selected week sits, e.g. `This week` or `2 weeks ago`. */
+        val weekTitle: String,
+        val isCurrentWeek: Boolean,
         val weekRangeLabel: String,
         val canGoPrev: Boolean,
         val canGoNext: Boolean,
-        /** Week progress strip segments for the date column header. */
+        /** Week progress strip segments for the week header. */
         val progressSegments: List<TodayHubWeeks.ProgressSegment>,
         /** The loaded week row, or `null` until the first row fetch completes. */
         val row: TodayHubRow?,

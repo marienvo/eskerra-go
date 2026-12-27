@@ -22,8 +22,7 @@ data class MenuEntry(val id: String, val label: String)
 
 /**
  * Stateless menu content for the hamburger overlay. Receives entries and reports the tapped entry's
- * id through [onItemClick]. It wraps its height (no [fillMaxSize]) so it sits naturally inside a
- * bottom sheet.
+ * id through [onItemClick]. It sits inside the menu drawer.
  */
 @Composable
 fun MenuScreen(
@@ -42,29 +41,27 @@ fun MenuScreen(
             Text(
                 text = "Menu",
                 style = MaterialTheme.typography.headlineMedium,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
+                modifier = Modifier.padding(16.dp)
             )
         }
         if (status != null) {
             item {
-                ListItem(
-                    headlineContent = { Text(status.label) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onItemClick(status.id) }
-                )
+                MenuRow(status, onItemClick)
                 HorizontalDivider()
             }
         }
-        items(items) { entry ->
-            ListItem(
-                headlineContent = { Text(entry.label) },
-                // Let the sheet's container color show through instead of painting `surface` on it.
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onItemClick(entry.id) }
-            )
-        }
+        items(items) { entry -> MenuRow(entry, onItemClick) }
     }
+}
+
+@Composable
+private fun MenuRow(entry: MenuEntry, onClick: (String) -> Unit) {
+    ListItem(
+        headlineContent = { Text(entry.label) },
+        // Let the drawer's container color show through instead of painting `surface` on it.
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick(entry.id) }
+    )
 }

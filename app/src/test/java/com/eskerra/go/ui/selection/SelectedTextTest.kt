@@ -37,6 +37,20 @@ class SelectedTextTest {
     }
 
     @Test
+    fun aShortenedUrlIsCopiedWholeOnlyWhenAllOfItIsSelected() {
+        val url = "https://github.com/someone/a-rather-long-repository"
+        val text = buildAnnotatedString {
+            append("see ")
+            pushStringAnnotation(SELECTION_URL_TAG, url)
+            append("github.com/someone/…")
+            pop()
+        }.asSelectionBlock()
+
+        assertEquals("see $url", selectedPlainText(text))
+        assertEquals("see github", selectedPlainText(text.subSequence(0, 10)))
+    }
+
+    @Test
     fun unmarkedTextIsKeptApartAndImagePlaceholdersDropped() {
         assertEquals(
             "Title\n\nBody",

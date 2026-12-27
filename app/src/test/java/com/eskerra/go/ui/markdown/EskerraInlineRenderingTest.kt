@@ -1,5 +1,6 @@
 package com.eskerra.go.ui.markdown
 
+import androidx.compose.ui.text.LinkAnnotation
 import com.eskerra.go.core.markdown.VaultReadonlyLink
 import com.eskerra.go.core.model.NoteRegistry
 import org.junit.Assert.assertEquals
@@ -67,6 +68,27 @@ class EskerraInlineRenderingTest {
     @Test
     fun linkLabel_keepsInlineFormatting() {
         assertEquals("Bold label", render("[**Bold** label](https://example.com)").text)
+    }
+
+    @Test
+    fun bareUrlIsShownShortAndOpensTheWholeOne() {
+        val url = "https://github.com/someone/a-rather-long-repository/pull/165"
+
+        listOf("see $url", "see <$url>").forEach { markdown ->
+            val text = render(markdown)
+
+            assertEquals("see github.com/someone/…", text.text)
+            val link = text.getLinkAnnotations(0, text.length).single()
+            assertEquals(url, (link.item as LinkAnnotation.Url).url)
+        }
+    }
+
+    @Test
+    fun urlUsedAsALabelOrInCodeStaysWhole() {
+        val url = "https://github.com/someone/a-rather-long-repository"
+
+        assertEquals(url, render("[$url](https://example.com)").text)
+        assertEquals(url, render("`$url`").text.trim())
     }
 
     @Test

@@ -14,6 +14,9 @@ import androidx.compose.ui.unit.dp
 internal val ShellTopChromeHeight = 56.dp
 internal val ShellNewNoteInputHeight = 88.dp
 
+/** Room to rest below the last line of a Noteflow or a note, above the floating chrome. */
+internal val ShellReadingBottomSpace = 32.dp
+
 /** Top padding applied to every floating chrome button (hamburger, back) below the status bar. */
 internal val ShellChromeButtonTop = 9.dp
 

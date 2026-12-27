@@ -24,6 +24,8 @@ class TodayHubPrefetchTargetsTest {
         registry = registry,
         columnHeaders = emptyList(),
         selectedWeekStem = "2026-W01",
+        weekTitle = "",
+        isCurrentWeek = true,
         weekRangeLabel = "",
         canGoPrev = false,
         canGoNext = false,

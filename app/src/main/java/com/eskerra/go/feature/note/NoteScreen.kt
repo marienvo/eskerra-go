@@ -25,6 +25,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.eskerra.go.app.LocalShellChromeInsets
+import com.eskerra.go.app.ShellReadingBottomSpace
 import com.eskerra.go.app.ShellTopScrimReveal
 import com.eskerra.go.app.scrolledFromTopPx
 import com.eskerra.go.core.markdown.LazyNoteBlocks
@@ -219,7 +220,7 @@ private fun NoteReaderContent(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 top = headerTopPadding,
-                bottom = chrome.bottom,
+                bottom = chrome.bottom + ShellReadingBottomSpace,
                 start = 32.dp,
                 end = 32.dp
             )

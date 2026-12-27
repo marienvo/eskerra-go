@@ -89,6 +89,8 @@ class AppBootEffectsTest {
         registry = NoteRegistry.fromNotes(emptyList()),
         columnHeaders = emptyList(),
         selectedWeekStem = "2026-W01",
+        weekTitle = "",
+        isCurrentWeek = true,
         weekRangeLabel = "",
         canGoPrev = false,
         canGoNext = false,

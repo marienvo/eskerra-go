@@ -52,7 +52,7 @@ private val FieldMaxHeight = 180.dp
  * Bottom pill that is the inbox-note composer at rest and the live vault-search field while
  * [searchMode] is on (owned by the shell so it survives navigation). The caller wires
  * [value]/[onValueChange] to the inbox-note draft or the search query. Search has its own round
- * button beside the pill; inside search the pill shows back and clear instead of save.
+ * button left of the pill; inside search the pill shows back and clear instead of save.
  * Without [composeEnabled] only that button shows until search starts.
  *
  * [fieldSignal] carries one-shot focus/caret instructions (a share prefilling the draft, a save
@@ -154,6 +154,9 @@ fun ShellNewNoteInput(
         horizontalArrangement = Arrangement.spacedBy(ControlSpacing),
         verticalAlignment = Alignment.Bottom
     ) {
+        if (!searchMode) {
+            ShellSearchButton(size = SingleLineHeight, onClick = { onSearchModeChange(true) })
+        }
         if (showField) {
             Surface(
                 modifier = Modifier.weight(1f),
@@ -239,9 +242,6 @@ fun ShellNewNoteInput(
             }
         } else {
             Spacer(Modifier.weight(1f))
-        }
-        if (!searchMode) {
-            ShellSearchButton(size = SingleLineHeight, onClick = { onSearchModeChange(true) })
         }
     }
 }

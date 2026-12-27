@@ -24,8 +24,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.eskerra.go.core.todayhub.TodayHubWeeks
-import com.eskerra.go.ui.DateNavigationBar
 import com.eskerra.go.ui.DelayedProgressIndicator
 import com.eskerra.go.ui.markdown.VaultLinkActions
 import com.eskerra.go.ui.markdown.VaultMarkdownRenderer
@@ -37,6 +35,7 @@ import java.io.File
 data class TodayHubActions(
     val onPreviousWeek: () -> Unit,
     val onNextWeek: () -> Unit,
+    val onShowCurrentWeek: () -> Unit,
     val onRetry: () -> Unit
 )
 
@@ -114,17 +113,7 @@ private fun LazyListScope.hubContentItems(
     item(key = "hub-top") { Spacer(Modifier.height(8.dp)) }
     item(key = HUB_WEEK_KEY) {
         Column(Modifier.padding(horizontal = HomeMargin)) {
-            DisableSelection {
-                DateNavigationBar(
-                    previousDescription = "Previous week",
-                    nextDescription = "Next week",
-                    label = state.weekRangeLabel,
-                    canGoPrev = state.canGoPrev,
-                    canGoNext = state.canGoNext,
-                    onPrevious = actions.onPreviousWeek,
-                    onNext = actions.onNextWeek
-                )
-            }
+            DisableSelection { WeekHeader(state, actions) }
             if (state.rowLoading) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
@@ -139,11 +128,7 @@ private fun LazyListScope.hubContentItems(
         val body = state.columns.getOrNull(index) ?: HubMarkdown.EMPTY
         item(key = "hub-column-$index", contentType = "hub-column") {
             DisableSelection {
-                HubColumnHeader(
-                    header = header,
-                    progressSegments = if (index == 0) state.progressSegments else emptyList(),
-                    empty = body.source.isBlank()
-                )
+                HubColumnHeader(header = header, empty = body.source.isBlank())
             }
         }
         val name = columnTextName(state.selectedWeekStem, index)
@@ -198,24 +183,19 @@ private fun InlineStatusMessage(spinner: Boolean, body: String, onRetry: (() -> 
 }
 
 @Composable
-private fun HubColumnHeader(
-    header: String,
-    progressSegments: List<TodayHubWeeks.ProgressSegment>,
-    empty: Boolean
-) {
+private fun HubColumnHeader(header: String?, empty: Boolean) {
     Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = HomeMargin).padding(top = 28.dp)
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = HomeMargin)
+            .padding(top = if (header == null) 8.dp else 28.dp)
     ) {
-        Text(
-            text = header,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-        if (progressSegments.isNotEmpty()) {
-            TodayHubWeekProgressStrip(
-                segments = progressSegments,
-                modifier = Modifier.padding(top = 8.dp)
+        if (header != null) {
+            Text(
+                text = header,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
             )
         }
         if (empty) {

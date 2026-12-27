@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.eskerra.go.app.LocalShellChromeInsets
 import com.eskerra.go.app.ShellPullToRefresh
+import com.eskerra.go.app.ShellReadingBottomSpace
 import com.eskerra.go.app.ShellTopScrimFeather
 import com.eskerra.go.app.ShellTopScrimReveal
 import com.eskerra.go.app.scrolledFromTopPx
@@ -76,7 +77,10 @@ fun NoteflowHomeScreen(
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(top = headerTopPadding, bottom = chrome.bottom)
+                contentPadding = PaddingValues(
+                    top = headerTopPadding,
+                    bottom = chrome.bottom + ShellReadingBottomSpace
+                )
             ) {
                 if (!revealed) return@LazyColumn
                 item { DisableSelection { WorkspaceHeaderSpace() } }
