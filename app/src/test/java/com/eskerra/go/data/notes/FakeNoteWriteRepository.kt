@@ -94,6 +94,18 @@ class FakeNoteWriteRepository(
         return deleteResult
     }
 
+    val movedPaths = mutableListOf<Pair<NotePath, NotePath>>()
+
+    override suspend fun move(
+        config: WorkspaceConfig,
+        filesDir: File,
+        from: NotePath,
+        to: NotePath
+    ): Result<Unit> {
+        movedPaths += from to to
+        return writeResult
+    }
+
     companion object {
         fun failing(error: NoteWriteError) = FakeNoteWriteRepository(
             writeResult = Result.failure(NoteWriteException(error))

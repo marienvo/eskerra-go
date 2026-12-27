@@ -7,17 +7,14 @@ import com.eskerra.go.core.inbox.InboxEntry
 import com.eskerra.go.core.inbox.InboxScope
 import com.eskerra.go.core.inbox.InboxSnooze
 import com.eskerra.go.core.inbox.ProjectInboxEntries
-import com.eskerra.go.core.model.DeleteInboxNoteError
-import com.eskerra.go.core.model.DeleteInboxNoteException
 import com.eskerra.go.core.model.NoteId
-import com.eskerra.go.core.model.NoteIndexError
-import com.eskerra.go.core.model.NoteIndexException
 import com.eskerra.go.core.model.NoteSummary
 import com.eskerra.go.core.model.WorkspaceConfig
 import com.eskerra.go.core.repository.ActiveTodayHubStore
 import com.eskerra.go.core.todayhub.TodayHubDiscovery
 import com.eskerra.go.core.usecase.DeleteInboxNotes
 import com.eskerra.go.core.usecase.LoadInboxSummariesCached
+import com.eskerra.go.core.usecase.MoveInboxNotes
 import com.eskerra.go.core.usecase.SnoozeInboxNotes
 import com.eskerra.go.feature.inbox.InboxUiState
 import java.io.File
@@ -63,6 +60,12 @@ class InboxViewModel(
 
     fun configureSnooze(usecase: SnoozeInboxNotes) {
         snoozeInboxNotes = usecase
+    }
+
+    private var moveInboxNotes: MoveInboxNotes? = null
+
+    fun configureMove(usecase: MoveInboxNotes) {
+        moveInboxNotes = usecase
     }
 
     private var refreshJob: Job? = null
@@ -245,6 +248,39 @@ class InboxViewModel(
         }
     }
 
+    fun moveSelected(targetHubFolder: String) {
+        val usecase = moveInboxNotes ?: return
+        if (_isDeleting.value || _selectedNoteIds.value.isEmpty()) return
+        val selected = _selectedNoteIds.value
+        val hubFolder = scope.hubFolder
+        val notes = currentNotes()
+        viewModelScope.launch {
+            _isDeleting.value = true
+            _deleteError.value = null
+            try {
+                val result = withContext(NonCancellable) {
+                    val outcome =
+                        usecase(config, filesDir, selected.toList(), notes, targetHubFolder)
+                    if (outcome.moved.isNotEmpty()) {
+                        mutationChannel.trySend(
+                            outcome.moved.flatMap { listOf(it.from.value, it.to.value) }
+                        )
+                    }
+                    outcome
+                }
+                if (scope.hubFolder == hubFolder && _selectedNoteIds.value == selected) {
+                    _selectedNoteIds.value = result.failed.toSet()
+                }
+                if (result.failed.isNotEmpty() || result.refreshFailed) {
+                    _deleteError.value = MOVE_ERROR_MESSAGE
+                }
+                refresh(showFullScreenLoading = false)
+            } finally {
+                _isDeleting.value = false
+            }
+        }
+    }
+
     fun deleteSelected() {
         if (_isDeleting.value) return
         val selected = _selectedNoteIds.value
@@ -322,33 +358,12 @@ class InboxViewModel(
             InboxUiState.Content(this, isRefreshing = isRefreshing)
         }
 
-    private fun mapScanFailure(error: Throwable): String {
-        val indexError = (error as? NoteIndexException)?.error
-        return when (indexError) {
-            is NoteIndexError.InvalidWorkspacePath -> WORKSPACE_UNAVAILABLE_MESSAGE
-            is NoteIndexError.WorkspaceMissing -> WORKSPACE_MISSING_MESSAGE
-            is NoteIndexError.ScanFailed, null -> SCAN_ERROR_MESSAGE
-        }
-    }
-
-    private fun mapDeleteFailure(error: Throwable): String {
-        val deleteError = (error as? DeleteInboxNoteException)?.error
-        return when (deleteError) {
-            DeleteInboxNoteError.NotInInbox -> DeleteInboxNotes.NOT_IN_INBOX_MESSAGE
-            DeleteInboxNoteError.StaleEntry -> DeleteInboxNotes.STALE_ENTRY_MESSAGE
-            DeleteInboxNoteError.InvalidWorkspacePath -> WORKSPACE_UNAVAILABLE_MESSAGE
-            DeleteInboxNoteError.WorkspaceMissing -> WORKSPACE_MISSING_MESSAGE
-            is DeleteInboxNoteError.DeleteFailed,
-            is DeleteInboxNoteError.RegistryRefreshFailed,
-            null -> DELETE_ERROR_MESSAGE
-        }
-    }
-
     companion object {
         const val SCAN_ERROR_MESSAGE = "Could not scan workspace notes."
         const val WORKSPACE_UNAVAILABLE_MESSAGE = "Workspace is not available."
         const val WORKSPACE_MISSING_MESSAGE = "Workspace files are missing."
         const val DELETE_ERROR_MESSAGE = "Could not delete selected entries."
+        const val MOVE_ERROR_MESSAGE = "Could not move all selected notes."
 
         fun factory(
             config: WorkspaceConfig,

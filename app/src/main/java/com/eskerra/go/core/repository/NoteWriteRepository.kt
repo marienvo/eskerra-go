@@ -23,4 +23,12 @@ interface NoteWriteRepository {
     suspend fun exists(config: WorkspaceConfig, filesDir: File, notePath: NotePath): Result<Boolean>
 
     suspend fun delete(config: WorkspaceConfig, filesDir: File, notePath: NotePath): Result<Unit>
+
+    /** Renames a note without changing its bytes. Fails rather than replace an existing [to]. */
+    suspend fun move(
+        config: WorkspaceConfig,
+        filesDir: File,
+        from: NotePath,
+        to: NotePath
+    ): Result<Unit>
 }
