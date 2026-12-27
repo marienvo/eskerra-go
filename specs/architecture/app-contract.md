@@ -14,6 +14,19 @@ Product behavior and boundaries for the native Android app. Non-obvious rules th
 - R2 binary downloads with a downloaded-binaries tile in sync settings.
 - Floating shell chrome with a menu and sync status dot.
 
+## Workspaces and the title bar
+
+A workspace is a noteflow or a [Board](boards.md). Home, the reader and the editor name the active
+one in a title that stays put while the content scrolls.
+
+- Tapping the name leads to that workspace's Home. On Home already, a noteflow returns to the
+  current week and a Board scrolls to the top.
+- With two or more workspaces the title has a ▾ that lists them, noteflows first, and a horizontal
+  swipe over the title goes to the next or previous one, stopping at both ends. Switching from a
+  note leads to Home.
+- In the editor the title is passive, so no text is dropped. An inbox selection replaces it.
+- A notification, and a link to a week file, activate the noteflow they belong to.
+
 ## Share target (other apps → inbox draft)
 
 Eskerra appears in the Android share sheet for **`text/plain` and `image/*`** (`ACTION_SEND`; no `ACTION_SEND_MULTIPLE`, no other MIME types). The share sheet names the action "Add note" (label on the intent-filter); the launcher stays "Eskerra Go".
@@ -36,7 +49,7 @@ Rules that follow from that:
 - **`EXTRA_SUBJECT` wins and costs no network call.** The page `<title>` is fetched only when no usable subject arrived; it is bounded (4 s, 256 KB, textual responses only) and any failure is silent — the draft is already usable, and the user simply types the title.
 - **A late-arriving fetched title is applied only while the draft is untouched** — still byte-for-byte what the app wrote for that share, with no save in flight. One keystroke and it is dropped silently.
 - **A share never destroys typed text**: it takes a blank draft, otherwise it appends below. A share arriving mid-save is replayed after the save settles.
-- **A share always lands where the pill is visible**: it pops out of search (the pill drives the query there) and leaves a Board for Home (a Board has no pill), and leaves the user in place on the inbox or a note reader.
+- **A share always lands where the pill is visible**: it pops out of search (the pill drives the query there) and leaves a Board for the last noteflow (a Board has no pill), and leaves the user in place on the inbox or a note reader.
 - If the workspace is not set up yet, the share waits and is delivered once setup completes; it is not persisted across process death.
 - `MainActivity` is `singleTask`, so a share reuses the single existing instance instead of building a second composition root. Consequence: **Back after a share returns to the launcher**, not to the sharing app.
 
@@ -57,7 +70,7 @@ At rest the compose pill only writes a note. Search has its own round button bes
 
 Text in the note reader (title and body) and the Today Hub texts on Home (intro and week columns) is selectable by long-press. Controls are not: inbox rows, navigation, headers, index and link cards.
 
-The selection menu offers **New inbox note**, Copy and Select all. New inbox note puts the selection in the compose pill and **never saves by itself**; the clipboard is left as it was.
+The selection menu offers **New inbox note** (not while a Board is active), Copy and Select all. New inbox note puts the selection in the compose pill and **never saves by itself**; the clipboard is left as it was.
 
 - Line 1 of the selection is line 1 of the pill (h1 and filename). A line over 120 characters or a bare URL leaves line 1 empty, as for a share.
 - Typed text is never replaced: the selection is appended below it.

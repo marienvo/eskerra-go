@@ -1,6 +1,6 @@
 # Noteflow configuration and dated links
 
-Go discovers Studio's version-1 `.flow` markers and reads their title, links and weekly settings. The workflow picker uses the marker title, falling back to the directory name (or `Noteflow` at vault root). The old `Today.md` body is not displayed; its existing files are not modified. A stored `Today.md` selection is mapped to a marker in the same directory.
+Go discovers Studio's version-1 `.flow` markers and reads their title, links and weekly settings. The title bar and its menu use the marker title, falling back to the directory name (or `Noteflow` at vault root). The old `Today.md` body is not displayed; its existing files are not modified. A stored `Today.md` selection is mapped to a marker in the same directory.
 
 For each visible direct subdirectory except Inbox, the header links to its most recent valid `YYYY-MM-DD.md` dated no later than the local current day, or the earliest future note if none is current. A dot means the first H1 lacks ✅. Links refresh after sync, foreground return, workflow change and local day rollover. Date-row files alongside `.flow` remain week rows.
 

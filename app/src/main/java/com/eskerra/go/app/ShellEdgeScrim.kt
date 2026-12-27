@@ -39,11 +39,17 @@ internal val ShellBottomScrimExtra = 48.dp
 
 private const val SCRIM_MID_ALPHA = 0.6f
 
-/** Gradient stops for the top scrim; [midStop] is where it is still [SCRIM_MID_ALPHA] opaque. */
+/** The top scrim also carries the workspace title, so it stays nearly solid behind it. */
+private const val TOP_SCRIM_MID_ALPHA = 0.92f
+
+/** How far below the floating buttons' center line the title's text ends. */
+private val TitleBelowCenter = 16.dp
+
+/** Gradient stops for the top scrim; [midStop] is where it is still nearly opaque. */
 internal fun topEdgeScrimStops(background: Color, midStop: Float): Array<Pair<Float, Color>> =
     arrayOf(
         0f to background,
-        midStop to background.copy(alpha = SCRIM_MID_ALPHA),
+        midStop to background.copy(alpha = TOP_SCRIM_MID_ALPHA),
         1f to Color.Transparent
     )
 
@@ -141,7 +147,7 @@ fun Modifier.shellEdgeScrimOverlay(): Modifier {
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navigationBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val topHeight = statusBarTop + ShellTopScrimExtra
-    val topMidStop = (statusBarTop + ShellChromeCenterFromStatusBar) / topHeight
+    val topMidStop = (statusBarTop + ShellChromeCenterFromStatusBar + TitleBelowCenter) / topHeight
     val bottomHeight = navigationBarBottom + ShellBottomScrimExtra
     val topScrimController = LocalShellTopScrim.current
     return drawWithContent {
