@@ -137,18 +137,23 @@ internal fun InboxRow(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
-                Text(
-                    text = text.date,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = VaultMarkdownTokens.Muted,
-                    maxLines = 1
-                )
-                Icon(
-                    imageVector = text.kindIcon,
-                    contentDescription = text.kindName,
-                    tint = VaultMarkdownTokens.Muted,
-                    modifier = Modifier.size(16.dp)
-                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = text.date,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = VaultMarkdownTokens.Muted,
+                        maxLines = 1
+                    )
+                    Icon(
+                        imageVector = text.kindIcon,
+                        contentDescription = text.kindName,
+                        tint = VaultMarkdownTokens.Muted,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
             }
             if (text.snippet.isNotEmpty()) {
                 Text(
