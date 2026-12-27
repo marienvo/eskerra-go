@@ -270,6 +270,7 @@ fun App(
             inboxWrites = inboxWrites,
             loadEditableNote = loadEditableNote,
             saveNote = saveNote,
+            warmNote = warmNote,
             setDatedNoteReadStatus = setDatedNoteReadStatus,
             loadGitStatusSummary = loadGitStatusSummary,
             loadTodayHub = loadTodayHub,

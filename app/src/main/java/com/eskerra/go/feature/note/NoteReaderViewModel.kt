@@ -65,6 +65,12 @@ class NoteReaderViewModel(
         load()
     }
 
+    /** The note was changed in the app: shows the new version without emptying the screen first. */
+    fun refresh() {
+        warmContent()?.let { _uiState.value = it }
+        load()
+    }
+
     fun toggleDatedNoteReadStatus(onPersisted: () -> Unit = {}) {
         val setReadStatus = setDatedNoteReadStatus ?: return
         val content = _uiState.value as? NoteReaderUiState.Content ?: return

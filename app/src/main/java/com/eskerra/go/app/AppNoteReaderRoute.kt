@@ -55,14 +55,12 @@ internal fun NavGraphBuilder.noteReaderGraph(ctx: AppNavGraphContext) {
                 operationScope = dataWriteScope(noteReaderContext)
             )
         )
+        // Before the state is read, and not in an effect: the first picture is then the new version.
+        if (consumeNoteReaderChanged(ctx.currentRoute, noteId, entry.savedStateHandle)) {
+            noteReaderViewModel.refresh()
+        }
         val readerState by noteReaderViewModel.uiState.collectAsState()
         StartSurfaceReadyEffect(readerState !is NoteReaderUiState.Loading, ctx.onStartSurfaceReady)
-
-        LaunchedEffect(ctx.currentRoute) {
-            if (consumeNoteReaderChanged(ctx.currentRoute, noteId, entry.savedStateHandle)) {
-                noteReaderViewModel.retry()
-            }
-        }
 
         var ambiguousCandidates by remember { mutableStateOf<List<NoteId>?>(null) }
         var readStatusSyncGeneration by remember(noteId) { mutableStateOf<Long?>(null) }

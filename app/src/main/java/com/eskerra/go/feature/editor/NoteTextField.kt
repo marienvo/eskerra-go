@@ -34,7 +34,8 @@ import androidx.compose.ui.unit.dp
  * cursor can be brought back into view when the keyboard takes away height; a text field that
  * scrolls itself does not do that.
  *
- * [text] stays the single source of the draft; only the cursor and selection live here.
+ * [text] stays the single source of the draft; only the cursor and selection live here. While
+ * [locked] it takes no input, but unlike [readOnly] that leaves the keyboard, and so the layout, alone.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -43,6 +44,7 @@ internal fun NoteTextField(
     onTextChange: (String) -> Unit,
     readOnly: Boolean,
     modifier: Modifier = Modifier,
+    locked: Boolean = false,
     bottomPadding: Dp = 0.dp
 ) {
     var fieldValue by remember { mutableStateOf(TextFieldValue(text)) }
@@ -75,6 +77,7 @@ internal fun NoteTextField(
             BasicTextField(
                 value = value,
                 onValueChange = {
+                    if (locked) return@BasicTextField
                     fieldValue = it
                     if (it.text != lastText) {
                         lastText = it.text

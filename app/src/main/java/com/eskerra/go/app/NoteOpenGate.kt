@@ -1,5 +1,9 @@
 package com.eskerra.go.app
 
+import com.eskerra.go.core.model.NoteId
+import com.eskerra.go.core.model.WorkspaceConfig
+import com.eskerra.go.core.usecase.WarmNote
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -48,4 +52,14 @@ internal class NoteOpenGate {
             }
         }
     }
+}
+
+/** Warms a note that was just saved, so that its reader, too, opens on the new text at once. */
+internal fun warmWithinBudget(
+    warmNote: WarmNote,
+    config: WorkspaceConfig,
+    filesDir: File,
+    noteId: NoteId
+): suspend () -> Unit = {
+    withTimeoutOrNull(NOTE_OPEN_WARM_BUDGET_MS) { warmNote(config, filesDir, noteId) }
 }

@@ -38,6 +38,7 @@ import com.eskerra.go.core.usecase.SetDatedNoteReadStatus
 import com.eskerra.go.core.usecase.SyncBinaries
 import com.eskerra.go.core.usecase.TestRemoteConnection
 import com.eskerra.go.core.usecase.TouchVaultSearchPaths
+import com.eskerra.go.core.usecase.WarmNote
 import com.eskerra.go.data.notes.FileDraftStore
 import com.eskerra.go.data.notifications.SharedPreferencesDatedReminderSettingsRepository
 import com.eskerra.go.data.sync.SyncRuntimeProvider
@@ -89,6 +90,7 @@ internal data class AppNavGraphContext(
     val inboxWrites: InboxWrites,
     val loadEditableNote: LoadEditableNote,
     val saveNote: SaveNote,
+    val warmNote: WarmNote,
     val setDatedNoteReadStatus: SetDatedNoteReadStatus,
     val loadGitStatusSummary: LoadGitStatusSummary,
     val loadTodayHub: LoadTodayHub,
@@ -321,7 +323,11 @@ internal fun NavGraphBuilder.sharedDestinations(ctx: AppNavGraphContext) {
             exit = exit,
             onBack = { ctx.navController.popBackStack() },
             onDraftChange = editorViewModel::updateDraft,
-            onSave = editorViewModel::save,
+            onSave = {
+                editorViewModel.save(
+                    warmWithinBudget(ctx.warmNote, ctx.currentConfig, ctx.filesDir, noteId)
+                )
+            },
             onRetry = editorViewModel::retry,
             onDiscard = editorViewModel::discard
         )

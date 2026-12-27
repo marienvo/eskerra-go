@@ -5,10 +5,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -28,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -85,6 +88,8 @@ fun ShellNewNoteInput(
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
+
+    val keyboard = rememberPillKeyboard()
 
     val showField = composeEnabled || searchMode
 
@@ -150,7 +155,7 @@ fun ShellNewNoteInput(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .imePadding(),
+            .windowInsetsPadding(if (keyboard.isOurs) WindowInsets.ime else NoInsets),
         horizontalArrangement = Arrangement.spacedBy(ControlSpacing),
         verticalAlignment = Alignment.Bottom
     ) {
@@ -201,7 +206,10 @@ fun ShellNewNoteInput(
                             placeholder = placeholder,
                             onTextLayout = onTextLayout,
                             focusRequester = focusRequester,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier
+                                .weight(1f)
+                                // Not isFocused: the scroll container in between is a focus target too.
+                                .onFocusChanged { keyboard.focused = it.hasFocus }
                         )
                         if (searchMode && value.isNotEmpty()) {
                             ShellSearchClearButton(

@@ -91,28 +91,29 @@ class NoteEditorViewModel(
         )
     }
 
-    fun save() {
+    /** Saves, then asks to be closed. Until it is, the state stays put, so that nothing moves. */
+    fun save(beforeClosing: suspend () -> Unit = {}) {
         val current = _uiState.value
         if (current !is NoteEditorUiState.Content || !current.note.canEdit || current.isSaving) {
             return
         }
 
         viewModelScope.launch {
-            _uiState.value = current.copy(isSaving = true, errorMessage = null, saveMessage = null)
+            _uiState.value = current.copy(isSaving = true)
             val markdown = draftMarkdownToPersisted(current.draftMarkdown, current.note.isInbox)
             saveNote(config, filesDir, noteId, markdown).fold(
-                onSuccess = { result ->
+                onSuccess = {
                     drafts.clear()
                     // A Git status still being read predates this save.
                     loadJob?.cancel()
-                    _uiState.value =
-                        unchangedContent(result.note).copy(saveMessage = SAVED_MESSAGE)
+                    beforeClosing()
                     _noteSavedEvents.trySend(Unit)
                 },
                 onFailure = { error ->
                     val failed = _uiState.value as? NoteEditorUiState.Content ?: current
                     _uiState.value = failed.copy(
                         isSaving = false,
+                        saveMessage = null,
                         errorMessage = mapSaveFailure(error)
                     )
                 }

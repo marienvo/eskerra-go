@@ -12,15 +12,22 @@ import kotlinx.coroutines.delay
 
 private const val PROGRESS_DELAY_MS = 300L
 
+/** Whether [waiting] has lasted long enough to be worth announcing. */
+@Composable
+fun rememberLongWait(waiting: Boolean): Boolean {
+    var long by remember(waiting) { mutableStateOf(false) }
+    LaunchedEffect(waiting) {
+        if (!waiting) return@LaunchedEffect
+        delay(PROGRESS_DELAY_MS)
+        long = true
+    }
+    return long
+}
+
 /** A spinner only for waits worth announcing, so a quick load does not flash one. */
 @Composable
 fun DelayedProgressIndicator(modifier: Modifier = Modifier) {
-    var visible by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        delay(PROGRESS_DELAY_MS)
-        visible = true
-    }
-    if (visible) {
+    if (rememberLongWait(waiting = true)) {
         CircularProgressIndicator(modifier = modifier)
     }
 }
