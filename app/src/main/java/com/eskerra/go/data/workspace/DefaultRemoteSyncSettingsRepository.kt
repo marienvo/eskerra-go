@@ -13,7 +13,6 @@ import com.eskerra.go.data.git.SyncGitErrorMapper
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 class DefaultRemoteSyncSettingsRepository(
@@ -44,7 +43,7 @@ class DefaultRemoteSyncSettingsRepository(
         replacementToken: String?,
         filesDir: File
     ): Result<WorkspaceConfig> = withContext(Dispatchers.IO) {
-        gitSyncMutex.mutex.withLock {
+        gitSyncMutex.exclusive {
             if (!isCurrentSafely(config)) {
                 return@withContext Result.failure(
                     RemoteSyncSettingsException(RemoteSyncSettingsError.WorkspaceUnavailable)
@@ -130,10 +129,10 @@ class DefaultRemoteSyncSettingsRepository(
     }
 
     override suspend fun replaceToken(relativePath: String, token: String): Result<Unit> =
-        gitSyncMutex.mutex.withLock {
+        gitSyncMutex.exclusive {
             val trimmed = token.trim()
             if (trimmed.isBlank()) {
-                return@withLock Result.failure(
+                return@exclusive Result.failure(
                     RemoteSyncSettingsException(RemoteSyncSettingsError.MissingCredential)
                 )
             }
@@ -144,7 +143,7 @@ class DefaultRemoteSyncSettingsRepository(
         config: WorkspaceConfig,
         filesDir: File
     ): Result<WorkspaceConfig> = withContext(Dispatchers.IO) {
-        gitSyncMutex.mutex.withLock {
+        gitSyncMutex.exclusive {
             if (!isCurrentSafely(config)) {
                 return@withContext Result.failure(
                     RemoteSyncSettingsException(RemoteSyncSettingsError.WorkspaceUnavailable)

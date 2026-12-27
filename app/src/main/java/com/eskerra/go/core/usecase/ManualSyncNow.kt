@@ -22,6 +22,7 @@ import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -29,8 +30,12 @@ import kotlinx.coroutines.withContext
  *
  * Vault sync commits all safe local working-tree changes, integrates remote changes
  * (fast-forward when behind; auto-merge with conflict sidecars when diverged), and
- * pushes. Recovers from interrupted Git operations before proceeding. Shares one
- * [GitSyncMutex]. See [specs/architecture/sync-hardening-and-recovery.md].
+ * pushes. Recovers from interrupted Git operations before proceeding.
+ *
+ * Holds [GitSyncMutex.syncRun] for the whole run and [GitSyncMutex.mutex] only for local phases,
+ * never during fetch or push. A note saved meanwhile is committed before the next integration, so
+ * fast-forward and merge only ever see a committed tree.
+ * See [specs/architecture/sync-hardening-and-recovery.md].
  */
 class ManualSyncNow(
     private val remoteSyncRepository: RemoteSyncRepository,
@@ -47,12 +52,15 @@ class ManualSyncNow(
     private val isCurrentWorkspace: suspend (WorkspaceConfig) -> Boolean = { true }
 ) {
 
+    private val commitLocalChanges =
+        CommitLocalVaultChanges(remoteSyncRepository, recordLocalChanges)
+
     suspend operator fun invoke(
         config: WorkspaceConfig,
         filesDir: File,
         onProgress: (SyncProgressStep) -> Unit = {}
     ): Result<SyncResult> = withContext(dispatcher) {
-        if (!gitSyncMutex.mutex.tryLock()) {
+        if (!gitSyncMutex.syncRun.tryLock()) {
             return@withContext Result.failure(SyncException(SyncError.SyncAlreadyRunning))
         }
         try {
@@ -68,19 +76,9 @@ class ManualSyncNow(
             if (!isCurrent) {
                 return@withContext Result.failure(SyncException(SyncError.SyncAlreadyRunning))
             }
-            val resolvedConfig = reconcileWorkspaceSyncBranch
-                ?.reconcileWithoutLock(config, filesDir)
-                ?.getOrElse { return@withContext Result.failure(it) }
-                ?: config
-            sync(resolvedConfig, filesDir, onProgress).map { result ->
-                if (resolvedConfig != config) {
-                    result.copy(updatedConfig = resolvedConfig)
-                } else {
-                    result
-                }
-            }
+            sync(config, filesDir, onProgress)
         } finally {
-            gitSyncMutex.mutex.unlock()
+            gitSyncMutex.syncRun.unlock()
         }
     }
 
@@ -98,16 +96,8 @@ class ManualSyncNow(
             return Result.failure(SyncException(SyncError.WorkspaceUnavailable))
         }
 
-        // Recover from a half-finished Git operation instead of refusing to sync.
-        if (remoteSyncRepository.requiresManualIntervention(workspaceDir)) {
-            remoteSyncRepository.abortInProgressOperation(workspaceDir).getOrElse { error ->
-                return Result.failure(SyncGitErrorMapper.mapFailure(error))
-            }
-        }
-
-        GitIndexLockRecovery.clearStaleLock(workspaceDir).getOrElse { error ->
-            return Result.failure(SyncGitErrorMapper.mapFailure(error))
-        }
+        gitSyncMutex.mutex.withLock { recoverRepository(workspaceDir) }
+            .getOrElse { return Result.failure(it) }
 
         val remoteUri = config.remoteUri?.trim().orEmpty()
         if (remoteUri.isBlank()) {
@@ -130,57 +120,29 @@ class ManualSyncNow(
             return Result.failure(error)
         }
 
-        onProgress(SyncProgressStep.InspectingStatus)
-        val workspaceStatus = remoteSyncRepository.status(workspaceDir).getOrElse { error ->
-            return Result.failure(SyncGitErrorMapper.mapFailure(error, branch))
-        }
-
-        // The only hard stop left: genuinely unsafe paths (.git internals, `..`).
-        // Everything else is committed and synced unconditionally.
-        ensureNoUnsafePaths(workspaceStatus.changedPaths).getOrElse { error ->
-            return Result.failure(error)
-        }
-
-        if (workspaceStatus.hasUncommittedChanges) {
-            try {
-                recordLocalChanges(config, workspaceStatus.changedPaths)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                return Result.failure(
-                    SyncException(SyncError.GitFailed("Notification state unavailable."))
-                )
-            }
-        }
-
-        val effectiveBranch = remoteSyncRepository
-            .ensureLocalBranch(workspaceDir, branch, httpsToken)
-            .getOrElse { error ->
-                return Result.failure(SyncGitErrorMapper.mapFailure(error, branch))
-            }
-
-        var committed = false
-        var commitId: String? = null
-        if (workspaceStatus.hasUncommittedChanges) {
-            onProgress(SyncProgressStep.CommittingInboxChanges)
-            remoteSyncRepository.stageAllChanges(workspaceDir).getOrElse { error ->
-                return Result.failure(SyncGitErrorMapper.mapFailure(error, branch))
-            }
-            ensureNoUnsafeStaged(workspaceDir).getOrElse { error ->
-                return Result.failure(error)
-            }
-            commitId = remoteSyncRepository.commitStaged(
-                workingDir = workspaceDir,
-                message = LOCAL_COMMIT_MESSAGE
-            ).getOrElse { error ->
-                return Result.failure(SyncGitErrorMapper.mapFailure(error, branch))
-            }
-            committed = true
-        }
-
         onProgress(SyncProgressStep.FetchingRemote)
         remoteSyncRepository.fetch(workspaceDir, httpsToken).getOrElse { error ->
             return Result.failure(SyncGitErrorMapper.mapFailure(error, branch))
+        }
+
+        onProgress(SyncProgressStep.InspectingStatus)
+        var resolvedConfig = config
+        var effectiveBranch = branch
+        var commitId: String? = null
+        gitSyncMutex.mutex.withLock {
+            resolvedConfig = reconcileWorkspaceSyncBranch
+                ?.reconcileWithoutLock(config, filesDir, fetchIfNeeded = false)
+                ?.getOrElse { return Result.failure(it) }
+                ?: config
+            val configured = resolvedConfig.branch.trim()
+            effectiveBranch = remoteSyncRepository
+                .ensureLocalBranch(workspaceDir, configured, httpsToken, fetchIfNeeded = false)
+                .getOrElse { error ->
+                    return Result.failure(SyncGitErrorMapper.mapFailure(error, configured))
+                }
+            onProgress(SyncProgressStep.CommittingInboxChanges)
+            commitId = commitLocalChanges(resolvedConfig, workspaceDir, effectiveBranch)
+                .getOrElse { return Result.failure(it) }
         }
 
         var pulled = false
@@ -190,71 +152,42 @@ class ManualSyncNow(
         var attempt = 0
         while (true) {
             attempt++
-            val comparison = remoteSyncRepository
-                .compareWithRemote(workspaceDir, effectiveBranch)
-                .getOrElse { error ->
-                    return Result.failure(SyncGitErrorMapper.mapFailure(error, effectiveBranch))
-                }
-            if (comparison.remoteBranchMissing) {
-                return Result.failure(
-                    SyncException(SyncError.RemoteBranchNotFound(effectiveBranch))
+            var needsPush = false
+            gitSyncMutex.mutex.withLock {
+                // Saved while the network was busy: commit it before anything touches the tree.
+                commitId = commitLocalChanges(resolvedConfig, workspaceDir, effectiveBranch)
+                    .getOrElse { return Result.failure(it) }
+                    ?: commitId
+                val integration = integrate(workspaceDir, effectiveBranch, onProgress)
+                    .getOrElse { return Result.failure(it) }
+                pulled = pulled || integration.pulled
+                conflictCopies += integration.conflictCopies
+                needsPush = integration.needsPush
+            }
+            if (!needsPush) break
+
+            onProgress(SyncProgressStep.PushingLocalCommits)
+            val pushResult = remoteSyncRepository.push(workspaceDir, effectiveBranch, httpsToken)
+            if (pushResult.isFailure) {
+                val mapped = SyncGitErrorMapper.mapFailure(
+                    pushResult.exceptionOrNull() ?: RuntimeException("push failed"),
+                    effectiveBranch
                 )
+                // A rejected push means the remote advanced mid-sync: re-fetch and
+                // re-integrate so we still end up pushed, no matter what.
+                if (mapped.error is SyncError.PushRejected && attempt < MAX_PUSH_ATTEMPTS) {
+                    remoteSyncRepository.fetch(workspaceDir, httpsToken).getOrElse { error ->
+                        return Result.failure(
+                            SyncGitErrorMapper.mapFailure(error, effectiveBranch)
+                        )
+                    }
+                    continue
+                }
+                return Result.failure(mapped)
             }
-
-            // Integrate remote into local: fast-forward when purely behind, otherwise
-            // merge (saving local copies of any conflicts; remote wins the canonical file).
-            if (comparison.localIsAncestorOfRemote && !comparison.isEqual) {
-                onProgress(SyncProgressStep.IntegratingRemote)
-                remoteSyncRepository
-                    .fastForwardToRemote(workspaceDir, effectiveBranch)
-                    .getOrElse { error ->
-                        return Result.failure(SyncGitErrorMapper.mapFailure(error, effectiveBranch))
-                    }
-                pulled = true
-            } else if (comparison.isDiverged ||
-                (comparison.aheadCount > 0 && comparison.behindCount > 0)
-            ) {
-                onProgress(SyncProgressStep.IntegratingRemote)
-                val outcome = remoteSyncRepository
-                    .mergeRemote(workspaceDir, effectiveBranch, conflictLabel())
-                    .getOrElse { error ->
-                        return Result.failure(SyncGitErrorMapper.mapFailure(error, effectiveBranch))
-                    }
-                pulled = true
-                conflictCopies += outcome.conflictCopies
-            }
-
-            val postIntegration = remoteSyncRepository
-                .compareWithRemote(workspaceDir, effectiveBranch)
-                .getOrElse { error ->
-                    return Result.failure(SyncGitErrorMapper.mapFailure(error, effectiveBranch))
-                }
-
-            if (postIntegration.remoteIsAncestorOfLocal && !postIntegration.isEqual) {
-                onProgress(SyncProgressStep.PushingLocalCommits)
-                val pushResult =
-                    remoteSyncRepository.push(workspaceDir, effectiveBranch, httpsToken)
-                if (pushResult.isFailure) {
-                    val mapped = SyncGitErrorMapper.mapFailure(
-                        pushResult.exceptionOrNull() ?: RuntimeException("push failed"),
-                        effectiveBranch
-                    )
-                    // A rejected push means the remote advanced mid-sync: re-fetch and
-                    // re-integrate so we still end up pushed, no matter what.
-                    if (mapped.error is SyncError.PushRejected && attempt < MAX_PUSH_ATTEMPTS) {
-                        remoteSyncRepository.fetch(workspaceDir, httpsToken).getOrElse { error ->
-                            return Result.failure(
-                                SyncGitErrorMapper.mapFailure(error, effectiveBranch)
-                            )
-                        }
-                        continue
-                    }
-                    return Result.failure(mapped)
-                }
-                pushed = true
-                remoteSyncRepository.fetch(workspaceDir, httpsToken).getOrElse { error ->
-                    return Result.failure(SyncGitErrorMapper.mapFailure(error, effectiveBranch))
-                }
+            pushed = true
+            remoteSyncRepository.fetch(workspaceDir, httpsToken).getOrElse { error ->
+                return Result.failure(SyncGitErrorMapper.mapFailure(error, effectiveBranch))
             }
             break
         }
@@ -270,33 +203,77 @@ class ManualSyncNow(
         return Result.success(
             SyncResult(
                 status = status,
-                committed = committed,
+                committed = commitId != null,
                 commitId = commitId,
                 pushed = pushed,
                 pulled = pulled,
                 registryRefreshed = registryRefreshed,
-                conflictCopies = conflictCopies.toList()
+                conflictCopies = conflictCopies.toList(),
+                updatedConfig = resolvedConfig.takeIf { it != config }
             )
         )
     }
 
-    private fun ensureNoUnsafePaths(changedPaths: Set<String>): Result<Unit> {
-        val partition = remoteSyncRepository.partitionChanges(changedPaths)
-        if (partition.unsafePaths.isNotEmpty()) {
-            return Result.failure(SyncException(SyncError.UnsafeLocalPath))
+    private fun recoverRepository(workspaceDir: File): Result<Unit> {
+        // Recover from a half-finished Git operation instead of refusing to sync.
+        if (remoteSyncRepository.requiresManualIntervention(workspaceDir)) {
+            remoteSyncRepository.abortInProgressOperation(workspaceDir).getOrElse { error ->
+                return Result.failure(SyncGitErrorMapper.mapFailure(error))
+            }
         }
-        return Result.success(Unit)
+        return GitIndexLockRecovery.clearStaleLock(workspaceDir).fold(
+            onSuccess = { Result.success(Unit) },
+            onFailure = { Result.failure(SyncGitErrorMapper.mapFailure(it)) }
+        )
     }
 
-    private fun ensureNoUnsafeStaged(workspaceDir: File): Result<Unit> {
-        val stagedPaths = remoteSyncRepository.readStagedPaths(workspaceDir).getOrElse { error ->
-            return Result.failure(SyncGitErrorMapper.mapFailure(error))
+    private class Integration(
+        val pulled: Boolean,
+        val conflictCopies: List<String>,
+        val needsPush: Boolean
+    )
+
+    /**
+     * Integrates remote into local: fast-forward when purely behind, otherwise merge (saving
+     * local copies of any conflicts; remote wins the canonical file). Needs the worktree lock.
+     */
+    private fun integrate(
+        workspaceDir: File,
+        branch: String,
+        onProgress: (SyncProgressStep) -> Unit
+    ): Result<Integration> {
+        fun failed(error: Throwable): Result<Integration> =
+            Result.failure(SyncGitErrorMapper.mapFailure(error, branch))
+
+        val comparison = remoteSyncRepository.compareWithRemote(workspaceDir, branch)
+            .getOrElse { return failed(it) }
+        if (comparison.remoteBranchMissing) {
+            return Result.failure(SyncException(SyncError.RemoteBranchNotFound(branch)))
         }
-        val stagedPartition = remoteSyncRepository.partitionChanges(stagedPaths)
-        if (stagedPartition.unsafePaths.isNotEmpty()) {
-            return Result.failure(SyncException(SyncError.UnsafeLocalPath))
+
+        var pulled = false
+        var conflictCopies = emptyList<String>()
+        if (comparison.localIsAncestorOfRemote && !comparison.isEqual) {
+            onProgress(SyncProgressStep.IntegratingRemote)
+            remoteSyncRepository.fastForwardToRemote(workspaceDir, branch)
+                .getOrElse { return failed(it) }
+            pulled = true
+        } else if (comparison.isDiverged ||
+            (comparison.aheadCount > 0 && comparison.behindCount > 0)
+        ) {
+            onProgress(SyncProgressStep.IntegratingRemote)
+            conflictCopies = remoteSyncRepository
+                .mergeRemote(workspaceDir, branch, conflictLabel())
+                .getOrElse { return failed(it) }
+                .conflictCopies
+            pulled = true
         }
-        return Result.success(Unit)
+
+        val after = remoteSyncRepository.compareWithRemote(workspaceDir, branch)
+            .getOrElse { return failed(it) }
+        return Result.success(
+            Integration(pulled, conflictCopies, after.remoteIsAncestorOfLocal && !after.isEqual)
+        )
     }
 
     private fun conflictLabel(): String =
