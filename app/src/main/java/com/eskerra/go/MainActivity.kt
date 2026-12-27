@@ -265,7 +265,11 @@ class MainActivity : ComponentActivity() {
                     warmNote = warmNote,
                     createInboxNote = createInboxNote,
                     deleteInboxNotes = deleteInboxNotes,
-                    inboxWrites = InboxWrites(snoozeInboxNotes, markInboxEntriesDone, moveInboxNotes),
+                    inboxWrites = InboxWrites(
+                        snoozeInboxNotes,
+                        markInboxEntriesDone,
+                        moveInboxNotes
+                    ),
                     loadEditableNote = loadEditableNote,
                     saveNote = saveNote,
                     setDatedNoteReadStatus = setDatedNoteReadStatus,
