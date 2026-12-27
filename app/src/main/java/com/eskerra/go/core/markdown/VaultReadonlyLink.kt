@@ -1,6 +1,8 @@
 package com.eskerra.go.core.markdown
 
 import com.eskerra.go.core.model.AmbiguousWikiLink
+import com.eskerra.go.core.model.MissingWikiLink
+import com.eskerra.go.core.model.MissingWikiLinkReason
 import com.eskerra.go.core.model.NoteId
 import com.eskerra.go.core.model.NoteRegistry
 import com.eskerra.go.core.model.ResolvedWikiLink
@@ -31,6 +33,9 @@ object VaultReadonlyLink {
         data class External(val url: String) : LinkTarget
 
         data class Ambiguous(val candidates: List<NoteId>, val inner: String) : LinkTarget
+
+        /** A link to a note that does not exist yet; [title] is what the new note is called. */
+        data class Missing(val title: String) : LinkTarget
 
         data object Unresolved : LinkTarget
     }
@@ -110,7 +115,13 @@ object VaultReadonlyLink {
                 is ResolvedWikiLink -> LinkTarget.Internal(res.note.id)
                 is AmbiguousWikiLink ->
                     LinkTarget.Ambiguous(res.candidates.map { it.id }, inner)
-                else -> LinkTarget.Unresolved
+                is MissingWikiLink ->
+                    if (res.reason == MissingWikiLinkReason.NoMatch) {
+                        missing(res.link.target)
+                    } else {
+                        LinkTarget.Unresolved
+                    }
+                null -> LinkTarget.Unresolved
             }
         }
         if (isExternalHref(href)) return LinkTarget.External(href.trim())
@@ -118,6 +129,26 @@ object VaultReadonlyLink {
             val relTarget = VaultLink.resolveVaultRelativeMarkdownHref(sourceNoteId, href, registry)
             if (relTarget != null) return LinkTarget.Internal(relTarget)
         }
+        val path = VaultLink.stripMarkdownLinkHrefToPathPart(href)
+        if (path.endsWith(".md", ignoreCase = true) && !VaultLink.isExternalMarkdownHref(path)) {
+            return missing(decodePath(path))
+        }
         return LinkTarget.Unresolved
     }
+
+    /** The new note lands in the inbox, so only the last path segment names it. */
+    private fun missing(target: String): LinkTarget {
+        val name = target.replace('\\', '/').trimEnd('/').substringAfterLast('/')
+        val title = name.replace(MARKDOWN_EXTENSION, "").trim()
+        return if (title.isEmpty()) LinkTarget.Unresolved else LinkTarget.Missing(title)
+    }
+
+    /** Percent-decodes a path, in which "+" is a literal plus. */
+    private fun decodePath(path: String): String = try {
+        URLDecoder.decode(path.replace("+", "%2B"), Charsets.UTF_8.name())
+    } catch (_: IllegalArgumentException) {
+        path
+    }
+
+    private val MARKDOWN_EXTENSION = Regex("""\.(md|markdown)$""", RegexOption.IGNORE_CASE)
 }

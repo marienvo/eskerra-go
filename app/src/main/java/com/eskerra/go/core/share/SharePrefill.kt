@@ -14,6 +14,11 @@ data class SharePrefill(val token: Long, val stage: Stage, val text: String, val
         /** A fetched page title raised onto line 1 of an already-applied [Immediate] draft. */
         TitleUpgrade
     }
+
+    companion object {
+        /** A tapped link to a missing note. Share ids start at 1, selections use 0. */
+        const val LINK_TOKEN = -1L
+    }
 }
 
 /**

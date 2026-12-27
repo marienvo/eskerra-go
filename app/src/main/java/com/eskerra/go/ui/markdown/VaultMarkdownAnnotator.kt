@@ -4,6 +4,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import com.eskerra.go.core.markdown.VaultMarkdownPreprocess
 import com.eskerra.go.core.markdown.VaultReadonlyLink
@@ -72,7 +73,15 @@ object VaultMarkdownAnnotator {
         val href = textOf(content, destNode).trim().removeSurrounding("<", ">")
 
         val tone = VaultReadonlyLink.toneFor(href, registry, status, sourceNoteId)
-        val style = TextLinkStyles(style = SpanStyle(color = VaultMarkdownTokens.linkColor(tone)))
+        // Underlined, or a note that is still to be made reads as plain text.
+        val target = VaultReadonlyLink.targetFor(href, registry, sourceNoteId)
+        val style = TextLinkStyles(
+            style = SpanStyle(
+                color = VaultMarkdownTokens.linkColor(tone),
+                textDecoration = TextDecoration.Underline
+                    .takeIf { target is VaultReadonlyLink.LinkTarget.Missing }
+            )
+        )
         builder.withLink(
             LinkAnnotation.Clickable(
                 tag = href,

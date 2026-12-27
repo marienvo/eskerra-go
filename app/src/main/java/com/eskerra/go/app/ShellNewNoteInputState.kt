@@ -35,7 +35,8 @@ internal data class ShellNewNoteInputState(
     val onDraftChange: (String) -> Unit,
     val onSave: () -> Unit,
     val fieldSignal: ShellFieldSignal?,
-    val onTextSelected: (String) -> Unit = {}
+    val onTextSelected: (String) -> Unit = {},
+    val onMissingLinkTapped: (String) -> Unit = {}
 )
 
 @Composable
@@ -117,6 +118,10 @@ internal fun rememberShellNewNoteInputState(
         { text -> createInboxNoteViewModel.prefillFromSelection(text) }
     }
 
+    val onMissingLinkTapped: (String) -> Unit = remember(createInboxNoteViewModel) {
+        { title -> createInboxNoteViewModel.prefillFromLink(title) }
+    }
+
     return ShellNewNoteInputState(
         visible = shouldShowNewNoteInput(currentRoute),
         draft = createInboxContent?.draft.orEmpty(),
@@ -126,7 +131,8 @@ internal fun rememberShellNewNoteInputState(
         onDraftChange = createInboxNoteViewModel::updateDraft,
         onSave = createInboxNoteViewModel::save,
         fieldSignal = fieldSignal,
-        onTextSelected = onTextSelected
+        onTextSelected = onTextSelected,
+        onMissingLinkTapped = onMissingLinkTapped
     )
 }
 
@@ -141,6 +147,17 @@ private fun CreateInboxNoteViewModel.prefillFromSelection(selected: String) {
             stage = SharePrefill.Stage.Immediate,
             text = draft.text,
             caretOffset = draft.caretOffset
+        )
+    )
+}
+
+private fun CreateInboxNoteViewModel.prefillFromLink(title: String) {
+    prefillFromShare(
+        SharePrefill(
+            token = SharePrefill.LINK_TOKEN,
+            stage = SharePrefill.Stage.Immediate,
+            text = title,
+            caretOffset = title.length
         )
     )
 }

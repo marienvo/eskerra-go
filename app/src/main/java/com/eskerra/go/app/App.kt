@@ -62,6 +62,7 @@ import com.eskerra.go.feature.todayhub.LocalNoteWorkspaceHeader
 import com.eskerra.go.feature.todayhub.NoteWorkspaceHeader
 import com.eskerra.go.feature.todayhub.TodayHubUiState
 import com.eskerra.go.feature.todayhub.TodayHubViewModel
+import com.eskerra.go.ui.selection.LocalNewInboxNoteFromLink
 import com.eskerra.go.ui.selection.LocalNewInboxNoteFromSelection
 import java.io.File
 
@@ -298,7 +299,8 @@ fun App(
                 header = workspaceHeader,
                 onSelectHub = onSelectHub
             ),
-            LocalNewInboxNoteFromSelection provides shellInputState.onTextSelected
+            LocalNewInboxNoteFromSelection provides shellInputState.onTextSelected,
+            LocalNewInboxNoteFromLink provides shellInputState.onMissingLinkTapped
         ) {
             NavHost(
                 navController = navController,

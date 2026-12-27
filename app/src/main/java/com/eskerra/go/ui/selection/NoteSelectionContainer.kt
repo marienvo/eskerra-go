@@ -16,6 +16,9 @@ import androidx.compose.ui.platform.LocalView
 /** Starts an inbox note from selected text; without it the menu has no such item. */
 val LocalNewInboxNoteFromSelection = staticCompositionLocalOf<((String) -> Unit)?> { null }
 
+/** Opens the compose pill for the title of a link to a note that does not exist yet. */
+val LocalNewInboxNoteFromLink = staticCompositionLocalOf<(String) -> Unit> { {} }
+
 /**
  * Makes the text in [content] selectable. Wrap a whole lazy list so a selection can run across its
  * items, and put `DisableSelection` around what is a control rather than text.

@@ -99,10 +99,22 @@ class VaultReadonlyLinkTest {
     }
 
     @Test
-    fun target_unresolvedWikiReturnsUnresolved() {
+    fun target_missingWikiLinkCarriesTheTargetAsTitle() {
+        assertEquals(
+            LinkTarget.Missing("Ghost"),
+            VaultReadonlyLink.targetFor(wikiHref("Ghost|shown text"), registry())
+        )
+        assertEquals(
+            LinkTarget.Missing("Ghost"),
+            VaultReadonlyLink.targetFor(wikiHref("Inbox/Ghost.md"), registry())
+        )
+    }
+
+    @Test
+    fun target_wikiLinkThatCannotNameANoteStaysUnresolved() {
         assertEquals(
             LinkTarget.Unresolved,
-            VaultReadonlyLink.targetFor(wikiHref("Ghost"), registry())
+            VaultReadonlyLink.targetFor(wikiHref("../Ghost"), registry())
         )
     }
 
@@ -161,13 +173,18 @@ class VaultReadonlyLinkTest {
     }
 
     @Test
-    fun target_relativeMdLinkUnresolved_returnsUnresolved() {
+    fun target_missingRelativeMdLinkIsNamedAfterItsFile() {
         val r = reg()
         val src = NoteId("Inbox/alpha.md")
         assertEquals(
-            LinkTarget.Unresolved,
-            VaultReadonlyLink.targetFor("./ghost.md", r, src)
+            LinkTarget.Missing("C++ ghost"),
+            VaultReadonlyLink.targetFor("./C++%20ghost.md#top", r, src)
         )
+    }
+
+    @Test
+    fun target_nonMarkdownRelativeLinkStaysUnresolved() {
+        assertEquals(LinkTarget.Unresolved, VaultReadonlyLink.targetFor("./photo.png", reg()))
     }
 
     @Test
