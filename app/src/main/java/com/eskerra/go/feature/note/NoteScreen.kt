@@ -45,6 +45,7 @@ import com.eskerra.go.ui.markdown.VaultMarkdownAnnotator
 import com.eskerra.go.ui.markdown.VaultMarkdownSegmentContent
 import com.eskerra.go.ui.markdown.vaultMarkdownComponents
 import com.eskerra.go.ui.markdown.vaultMarkdownTypography
+import com.eskerra.go.ui.selection.LocalNewInboxNoteFromLink
 import com.eskerra.go.ui.selection.NoteSelectionContainer
 import com.mikepenz.markdown.m3.markdownColor
 import java.io.File
@@ -189,12 +190,14 @@ private fun NoteReaderContent(
 
     val colors = markdownColor()
     val typography = vaultMarkdownTypography()
+    val onCreateNote = LocalNewInboxNoteFromLink.current
     val onLinkTap: (String) -> Unit = { href ->
         when (val target = VaultReadonlyLink.targetFor(href, registry, sourceNoteId)) {
             is VaultReadonlyLink.LinkTarget.Internal -> onOpenInternalNote(target.noteId)
             is VaultReadonlyLink.LinkTarget.External -> onOpenExternalUrl(target.url)
             is VaultReadonlyLink.LinkTarget.Ambiguous ->
                 onAmbiguousWikiLink(target.candidates, target.inner)
+            is VaultReadonlyLink.LinkTarget.Missing -> onCreateNote(target.title)
             // The reader always opens with a ready registry (see LoadNoteForReading), so there is
             // no loading or failed index to tell apart here.
             VaultReadonlyLink.LinkTarget.Unresolved -> onNoteNotFound("Note not found")

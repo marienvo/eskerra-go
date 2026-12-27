@@ -43,6 +43,7 @@ import com.eskerra.go.feature.todayhub.rememberTodayHubRenderers
 import com.eskerra.go.feature.todayhub.todayHubItems
 import com.eskerra.go.ui.markdown.AmbiguousWikiLinkSheet
 import com.eskerra.go.ui.markdown.VaultLinkActions
+import com.eskerra.go.ui.selection.LocalNewInboxNoteFromLink
 import java.io.File
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.map
@@ -181,6 +182,7 @@ internal fun AppInboxRoute(
     val openNote: (NoteId) -> Unit = { noteId ->
         noteOpener.open(scope, noteId)
     }
+    val onCreateNote = LocalNewInboxNoteFromLink.current
     val hubRenderers = rememberTodayHubRenderers(
         state = todayHubState,
         workspaceRoot = workspaceRoot,
@@ -188,7 +190,8 @@ internal fun AppInboxRoute(
             onOpenInternalNote = openNote,
             onOpenExternalUrl = { url -> openExternalUrl(context, url) },
             onAmbiguousWikiLink = { candidates, _ -> ambiguousCandidates = candidates },
-            onNoteNotFound = { message -> showNoteNotFoundToast(context, message) }
+            onNoteNotFound = { message -> showNoteNotFoundToast(context, message) },
+            onCreateNote = onCreateNote
         )
     )
     val hubActions = TodayHubActions(

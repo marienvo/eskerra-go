@@ -26,7 +26,8 @@ data class VaultLinkActions(
     val onOpenInternalNote: (NoteId) -> Unit,
     val onOpenExternalUrl: (String) -> Unit,
     val onAmbiguousWikiLink: (List<NoteId>, String) -> Unit,
-    val onNoteNotFound: (String) -> Unit
+    val onNoteNotFound: (String) -> Unit,
+    val onCreateNote: (String) -> Unit
 )
 
 /**
@@ -94,6 +95,7 @@ private fun VaultLinkActions.follow(href: String, registry: NoteRegistry, source
         is VaultReadonlyLink.LinkTarget.External -> onOpenExternalUrl(target.url)
         is VaultReadonlyLink.LinkTarget.Ambiguous ->
             onAmbiguousWikiLink(target.candidates, target.inner)
+        is VaultReadonlyLink.LinkTarget.Missing -> onCreateNote(target.title)
         VaultReadonlyLink.LinkTarget.Unresolved -> onNoteNotFound("Note not found")
     }
 }

@@ -81,6 +81,20 @@ class CreateInboxNoteViewModelPrefillTest {
     }
 
     @Test
+    fun aTappedLinkReplacesAnUntouchedLinkTitleButNotTypedText() = runTest {
+        val viewModel = createViewModel()
+        val link = immediate.copy(token = SharePrefill.LINK_TOKEN, text = "One", caretOffset = 3)
+
+        viewModel.prefillFromShare(link)
+        viewModel.prefillFromShare(link.copy(text = "Two"))
+        assertEquals("Two", draftOf(viewModel))
+
+        viewModel.updateDraft("Two and more")
+        viewModel.prefillFromShare(link.copy(text = "Three"))
+        assertEquals("Two and more\n\nThree", draftOf(viewModel))
+    }
+
+    @Test
     fun aSelectionGoesBelowTypedTextAndIsNotRewrittenByAShareTitle() = runTest {
         val viewModel = createViewModel()
         viewModel.updateDraft("Typed")

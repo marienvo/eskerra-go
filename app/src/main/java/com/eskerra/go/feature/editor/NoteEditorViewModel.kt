@@ -276,7 +276,11 @@ class CreateInboxNoteViewModel(
     }
 
     private fun applyImmediatePrefill(current: CreateInboxUiState.Content, prefill: SharePrefill) {
-        val merged = SharePrefillMerge.mergeImmediate(current.draft, prefill)
+        // Another tapped link takes the place of a link title nobody typed in.
+        val untouchedLink = prefill.token == SharePrefill.LINK_TOKEN &&
+            lastShareImmediate == SharePrefill.LINK_TOKEN to current.draft
+        val kept = if (untouchedLink) "" else current.draft
+        val merged = SharePrefillMerge.mergeImmediate(kept, prefill)
         _uiState.value = current.copy(
             draft = merged.text,
             canSave = InboxNoteDraft.hasNonBlankTitle(merged.text),
