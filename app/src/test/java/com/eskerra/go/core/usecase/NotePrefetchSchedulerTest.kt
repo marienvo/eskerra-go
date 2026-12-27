@@ -150,4 +150,18 @@ class NotePrefetchSchedulerTest {
 
         assertEquals(1, repo.started.size)
     }
+
+    @Test
+    fun submit_warmsNoMoreThanTheCachesCanKeep() = runTest {
+        val repo = RecordingRepository()
+        val targets = (1..450).map { noteId("Note $it") }
+
+        scheduler(repo, maxConcurrency = 2, testScheduler = testScheduler)
+            .submit(config, filesDir, targets)
+        advanceUntilIdle()
+
+        assertEquals(targets.take(NotePrefetchScheduler.MAX_BATCH).toSet(), repo.started.toSet())
+        assertTrue(NotePrefetchScheduler.MAX_BATCH * 2 <= NoteContentCache.DEFAULT_SIZE)
+        assertTrue(NotePrefetchScheduler.MAX_BATCH * 2 <= ParsedMarkdownCache.DEFAULT_SIZE)
+    }
 }

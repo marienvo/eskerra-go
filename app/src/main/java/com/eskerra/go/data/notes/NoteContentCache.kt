@@ -32,6 +32,7 @@ class NoteContentCache(
     private val mutex = Mutex()
     private val lru = LinkedHashMap<NoteId, NoteContent>(maxSize * 2, 0.75f, true)
     private var lastFingerprint: GateFingerprint? = null
+    private var lastConfig: WorkspaceConfig? = null
     private var generation: Long = 0
 
     override suspend fun load(
@@ -47,6 +48,7 @@ class NoteContentCache(
                 lastFingerprint = fp
                 generation++
             }
+            lastConfig = config
             lru[noteId]?.let { return Result.success(it) }
             gen = generation
         }
@@ -59,6 +61,15 @@ class NoteContentCache(
                     }
                 }
             }
+        }
+    }
+
+    override fun peek(config: WorkspaceConfig, noteId: NoteId): NoteContent? {
+        if (!mutex.tryLock()) return null
+        return try {
+            lru[noteId].takeIf { lastConfig == config }
+        } finally {
+            mutex.unlock()
         }
     }
 

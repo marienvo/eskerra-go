@@ -94,6 +94,14 @@ class LoadNoteForReading(
         )
     }
 
+    /** The note as it is in memory, for a first picture without waiting; [invoke] then checks it. */
+    fun peek(config: WorkspaceConfig, noteId: NoteId): NoteReaderDocument? {
+        val registry = registryCache.registry.value ?: return null
+        val summary = registry.notes.find { it.id == noteId } ?: return null
+        val content = contentRepository.peek(config, noteId) ?: return null
+        return NoteReaderDocument(note = summary, content = content, registry = registry)
+    }
+
     private fun registryFailure(cause: Throwable?): NoteContentException {
         if (cause is NoteIndexException) {
             val error = when (cause.error) {

@@ -14,6 +14,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -61,6 +62,20 @@ class NoteContentCacheTest {
 
         assertEquals(1, repo.callCount)
         assertEquals("# A", second.getOrThrow().markdown)
+    }
+
+    @Test
+    fun peek_knowsOnlyWhatIsCachedForThisWorkspace() = runTest {
+        val id = noteId("A")
+        val cache = NoteContentCache(repo(id to "# A"))
+        assertNull(cache.peek(config, id))
+
+        cache.load(config, filesDir, id)
+
+        assertEquals("# A", cache.peek(config, id)?.markdown)
+        assertNull(cache.peek(config2, id))
+        cache.evict(id)
+        assertNull(cache.peek(config, id))
     }
 
     @Test
