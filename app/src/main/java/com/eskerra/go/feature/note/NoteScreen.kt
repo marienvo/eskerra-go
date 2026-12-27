@@ -20,6 +20,8 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.eskerra.go.app.LocalShellChromeInsets
 import com.eskerra.go.app.ShellTopScrimReveal
@@ -204,6 +206,7 @@ private fun NoteReaderContent(
         preserveLineBreaks = false
     )
     val components = vaultMarkdownComponents(workspaceRoot, sourceNoteId)
+    val blankLine = blankLineGap()
 
     LazyColumn(
         state = listState,
@@ -258,17 +261,19 @@ private fun NoteReaderContent(
             items = blocks,
             key = { index, block -> noteSegmentKey(index, block.segment) }
         ) { _, block ->
-            VaultMarkdownSegmentContent(
-                segment = block.segment,
-                colors = colors,
-                typography = typography,
-                annotator = annotator,
-                components = components,
-                modifier = Modifier.fillMaxWidth(),
-                indexCard = { segment, line ->
-                    IndexCard(segment, registry, onOpenInternalNote, line)
-                }
-            )
+            Box(Modifier.padding(top = if (block.blankLineBefore) blankLine else 0.dp)) {
+                VaultMarkdownSegmentContent(
+                    segment = block.segment,
+                    colors = colors,
+                    typography = typography,
+                    annotator = annotator,
+                    components = components,
+                    modifier = Modifier.fillMaxWidth(),
+                    indexCard = { segment, line ->
+                        IndexCard(segment, registry, onOpenInternalNote, line)
+                    }
+                )
+            }
         }
         if (canEdit) {
             item(key = "edit") {
@@ -283,6 +288,13 @@ private fun NoteReaderContent(
     }
 }
 
+/** One edit-mode line, less the space the renderer already puts above every block. */
+@Composable
+private fun blankLineGap(): Dp = with(LocalDensity.current) {
+    MaterialTheme.typography.bodyLarge.lineHeight.toDp() - RendererBlockSpacing
+}
+
+private val RendererBlockSpacing = 2.dp
 private const val NOTE_READER_HEADER_ITEM_COUNT = 2
 
 val LocalDatedHeader = staticCompositionLocalOf<DatedNoteHeader?> { null }

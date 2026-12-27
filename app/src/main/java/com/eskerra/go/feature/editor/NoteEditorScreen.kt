@@ -12,22 +12,18 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.eskerra.go.app.LocalShellChromeInsets
-import com.eskerra.go.core.model.GitStatusSummary
 import com.eskerra.go.feature.todayhub.WorkspaceHeaderBar
 import com.eskerra.go.feature.todayhub.workspaceHeaderTopPadding
 import com.eskerra.go.ui.DelayedProgressIndicator
@@ -113,49 +109,22 @@ private fun EditorContent(
             .fillMaxSize()
             .padding(start = 16.dp, end = 16.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(bottom = if (state.note.canEdit) 12.dp else chrome.bottom)
-        ) {
+        if (!state.note.canEdit) {
             Text(
-                text = state.note.title,
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(bottom = 4.dp)
-            )
-            Text(
-                text = state.note.path.value,
-                style = MaterialTheme.typography.labelMedium,
+                text = "This note is read-only.",
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 4.dp)
-            )
-            Text(
-                text = state.gitStatus?.formatLabel().orEmpty(),
-                style = MaterialTheme.typography.labelSmall,
-                color = gitStatusColor(state.gitStatus),
                 modifier = Modifier.padding(bottom = 12.dp)
             )
-
-            if (!state.note.canEdit) {
-                Text(
-                    text = "This note is read-only.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 12.dp)
-                )
-            }
-
-            OutlinedTextField(
-                value = state.draftMarkdown,
-                onValueChange = onDraftChange,
-                modifier = Modifier.fillMaxWidth(),
-                readOnly = !state.note.canEdit || state.isSaving,
-                minLines = 12,
-                label = { Text("Markdown") }
-            )
         }
+
+        NoteTextField(
+            text = state.draftMarkdown,
+            onTextChange = onDraftChange,
+            readOnly = !state.note.canEdit || state.isSaving,
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            bottomPadding = if (state.note.canEdit) 0.dp else chrome.bottom
+        )
 
         if (state.note.canEdit) {
             EditorSaveBar(
@@ -218,15 +187,6 @@ private fun editorBottomActionPadding() =
     } else {
         LocalShellChromeInsets.current.bottom
     }
-
-@Composable
-private fun gitStatusColor(status: GitStatusSummary?) = when (status?.state) {
-    null,
-    GitStatusSummary.State.Clean -> MaterialTheme.colorScheme.onSurfaceVariant
-    GitStatusSummary.State.Dirty -> MaterialTheme.colorScheme.primary
-    GitStatusSummary.State.Unavailable,
-    GitStatusSummary.State.Error -> MaterialTheme.colorScheme.error
-}
 
 @Composable
 private fun EditorMessage(title: String, body: String, onRetry: (() -> Unit)?) {
