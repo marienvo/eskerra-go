@@ -12,13 +12,14 @@ object CalloutBlocks {
 
     sealed interface Segment {
         /** A run of standard markdown to render with the library. */
-        data class Markdown(val text: String) : Segment
+        data class Markdown(val text: String, val blankLineBefore: Boolean = false) : Segment
 
         /** A callout block with resolved metadata and inner body markdown. */
         data class Callout(
             val resolved: CalloutHeader.ResolvedCallout,
             val title: String,
-            val body: String
+            val body: String,
+            val blankLineBefore: Boolean = false
         ) : Segment
     }
 
@@ -29,11 +30,14 @@ object CalloutBlocks {
         val lines = body.replace("\r\n", "\n").split("\n")
         val segments = mutableListOf<Segment>()
         val pending = StringBuilder()
+        var pendingStart = 0
         var i = 0
+
+        fun followsBlankLine(line: Int) = line > 0 && lines[line - 1].isBlank()
 
         fun flushPending() {
             if (pending.isNotEmpty()) {
-                segments += Segment.Markdown(pending.toString())
+                segments += Segment.Markdown(pending.toString(), followsBlankLine(pendingStart))
                 pending.setLength(0)
             }
         }
@@ -43,6 +47,8 @@ object CalloutBlocks {
             if (header == null) {
                 if (pending.isNotEmpty()) {
                     pending.append('\n')
+                } else {
+                    pendingStart = i
                 }
                 pending.append(lines[i])
                 i += 1
@@ -58,7 +64,8 @@ object CalloutBlocks {
             segments += Segment.Callout(
                 resolved = CalloutHeader.resolveCallout(header.rawType),
                 title = header.title.ifEmpty { CalloutHeader.resolveCallout(header.rawType).label },
-                body = bodyLines.joinToString("\n").trim()
+                body = bodyLines.joinToString("\n").trim(),
+                blankLineBefore = followsBlankLine(i)
             )
             i = j
         }

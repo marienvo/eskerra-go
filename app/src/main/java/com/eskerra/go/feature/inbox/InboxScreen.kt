@@ -134,12 +134,8 @@ fun InboxScreen(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                start = 16.dp,
-                top = headerTopPadding,
-                end = 16.dp,
-                bottom = chrome.bottom
-            )
+            // No side padding: row dividers run edge to edge, each item insets its own content.
+            contentPadding = PaddingValues(top = headerTopPadding, bottom = chrome.bottom)
         ) {
             if (!revealed) return@LazyColumn
             item {

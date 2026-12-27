@@ -34,7 +34,7 @@ data class InboxDoneActions(
  * Keeps the selection row's trailing content clear of the floating hamburger, which shares its
  * vertical center line.
  */
-private val InboxTopRowEndPadding = 16.dp + ShellChromeButtonSize
+private val InboxTopRowEndPadding = 32.dp + ShellChromeButtonSize
 
 /**
  * Delete and snooze apply to inbox notes, mark done to every other row. A selection of both
@@ -57,7 +57,7 @@ internal fun InboxSelectionBar(
         modifier = Modifier
             .fillMaxWidth()
             .height(InboxTopBarHeight)
-            .padding(start = 8.dp, end = InboxTopRowEndPadding),
+            .padding(start = 24.dp, end = InboxTopRowEndPadding),
         verticalAlignment = Alignment.CenterVertically
     ) {
         IconButton(onClick = onClearSelection, enabled = !isBusy) {
