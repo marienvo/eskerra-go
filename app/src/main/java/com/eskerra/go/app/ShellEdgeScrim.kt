@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -71,6 +72,15 @@ internal fun LazyListState.scrolledFromTopPx(): Float {
     val info = layoutInfo
     return scrolledFromTopPx(
         firstItemOffsetPx = info.visibleItemsInfo.firstOrNull { it.index == 0 }?.offset,
+        isEmpty = info.totalItemsCount == 0
+    )
+}
+
+/** The same for a staggered grid whose first item is a full-width header. */
+internal fun LazyStaggeredGridState.scrolledFromTopPx(): Float {
+    val info = layoutInfo
+    return scrolledFromTopPx(
+        firstItemOffsetPx = info.visibleItemsInfo.firstOrNull { it.index == 0 }?.offset?.y,
         isEmpty = info.totalItemsCount == 0
     )
 }

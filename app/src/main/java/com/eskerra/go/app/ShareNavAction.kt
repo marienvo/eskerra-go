@@ -10,10 +10,14 @@ internal enum class ShareNavAction {
     NoOp,
 
     /** In search: leave the search route so the pill returns to note mode. */
-    PopSearch
+    PopSearch,
+
+    /** On a Board, which has no pill: go to Home, where the draft is visible. */
+    ShowHome
 }
 
 internal fun shareNavAction(currentRoute: String?): ShareNavAction = when {
     AppRoute.isSearchRoute(currentRoute) -> ShareNavAction.PopSearch
+    currentRoute == AppRoute.BOARD_PATTERN -> ShareNavAction.ShowHome
     else -> ShareNavAction.NoOp
 }

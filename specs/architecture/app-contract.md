@@ -7,6 +7,7 @@ Product behavior and boundaries for the native Android app. Non-obvious rules th
 - Git-first workspace setup (one workspace per install).
 - Clone from `file://` or sanitized `https://` remotes; vault sync for HTTPS remotes only.
 - Inbox list from markdown files; create and edit inbox notes; non-inbox notes read-only.
+- Boards (folders with a `.board` marker) as read-only card overviews; see [boards.md](boards.md).
 - Markdown reader with clickable wiki links (title or filename stem, case-insensitive; path-like targets stay case-sensitive).
 - Full-text vault search (SQLite FTS5).
 - HTTPS remote sync: commits all local vault changes; integrates remote via fast-forward or auto-merge with conflict sidecars. Runs on the sync button and automatically on note writes, boot, and foreground return — always foreground work, never a background scheduler.
@@ -35,7 +36,7 @@ Rules that follow from that:
 - **`EXTRA_SUBJECT` wins and costs no network call.** The page `<title>` is fetched only when no usable subject arrived; it is bounded (4 s, 256 KB, textual responses only) and any failure is silent — the draft is already usable, and the user simply types the title.
 - **A late-arriving fetched title is applied only while the draft is untouched** — still byte-for-byte what the app wrote for that share, with no save in flight. One keystroke and it is dropped silently.
 - **A share never destroys typed text**: it takes a blank draft, otherwise it appends below. A share arriving mid-save is replayed after the save settles.
-- **A share always lands where the pill is visible**: it pops out of search (the pill drives the query there), and leaves the user in place on the inbox or a note reader.
+- **A share always lands where the pill is visible**: it pops out of search (the pill drives the query there) and leaves a Board for Home (a Board has no pill), and leaves the user in place on the inbox or a note reader.
 - If the workspace is not set up yet, the share waits and is delivered once setup completes; it is not persisted across process death.
 - `MainActivity` is `singleTask`, so a share reuses the single existing instance instead of building a second composition root. Consequence: **Back after a share returns to the launcher**, not to the sharing app.
 
