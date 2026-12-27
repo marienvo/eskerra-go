@@ -142,8 +142,7 @@ class NoteEditorViewModelTest {
         )
         val saveNote = SaveNote(
             writeRepository = writeRepository,
-            registryCache = NoteRegistryCache(registry),
-            loadGitStatusSummary = loadGitStatusSummary()
+            registryCache = NoteRegistryCache(registry)
         )
         val viewModel = NoteEditorViewModel(
             config = config,
@@ -174,8 +173,7 @@ class NoteEditorViewModelTest {
         )
         val saveNote = SaveNote(
             writeRepository = writeRepository,
-            registryCache = NoteRegistryCache(registry),
-            loadGitStatusSummary = loadGitStatusSummary()
+            registryCache = NoteRegistryCache(registry)
         )
         val viewModel = NoteEditorViewModel(
             config = config,
@@ -227,8 +225,7 @@ class NoteEditorViewModelTest {
             loadEditableNote = LoadEditableNote(NoteRegistryCache(registry), content),
             saveNote = SaveNote(
                 writeRepository = FakeNoteWriteRepository(),
-                registryCache = NoteRegistryCache(registry),
-                loadGitStatusSummary = loadGitStatusSummary(gitRepository)
+                registryCache = NoteRegistryCache(registry)
             ),
             loadGitStatusSummary = loadGitStatusSummary(gitRepository)
         )
@@ -254,8 +251,7 @@ class NoteEditorViewModelTest {
             loadEditableNote = LoadEditableNote(NoteRegistryCache(registry), content),
             saveNote = SaveNote(
                 writeRepository = FakeNoteWriteRepository(),
-                registryCache = NoteRegistryCache(registry),
-                loadGitStatusSummary = loadGitStatusSummary()
+                registryCache = NoteRegistryCache(registry)
             ),
             loadGitStatusSummary = LoadGitStatusSummary(
                 JGitWorkspaceRepository(),
@@ -271,6 +267,33 @@ class NoteEditorViewModelTest {
         assertNotNull(state.gitStatus)
         assertEquals("First\n\nTyped early", state.draftMarkdown)
         assertTrue(state.isDirty)
+    }
+
+    @Test
+    fun saveFinishesWithoutGitStatusAndDropsTheOneFromBeforeIt() = runTest {
+        val noteId = NoteId("Inbox/First.md")
+        val registry = FakeNoteRegistryRepository.withInboxNotes(summary(noteId, "First"))
+        val content = FakeNoteContentRepository.withContent(noteId, "# First")
+        val viewModel = NoteEditorViewModel(
+            config = config,
+            filesDir = temp.newFolder("files"),
+            noteId = noteId,
+            loadEditableNote = LoadEditableNote(NoteRegistryCache(registry), content),
+            saveNote = SaveNote(FakeNoteWriteRepository(), NoteRegistryCache(registry)),
+            loadGitStatusSummary = LoadGitStatusSummary(
+                JGitWorkspaceRepository(),
+                StandardTestDispatcher(testScheduler)
+            )
+        )
+
+        viewModel.updateDraft("First\n\nSaved body")
+        viewModel.save()
+        val saved = viewModel.uiState.value as NoteEditorUiState.Content
+        assertEquals(NoteEditorViewModel.SAVED_MESSAGE, saved.saveMessage)
+        advanceUntilIdle()
+
+        assertEquals(saved, viewModel.uiState.value)
+        assertNull(saved.gitStatus)
     }
 
     @Test
@@ -297,8 +320,7 @@ class NoteEditorViewModelTest {
         loadEditableNote = LoadEditableNote(NoteRegistryCache(registry), content),
         saveNote = SaveNote(
             writeRepository = writeRepository,
-            registryCache = NoteRegistryCache(registry),
-            loadGitStatusSummary = loadGitStatusSummary()
+            registryCache = NoteRegistryCache(registry)
         ),
         loadGitStatusSummary = loadGitStatusSummary()
     )

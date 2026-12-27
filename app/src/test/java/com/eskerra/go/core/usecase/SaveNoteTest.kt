@@ -1,6 +1,5 @@
 package com.eskerra.go.core.usecase
 
-import com.eskerra.go.core.model.GitStatusSummary
 import com.eskerra.go.core.model.NoteId
 import com.eskerra.go.core.model.NoteSummary
 import com.eskerra.go.core.model.SaveNoteError
@@ -45,8 +44,7 @@ class SaveNoteTest {
         val writeRepository = FileNoteWriteRepository(gitRepository)
         val useCase = SaveNote(
             writeRepository = writeRepository,
-            registryCache = NoteRegistryCache(FileNoteRegistryRepository()),
-            loadGitStatusSummary = LoadGitStatusSummary(gitRepository)
+            registryCache = NoteRegistryCache(FileNoteRegistryRepository())
         )
 
         val updated = "# First\n\nUpdated body"
@@ -66,8 +64,7 @@ class SaveNoteTest {
                 FakeNoteRegistryRepository.withInboxNotes(
                     NoteSummary(NoteId("Inbox/First.md"), "First", "", isInbox = true)
                 )
-            ),
-            loadGitStatusSummary = LoadGitStatusSummary(JGitWorkspaceRepository())
+            )
         )
 
         listOf(
@@ -93,8 +90,7 @@ class SaveNoteTest {
                 FakeNoteRegistryRepository.withInboxNotes(
                     NoteSummary(noteId, "Plan", "", isInbox = false)
                 )
-            ),
-            loadGitStatusSummary = LoadGitStatusSummary(JGitWorkspaceRepository())
+            )
         )
 
         val result = useCase(config, filesDir, noteId, "# Plan")
@@ -110,8 +106,7 @@ class SaveNoteTest {
         gitWorkspace(filesDir)
         val useCase = SaveNote(
             writeRepository = FakeNoteWriteRepository(),
-            registryCache = NoteRegistryCache(FakeNoteRegistryRepository()),
-            loadGitStatusSummary = LoadGitStatusSummary(JGitWorkspaceRepository())
+            registryCache = NoteRegistryCache(FakeNoteRegistryRepository())
         )
 
         val result = useCase(config, filesDir, NoteId("Inbox/Missing.md"), "# Missing")
@@ -138,38 +133,13 @@ class SaveNoteTest {
 
         val useCase = SaveNote(
             writeRepository = FileNoteWriteRepository(JGitWorkspaceRepository()),
-            registryCache = cache,
-            loadGitStatusSummary = LoadGitStatusSummary(JGitWorkspaceRepository())
+            registryCache = cache
         )
 
         useCase(config, filesDir, noteId, "# First\n\nSaved")
 
         assertEquals(2, registry.refreshCount)
         assertTrue(registry.lastPreviousRegistry != null)
-    }
-
-    @Test
-    fun saveRefreshesGitStatus() = runTest {
-        val filesDir = temp.newFolder("files")
-        val workspaceDir = gitWorkspace(filesDir)
-        File(workspaceDir, "Inbox").mkdirs()
-        File(workspaceDir, "Inbox/First.md").writeText("# First")
-
-        val gitRepository = JGitWorkspaceRepository()
-        val useCase = SaveNote(
-            writeRepository = FileNoteWriteRepository(gitRepository),
-            registryCache = NoteRegistryCache(FileNoteRegistryRepository()),
-            loadGitStatusSummary = LoadGitStatusSummary(gitRepository)
-        )
-
-        val result = useCase(
-            config,
-            filesDir,
-            NoteId("Inbox/First.md"),
-            "# First\n\nUpdated"
-        ).getOrThrow()
-
-        assertEquals(GitStatusSummary.State.Dirty, result.gitStatus.state)
     }
 
     private fun gitWorkspace(filesDir: File): File {

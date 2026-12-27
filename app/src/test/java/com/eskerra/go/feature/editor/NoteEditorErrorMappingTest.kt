@@ -70,8 +70,7 @@ class NoteEditorErrorMappingTest {
             loadEditableNote = LoadEditableNote(NoteRegistryCache(loadRegistry), content),
             saveNote = SaveNote(
                 writeRepository = FakeNoteWriteRepository(),
-                registryCache = NoteRegistryCache(saveRegistry),
-                loadGitStatusSummary = loadGitStatusSummary()
+                registryCache = NoteRegistryCache(saveRegistry)
             ),
             loadGitStatusSummary = loadGitStatusSummary()
         )
@@ -104,8 +103,7 @@ class NoteEditorErrorMappingTest {
             loadEditableNote = LoadEditableNote(NoteRegistryCache(loadRegistry), content),
             saveNote = SaveNote(
                 writeRepository = FakeNoteWriteRepository(),
-                registryCache = NoteRegistryCache(saveRegistry),
-                loadGitStatusSummary = loadGitStatusSummary()
+                registryCache = NoteRegistryCache(saveRegistry)
             ),
             loadGitStatusSummary = loadGitStatusSummary()
         )

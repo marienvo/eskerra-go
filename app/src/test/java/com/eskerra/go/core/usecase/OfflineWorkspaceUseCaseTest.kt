@@ -56,11 +56,10 @@ class OfflineWorkspaceUseCaseTest {
         val registryCache = NoteRegistryCache(FileNoteRegistryRepository())
         val contentRepository = FileNoteContentRepository()
         val writeRepository = FileNoteWriteRepository(gitRepository)
-        val loadGitStatusSummary = LoadGitStatusSummary(gitRepository)
 
         val inbox = LoadInboxSummaries(registryCache)
         val read = LoadNoteForReading(registryCache, contentRepository)
-        val save = SaveNote(writeRepository, registryCache, loadGitStatusSummary)
+        val save = SaveNote(writeRepository, registryCache)
 
         val noteId = NoteId("Inbox/Offline.md")
         assertTrue(inbox(config, filesDir).isSuccess)

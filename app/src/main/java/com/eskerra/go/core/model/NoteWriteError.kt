@@ -50,7 +50,7 @@ sealed interface CreateNoteError {
 class CreateNoteException(val error: CreateNoteError) : Exception(error.toString())
 
 /** Outcome of a successful note save. */
-data class SaveNoteResult(val note: EditableNote, val gitStatus: GitStatusSummary)
+data class SaveNoteResult(val note: EditableNote)
 
 /** Outcome of a successful inbox note creation. */
-data class CreateInboxNoteResult(val note: EditableNote, val gitStatus: GitStatusSummary)
+data class CreateInboxNoteResult(val note: EditableNote)

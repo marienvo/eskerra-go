@@ -4,8 +4,6 @@ import com.eskerra.go.core.model.NoteId
 import com.eskerra.go.core.model.NoteSummary
 import com.eskerra.go.core.model.WorkspaceConfig
 import com.eskerra.go.core.usecase.CreateInboxNote
-import com.eskerra.go.core.usecase.LoadGitStatusSummary
-import com.eskerra.go.data.git.JGitWorkspaceRepository
 import com.eskerra.go.data.notes.FakeNoteRegistryRepository
 import com.eskerra.go.data.notes.FakeNoteWriteRepository
 import com.eskerra.go.data.notes.NoteRegistryCache
@@ -67,8 +65,7 @@ class CreateInboxNoteViewModelTest {
         )
         val useCase = CreateInboxNote(
             writeRepository = FakeNoteWriteRepository(),
-            registryCache = NoteRegistryCache(registry),
-            loadGitStatusSummary = loadGitStatusSummary()
+            registryCache = NoteRegistryCache(registry)
         )
         val viewModel = CreateInboxNoteViewModel(
             config = config,
@@ -96,8 +93,7 @@ class CreateInboxNoteViewModelTest {
         val registry = FakeNoteRegistryRepository.failing()
         val useCase = CreateInboxNote(
             writeRepository = FakeNoteWriteRepository(),
-            registryCache = NoteRegistryCache(registry),
-            loadGitStatusSummary = loadGitStatusSummary()
+            registryCache = NoteRegistryCache(registry)
         )
         val viewModel = CreateInboxNoteViewModel(
             config = config,
@@ -116,8 +112,7 @@ class CreateInboxNoteViewModelTest {
     private fun createViewModel(): CreateInboxNoteViewModel {
         val useCase = CreateInboxNote(
             writeRepository = FakeNoteWriteRepository(),
-            registryCache = NoteRegistryCache(FakeNoteRegistryRepository.withInboxNotes()),
-            loadGitStatusSummary = loadGitStatusSummary()
+            registryCache = NoteRegistryCache(FakeNoteRegistryRepository.withInboxNotes())
         )
         return CreateInboxNoteViewModel(
             config = config,
@@ -125,7 +120,4 @@ class CreateInboxNoteViewModelTest {
             createInboxNote = useCase
         )
     }
-
-    private fun loadGitStatusSummary(): LoadGitStatusSummary =
-        LoadGitStatusSummary(JGitWorkspaceRepository(), Dispatchers.Main)
 }
