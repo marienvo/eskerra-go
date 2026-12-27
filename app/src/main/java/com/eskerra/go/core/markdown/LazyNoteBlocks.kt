@@ -42,7 +42,8 @@ object LazyNoteBlocks {
     data class Block(
         val segment: PreparedSegment,
         val sourceStartOffset: Int,
-        val sourceEndOffset: Int
+        val sourceEndOffset: Int,
+        val blankLineBefore: Boolean = false
     )
 
     fun split(prepared: PreparedMarkdown): List<PreparedSegment> =
@@ -54,55 +55,70 @@ object LazyNoteBlocks {
         for (segment in prepared.segments) {
             when (segment) {
                 is PreparedSegment.Markdown -> {
-                    splitMarkdownRun(segment.state, cursor, blocks)
+                    splitMarkdownRun(segment, cursor, blocks)
                     cursor += contentLength(segment.state)
                 }
 
                 is PreparedSegment.IndexCard -> {
                     val length = contentLength(segment.fallback)
-                    blocks += Block(segment, cursor, cursor + length)
+                    blocks += Block(segment, cursor, cursor + length, segment.blankLineBefore)
                     cursor += length
                 }
 
                 is PreparedSegment.Callout -> {
                     val length = segment.body?.let(::contentLength) ?: 0
-                    blocks += Block(segment, cursor, cursor + length)
+                    blocks += Block(segment, cursor, cursor + length, segment.blankLineBefore)
                     cursor += length
                 }
             }
         }
-        return blocks
+        // The title above the first block brings its own space.
+        return blocks.mapIndexed { index, block ->
+            if (index == 0) block.copy(blankLineBefore = false) else block
+        }
     }
 
-    private fun splitMarkdownRun(state: State, cursor: Int, into: MutableList<Block>) {
+    private fun splitMarkdownRun(
+        run: PreparedSegment.Markdown,
+        cursor: Int,
+        into: MutableList<Block>
+    ) {
+        val state = run.state
         val success = state as? State.Success
         val topLevel = success?.node?.children?.filter { isRenderableTopLevel(it.type) }
         if (success == null || topLevel.isNullOrEmpty()) {
-            into += Block(PreparedSegment.Markdown(state), cursor, cursor + contentLength(state))
+            into += Block(run, cursor, cursor + contentLength(state), run.blankLineBefore)
             return
         }
-        for (child in topLevel) {
+        topLevel.forEachIndexed { index, child ->
+            val gap = (index == 0 && run.blankLineBefore) ||
+                followsBlankLine(success.content, child.startOffset)
             val items = child.children.filter { it.type == MarkdownElementTypes.LIST_ITEM }
             if (child.type == MarkdownElementTypes.UNORDERED_LIST &&
                 items.size > LIST_ITEM_CHUNK_SIZE
             ) {
-                items.chunked(LIST_ITEM_CHUNK_SIZE).forEach { chunk ->
+                items.chunked(LIST_ITEM_CHUNK_SIZE).forEachIndexed { chunkIndex, chunk ->
                     val innerList = GroupedNode(MarkdownElementTypes.UNORDERED_LIST, chunk)
                     into += Block(
                         segment = PreparedSegment.Markdown(regroup(success, listOf(innerList))),
                         sourceStartOffset = cursor + chunk.first().startOffset,
-                        sourceEndOffset = cursor + chunk.last().endOffset
+                        sourceEndOffset = cursor + chunk.last().endOffset,
+                        blankLineBefore = gap && chunkIndex == 0
                     )
                 }
             } else {
                 into += Block(
                     segment = PreparedSegment.Markdown(regroup(success, listOf(child))),
                     sourceStartOffset = cursor + child.startOffset,
-                    sourceEndOffset = cursor + child.endOffset
+                    sourceEndOffset = cursor + child.endOffset,
+                    blankLineBefore = gap
                 )
             }
         }
     }
+
+    private fun followsBlankLine(content: String, offset: Int): Boolean =
+        content.substring(0, offset).takeLastWhile { it.isWhitespace() }.count { it == '\n' } >= 2
 
     private fun contentLength(state: State): Int = (state as? State.Success)?.content?.length ?: 0
 

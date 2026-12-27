@@ -11,6 +11,8 @@ itself — that lives in `core/usecase` + `data/notes`.
 
 - `NoteEditorScreen.kt` — composable screen; renders state, forwards edits and
   save via callbacks.
+- `NoteTextField.kt` — the borderless, screen-filling text field. It holds only
+  the cursor and selection, and keeps the cursor above the keyboard.
 - `NoteEditorUiState.kt` — sealed UI state (`Loading`, `Content`,
   `InvalidNoteId`, `NotFound`, `Error`) plus `CreateInboxUiState`.
 - `NoteEditorViewModel.kt` — owns the editor's `StateFlow` and `noteSavedEvents`

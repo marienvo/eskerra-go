@@ -12,7 +12,8 @@ object IndexNotes {
     sealed interface Part {
         data class Text(val markdown: String) : Part
 
-        data class Card(val inner: String, val line: String) : Part
+        data class Card(val inner: String, val line: String, val blankLineBefore: Boolean = false) :
+            Part
     }
 
     private val LAYOUT_LINE =
@@ -47,7 +48,8 @@ object IndexNotes {
                 text += line
             } else {
                 flush()
-                parts += Part.Card(inner, line)
+                val blankBefore = index > 0 && lines[index - 1].isBlank()
+                parts += Part.Card(inner, line, blankBefore)
             }
         }
         flush()
