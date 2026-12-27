@@ -103,14 +103,7 @@ internal fun NavGraphBuilder.noteReaderGraph(ctx: AppNavGraphContext) {
                 onRetry = noteReaderViewModel::retry,
                 onEdit = { ctx.navController.navigate(AppRoute.editor(noteId)) },
                 onOpenInternalNote = { targetId: NoteId ->
-                    ctx.noteOpenGate.openNoteWithWarmBudget(
-                        noteRouteScope,
-                        ctx.warmNote,
-                        ctx.currentConfig,
-                        ctx.filesDir,
-                        ctx.navController,
-                        targetId
-                    )
+                    ctx.noteOpener.open(noteRouteScope, targetId)
                 },
                 onOpenExternalUrl = { url: String ->
                     openExternalUrl(noteReaderContext, url)
@@ -156,14 +149,7 @@ internal fun NavGraphBuilder.noteReaderGraph(ctx: AppNavGraphContext) {
                 registry = registry,
                 onPickNote = { picked ->
                     ambiguousCandidates = null
-                    ctx.noteOpenGate.openNoteWithWarmBudget(
-                        noteRouteScope,
-                        ctx.warmNote,
-                        ctx.currentConfig,
-                        ctx.filesDir,
-                        ctx.navController,
-                        picked
-                    )
+                    ctx.noteOpener.open(noteRouteScope, picked)
                 },
                 onDismiss = { ambiguousCandidates = null }
             )

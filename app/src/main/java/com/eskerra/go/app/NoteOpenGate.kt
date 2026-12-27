@@ -1,11 +1,5 @@
 package com.eskerra.go.app
 
-import androidx.navigation.NavHostController
-import com.eskerra.go.core.model.NoteId
-import com.eskerra.go.core.model.WorkspaceConfig
-import com.eskerra.go.core.usecase.WarmNote
-import com.eskerra.go.data.perf.NoteNavTrace
-import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -30,40 +24,28 @@ internal class NoteOpenGate {
     private var pendingOpen: Job? = null
     private var latestRequestId = 0L
 
+    /** Drops a pending open in favour of a newer request, whose id this returns. */
+    fun supersede(): Long {
+        pendingOpen?.cancel()
+        return ++latestRequestId
+    }
+
+    fun isLatest(requestId: Long): Boolean = requestId == latestRequestId
+
     fun open(
         scope: CoroutineScope,
+        resolve: suspend () -> Unit = {},
         warm: suspend () -> Unit,
         onReadyToNavigate: (warmedInBudget: Boolean) -> Unit
     ) {
-        val requestId = ++latestRequestId
-        pendingOpen?.cancel()
+        val requestId = supersede()
         pendingOpen = scope.launch {
+            // Outside the budget: it decides where to go, so it may not be cut off.
+            resolve()
             val warmedInBudget = withTimeoutOrNull(NOTE_OPEN_WARM_BUDGET_MS) { warm() } != null
             if (requestId == latestRequestId) {
                 onReadyToNavigate(warmedInBudget)
             }
         }
-    }
-}
-
-internal fun NoteOpenGate.openNoteWithWarmBudget(
-    scope: CoroutineScope,
-    warmNote: WarmNote,
-    config: WorkspaceConfig,
-    filesDir: File,
-    navController: NavHostController,
-    noteId: NoteId
-) {
-    NoteNavTrace.log("tap.start", "noteId=${noteId.value}")
-    open(
-        scope = scope,
-        warm = { warmNote(config, filesDir, noteId) }
-    ) { warmedInBudget ->
-        NoteNavTrace.log(
-            "tap.warmed",
-            "noteId=${noteId.value} withinBudget=$warmedInBudget"
-        )
-        navController.navigate(AppRoute.note(noteId))
-        NoteNavTrace.log("tap.navigate", "noteId=${noteId.value}")
     }
 }

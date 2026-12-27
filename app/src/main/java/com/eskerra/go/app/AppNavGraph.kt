@@ -10,7 +10,6 @@ import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import androidx.navigation.navigation
-import com.eskerra.go.core.model.NoteId
 import com.eskerra.go.core.model.WorkspaceConfig
 import com.eskerra.go.core.repository.ActiveTodayHubStore
 import com.eskerra.go.core.usecase.ClearRemoteSyncSettings
@@ -37,7 +36,6 @@ import com.eskerra.go.core.usecase.SetDatedNoteReadStatus
 import com.eskerra.go.core.usecase.SyncBinaries
 import com.eskerra.go.core.usecase.TestRemoteConnection
 import com.eskerra.go.core.usecase.TouchVaultSearchPaths
-import com.eskerra.go.core.usecase.WarmNote
 import com.eskerra.go.data.notes.FileDraftStore
 import com.eskerra.go.data.notifications.SharedPreferencesDatedReminderSettingsRepository
 import com.eskerra.go.data.sync.SyncRuntimeProvider
@@ -69,7 +67,7 @@ internal data class AppNavGraphContext(
     val currentRoute: String?,
     val navController: NavHostController,
     val scope: CoroutineScope,
-    val noteOpenGate: NoteOpenGate,
+    val noteOpener: NoteOpener,
     val datedHeaderRetention: DatedNoteHeaderRetention,
     val appSyncViewModel: AppSyncViewModel,
     val syncState: SyncUiState,
@@ -81,7 +79,6 @@ internal data class AppNavGraphContext(
     val loadInboxSummaries: LoadInboxSummariesCached,
     val loadNoteForReading: LoadNoteForReading,
     val notePrefetchScheduler: NotePrefetchScheduler,
-    val warmNote: WarmNote,
     val deleteInboxNotes: DeleteInboxNotes,
     val inboxWrites: InboxWrites,
     val loadEditableNote: LoadEditableNote,
@@ -126,8 +123,7 @@ internal fun NavGraphBuilder.homeGraph(ctx: AppNavGraphContext) {
                 todayHubViewModel = ctx.todayHubViewModel,
                 todayHubState = ctx.todayHubUiState,
                 activeTodayHubStore = ctx.activeTodayHubStore,
-                warmNote = ctx.warmNote,
-                noteOpenGate = ctx.noteOpenGate,
+                noteOpener = ctx.noteOpener,
                 workspaceRoot = ctx.workspaceRoot,
                 currentRoute = ctx.currentRoute,
                 entry = entry,
@@ -154,12 +150,8 @@ internal fun NavGraphBuilder.sharedDestinations(ctx: AppNavGraphContext) {
         )
     ) { entry ->
         AppSearchRoute(
-            currentConfig = ctx.currentConfig,
-            filesDir = ctx.filesDir,
-            warmNote = ctx.warmNote,
-            noteOpenGate = ctx.noteOpenGate,
+            noteOpener = ctx.noteOpener,
             searchViewModel = ctx.searchViewModel,
-            navController = ctx.navController,
             entry = entry
         )
     }
@@ -265,8 +257,8 @@ internal fun NavGraphBuilder.sharedDestinations(ctx: AppNavGraphContext) {
         NotificationListScreen(
             noteIds = ctx.notificationOpenRequest.noteIds,
             onOpenNote = {
-                ctx.todayHubViewModel.onNotificationNote(NoteId(it))
-                ctx.navController.navigate(AppRoute.notificationNote(NoteId(it)))
+                ctx.noteOpener
+                    .openListed(ctx.scope, it, ctx.notificationOpenRequest.anchorFor(it))
             }
         )
     }

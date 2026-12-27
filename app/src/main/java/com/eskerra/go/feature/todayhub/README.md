@@ -13,6 +13,9 @@ every read goes through `LoadTodayHub` / `LoadTodayHubRow`.
   active-hub persistence.
 - `TodayHubUiState.kt` — `Loading` / `Empty` / `Error` / `Content`; `Empty`
   means "index ready, no `Today.md` anywhere", not "not loaded yet".
+- `WeekSelection.kt` — the picked week (it survives reloads) and the one-time `WeekReveal`.
+- `WeekRevealEffect.kt` / `HubItemPositions.kt` — scroll to and highlight an opened week line.
+  `HubItemPositions` mirrors the items of `todayHubItems`; change both together.
 - `HubMarkdown.kt` — a hub text parsed and cut into blocks, carried by the state.
 - `TodayHubScreen.kt` / `TodayHubPickerSheet.kt` — header, week nav bar and hub
   columns, as separate items of Home's `LazyColumn`; the picker shows only when `showHubPicker`.

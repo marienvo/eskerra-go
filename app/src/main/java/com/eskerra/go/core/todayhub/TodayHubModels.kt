@@ -32,3 +32,6 @@ data class TodayHubDatedLink(val folder: String, val noteId: NoteId, val isIncom
  * row uri used as the relative-link / image base directory when rendering each cell (§11.5).
  */
 data class TodayHubRow(val rowNoteId: NoteId, val weekStartStem: String, val columns: List<String>)
+
+/** A week of the noteflow [hubId], opened through its row file. */
+data class WeekRowTarget(val hubId: NoteId, val weekStartStem: String)

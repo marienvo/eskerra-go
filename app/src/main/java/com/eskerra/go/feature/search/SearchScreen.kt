@@ -25,7 +25,7 @@ import com.eskerra.go.ui.theme.EskerraChromeTokens
 fun SearchScreen(
     state: SearchUiState,
     query: String,
-    onOpenNote: (NoteId) -> Unit,
+    onOpenNote: (NoteId, String?) -> Unit,
     onRetryIndex: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -169,14 +169,16 @@ private fun SearchLoading() {
 private fun SearchResultsList(
     notes: List<VaultSearchNoteResult>,
     query: String,
-    onOpenNote: (NoteId) -> Unit
+    onOpenNote: (NoteId, String?) -> Unit
 ) {
     LazyColumn(modifier = Modifier.fillMaxSize()) {
         items(notes, key = { it.uri }) { note ->
             SearchResultRow(
                 note = note,
                 query = query,
-                onClick = { onOpenNote(NoteId(note.uri)) }
+                onClick = {
+                    onOpenNote(NoteId(note.uri), note.snippets.firstOrNull()?.text)
+                }
             )
             HorizontalDivider(color = EskerraChromeTokens.ListDivider)
         }

@@ -124,7 +124,6 @@ fun App(
     }
     val navController = rememberNavController()
     val scope = rememberCoroutineScope()
-    val noteOpenGate = remember { NoteOpenGate() }
     val datedHeaderRetention = remember { DatedNoteHeaderRetention() }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
@@ -169,6 +168,8 @@ fun App(
         )
     )
     val todayHubState by todayHubViewModel.uiState.collectAsState()
+    val noteOpener =
+        rememberNoteOpener(currentConfig, filesDir, warmNote, navController, todayHubViewModel)
     val workspaceHeader by todayHubViewModel.header.collectAsState()
     LaunchedEffect(todayHubState) { onTodayHubUiStateChanged(todayHubState) }
     AppTodayHubEffects(todayHubViewModel, launchSettled)
@@ -243,7 +244,7 @@ fun App(
             currentRoute = currentRoute,
             navController = navController,
             scope = scope,
-            noteOpenGate = noteOpenGate,
+            noteOpener = noteOpener,
             datedHeaderRetention = datedHeaderRetention,
             appSyncViewModel = appSyncViewModel,
             syncState = syncState,
@@ -255,7 +256,6 @@ fun App(
             loadInboxSummaries = loadInboxSummaries,
             loadNoteForReading = loadNoteForReading,
             notePrefetchScheduler = notePrefetchScheduler,
-            warmNote = warmNote,
             deleteInboxNotes = deleteInboxNotes,
             inboxWrites = inboxWrites,
             loadEditableNote = loadEditableNote,
@@ -312,11 +312,7 @@ fun App(
     }
 
     OtherRouteReadyEffect(currentRoute, onStartSurfaceReady)
-    NotificationOpenEffect(notificationOpen, launchSettled) { destination ->
-        notificationOpen.request.noteIds.singleOrNull()
-            ?.let { todayHubViewModel.onNotificationNote(NoteId(it)) }
-        navController.navigate(destination)
-    }
+    NotificationOpenEffect(notificationOpen, launchSettled, noteOpener::openNotification)
 
     AppHubPicker(
         visible = hubPickerVisible,
