@@ -1,29 +1,49 @@
 package com.eskerra.go.app
 
+import androidx.compose.ui.graphics.Color
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ShellTopScrimTest {
     @Test
-    fun topScrimTranslationPx_atZero_translatesFullyAboveTop() {
-        assertEquals(-100f, topScrimTranslationPx(revealedPx = 0f, fullPx = 100f))
+    fun topScrimBottomPx_growsWithTheScrollUpToTheFeather() {
+        fun bottom(scrolled: Float) = topScrimBottomPx(scrolled, restPx = 56f, featherPx = 24f)
+
+        assertEquals(56f, bottom(-20f))
+        assertEquals(56f, bottom(0f))
+        assertEquals(57f, bottom(1f))
+        assertEquals(80f, bottom(24f))
+        assertEquals(80f, bottom(Float.MAX_VALUE))
     }
 
     @Test
-    fun topScrimTranslationPx_halfway_translatesHalfway() {
-        assertEquals(-50f, topScrimTranslationPx(revealedPx = 50f, fullPx = 100f))
+    fun topScrim_atRest_endsBeforeTheContentStarts() {
+        val headerTopPadding = ShellChromeCenterFromStatusBar - ShellTopChromeHeight / 2
+        assertTrue(ShellTopScrimExtra <= headerTopPadding + ShellTopChromeHeight)
+        assertTrue(ShellTopScrimSolid < ShellTopScrimExtra)
     }
 
     @Test
-    fun topScrimTranslationPx_atOrBeyondFull_isOnScreen() {
-        assertEquals(0f, topScrimTranslationPx(revealedPx = 100f, fullPx = 100f))
-        assertEquals(0f, topScrimTranslationPx(revealedPx = 250f, fullPx = 100f))
+    fun topEdgeScrimStops_areSolidBehindTheTitleAndThenOnlyFade() {
+        val stops = topEdgeScrimStops(Color.Black, solidStop = 0.6f)
+
+        assertEquals(0f to 1f, stops[0].first to stops[0].second.alpha)
+        assertEquals(0.6f to 1f, stops[1].first to stops[1].second.alpha)
+        assertEquals(1f to 0f, stops.last().first to stops.last().second.alpha)
+        stops.toList().zipWithNext { upper, lower ->
+            assertTrue(upper.first < lower.first)
+            assertTrue(upper.second.alpha >= lower.second.alpha)
+        }
     }
 
     @Test
-    fun topScrimTranslationPx_negativeRevealedPx_clampsToZero() {
-        assertEquals(-100f, topScrimTranslationPx(revealedPx = -20f, fullPx = 100f))
+    fun topScrimAlpha_isSolidUnlessTheScreenHasItsOwnBarThere() {
+        assertEquals(1f, topScrimAlpha(0f, titleCovered = false, fadePx = 56f))
+        assertEquals(0f, topScrimAlpha(0f, titleCovered = true, fadePx = 56f))
+        assertEquals(0.5f, topScrimAlpha(28f, titleCovered = true, fadePx = 56f))
+        assertEquals(1f, topScrimAlpha(Float.MAX_VALUE, titleCovered = true, fadePx = 56f))
     }
 
     @Test
@@ -47,47 +67,43 @@ class ShellTopScrimTest {
     fun topScrim_isFullyInBeforeTheHeaderLeavesTheLayout() {
         // The status bar inset is part of both distances, so it cancels out.
         val headerTopPadding = ShellChromeCenterFromStatusBar - ShellTopChromeHeight / 2
-        assertTrue(ShellTopScrimExtra <= headerTopPadding + ShellTopChromeHeight)
+        val measurable = headerTopPadding + ShellTopChromeHeight
+        assertTrue(ShellTopScrimFeather <= measurable)
+        assertTrue(ShellTopChromeHeight <= measurable)
     }
 
     @Test
-    fun controller_withNoProviders_isHidden() {
-        assertEquals(0f, ShellTopScrimController().revealedPx(fullPx = 100f))
-    }
-
-    @Test
-    fun controller_withOneProvider_reportsItsValueClamped() {
-        val controller = ShellTopScrimController()
-        val key = Any()
-
-        controller.register(key) { 30f }
-        assertEquals(30f, controller.revealedPx(fullPx = 100f))
-
-        controller.register(key) { 250f }
-        assertEquals(100f, controller.revealedPx(fullPx = 100f))
+    fun controller_withNoProviders_hasNoScroll() {
+        assertNull(ShellTopScrimController().scrolledPx())
     }
 
     @Test
     fun controller_latestProviderDecides_untilItIsCleared() {
         val controller = ShellTopScrimController()
+        val first = Any()
         val arriving = Any()
 
-        controller.register(Any()) { 20f }
+        controller.register(first) { 20f }
         controller.register(arriving) { 80f }
-        assertEquals(80f, controller.revealedPx(fullPx = 100f))
+        assertEquals(80f, controller.scrolledPx())
 
         controller.clear(arriving)
-        assertEquals(20f, controller.revealedPx(fullPx = 100f))
+        assertEquals(20f, controller.scrolledPx())
+
+        controller.clear(first)
+        assertNull(controller.scrolledPx())
     }
 
     @Test
-    fun controller_afterLastClear_isHidden() {
+    fun controller_registeringAgain_replacesTheProvider() {
         val controller = ShellTopScrimController()
         val key = Any()
 
-        controller.register(key) { 60f }
-        controller.clear(key)
+        controller.register(key) { 30f }
+        controller.register(key) { 40f }
+        assertEquals(40f, controller.scrolledPx())
 
-        assertEquals(0f, controller.revealedPx(fullPx = 100f))
+        controller.clear(key)
+        assertNull(controller.scrolledPx())
     }
 }
