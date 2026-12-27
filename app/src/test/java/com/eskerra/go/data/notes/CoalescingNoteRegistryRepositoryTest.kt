@@ -2,15 +2,22 @@ package com.eskerra.go.data.notes
 
 import com.eskerra.go.core.model.NoteRegistry
 import com.eskerra.go.core.model.WorkspaceConfig
+import com.eskerra.go.core.repository.NoteRegistryRepository
 import com.eskerra.go.data.workspace.WorkspacePaths
 import java.io.File
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -136,5 +143,59 @@ class CoalescingNoteRegistryRepositoryTest {
         owner.cancel()
         assertTrue(waiter.await().isSuccess)
         assertEquals(1, delegate.refreshCount)
+    }
+
+    /**
+     * On `Dispatchers.Main.immediate` completing the scan resumes a waiter inside that very call.
+     * The waiter must not find the finished scan again, or it rejoins it forever and freezes the UI.
+     */
+    @Test(timeout = 10_000)
+    fun refresh_lateWaiterResumedInlineByTheOwnerFinishes() {
+        val filesDir = temp.newFolder("files")
+        val delegate = object : NoteRegistryRepository {
+            val scans = AtomicInteger()
+
+            override suspend fun refresh(
+                config: WorkspaceConfig,
+                filesDir: File,
+                previousRegistry: NoteRegistry?
+            ): Result<NoteRegistry> = withContext(Dispatchers.IO) {
+                scans.incrementAndGet()
+                delay(150)
+                Result.success(NoteRegistry.fromNotes(emptyList()))
+            }
+        }
+        val repository = CoalescingNoteRegistryRepository(delegate)
+
+        ImmediateDispatcher().use { main ->
+            runBlocking {
+                val owner = async(main) { repository.refresh(config, filesDir) }
+                delay(80)
+                val waiter = async(main) { repository.refresh(config, filesDir) }
+
+                assertTrue(owner.await().isSuccess)
+                assertTrue(waiter.await().isSuccess)
+            }
+        }
+
+        assertEquals(2, delegate.scans.get())
+    }
+
+    /** Runs inline when already on its own thread, like `Dispatchers.Main.immediate`. */
+    private class ImmediateDispatcher :
+        CoroutineDispatcher(),
+        AutoCloseable {
+        private lateinit var thread: Thread
+        private val executor = Executors.newSingleThreadExecutor { task ->
+            Thread(task, "immediate-main").apply { isDaemon = true }.also { thread = it }
+        }.also { it.submit {}.get() }
+
+        override fun isDispatchNeeded(context: CoroutineContext) = Thread.currentThread() != thread
+
+        override fun dispatch(context: CoroutineContext, block: Runnable) = executor.execute(block)
+
+        override fun close() {
+            executor.shutdown()
+        }
     }
 }

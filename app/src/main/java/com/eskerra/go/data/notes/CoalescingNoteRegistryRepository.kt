@@ -90,10 +90,12 @@ class CoalescingNoteRegistryRepository(private val delegate: NoteRegistryReposit
                 throw e
             }
 
-            owned.complete(result)
+            // Unregister before completing: complete() can resume a waiter inline (on
+            // Main.immediate), and a waiter that still finds this scan rejoins it forever.
             synchronized(inFlight) {
                 if (inFlight[key] === scan) inFlight.remove(key)
             }
+            owned.complete(result)
 
             if (synchronized(inFlight) { pendingRescan.remove(key) == true }) {
                 continue
