@@ -84,7 +84,7 @@ class AppSyncViewModelPullRefreshTest {
                 snapshot = 1L,
                 completedAtEpochMs = System.currentTimeMillis()
             )
-            advanceTimeBy(AppSyncViewModel.SYNC_SPINNER_HOLD_MS + 50L)
+            advanceTimeBy(AppSyncViewModel.PULL_INDICATOR_HOLD_MS + 50L)
             advanceUntilIdle()
 
             assertFalse(viewModel.pullRefreshing.value)
@@ -115,14 +115,13 @@ class AppSyncViewModelPullRefreshTest {
             )
             testScheduler.runCurrent()
 
-            assertTrue(viewModel.syncSpinnerVisible.value)
             assertFalse(viewModel.pullRefreshing.value)
 
             syncStateRepo.markGenerationCompleted(
                 snapshot = 1L,
                 completedAtEpochMs = System.currentTimeMillis()
             )
-            advanceTimeBy(AppSyncViewModel.SYNC_SPINNER_HOLD_MS + 50L)
+            advanceTimeBy(AppSyncViewModel.PULL_INDICATOR_HOLD_MS + 50L)
             advanceUntilIdle()
 
             assertFalse(viewModel.pullRefreshing.value)

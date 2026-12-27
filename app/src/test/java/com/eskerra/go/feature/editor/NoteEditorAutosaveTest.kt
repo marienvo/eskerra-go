@@ -59,6 +59,19 @@ class NoteEditorAutosaveTest {
     }
 
     @Test
+    fun leaving_doesNotRewriteWhatWasTypedAndUndone() = runTest(dispatcher) {
+        val viewModel = opened()
+        val original = (viewModel.uiState.value as NoteEditorUiState.Content).draftMarkdown
+        viewModel.updateDraft("$original x")
+        viewModel.updateDraft(original)
+
+        viewModel.saveOnLeave()
+        advanceUntilIdle()
+
+        assertEquals(0, writes.writeCount)
+    }
+
+    @Test
     fun leaving_neverReplacesANewerVersion() = runTest(dispatcher) {
         val viewModel = opened()
         viewModel.updateDraft("First\n\nEdited")

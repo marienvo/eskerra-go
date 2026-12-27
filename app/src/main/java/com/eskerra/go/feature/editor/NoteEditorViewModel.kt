@@ -139,7 +139,7 @@ class NoteEditorViewModel(
         _uiState.value = current.copy(isSaving = true)
         viewModelScope.launch {
             val markdown = draftMarkdownToPersisted(current.draftMarkdown, current.note.isInbox)
-            if (!drafts.keep(current) || markdown.isBlank()) {
+            if (!drafts.keep(current) || current.draftMarkdown.isBlank()) {
                 _uiState.value = current
                 return@launch
             }

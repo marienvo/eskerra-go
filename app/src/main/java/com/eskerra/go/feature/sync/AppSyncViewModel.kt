@@ -50,18 +50,13 @@ class AppSyncViewModel(
     private val completionChannel = Channel<WorkspaceConfig>(Channel.CONFLATED)
     val syncCompletions: Flow<WorkspaceConfig> = completionChannel.receiveAsFlow()
 
-    /** Shell-only spinner intent. */
-    private val syncSpinnerRequested = MutableStateFlow(false)
-
-    /** Held true for [SYNC_SPINNER_HOLD_MS] after requested work ends to avoid a shell flash. */
-    private val _syncSpinnerVisible = MutableStateFlow(false)
-    val syncSpinnerVisible: StateFlow<Boolean> = _syncSpinnerVisible.asStateFlow()
+    /** Whether a sync is in flight; only the pull-to-refresh indicator follows it. */
+    private val syncBusy = MutableStateFlow(false)
 
     /**
      * True only while a manual pull-to-refresh is the reason a sync is in flight, so the home
-     * screen's pull indicator never appears for boot/foreground/write-triggered auto syncs (those
-     * show only the hamburger badge spinner). Cleared on the same falling edge as
-     * [syncSpinnerVisible], so it never outlives the sync it was requested for.
+     * screen's pull indicator never appears for boot/foreground/write-triggered auto syncs. Cleared
+     * when the sync ends, after being held long enough not to flash.
      */
     private val _pullRefreshing = MutableStateFlow(false)
     val pullRefreshing: StateFlow<Boolean> = _pullRefreshing.asStateFlow()
@@ -74,14 +69,9 @@ class AppSyncViewModel(
 
     init {
         viewModelScope.launch {
-            syncSpinnerRequested
-                .holdTrueAtLeast(SYNC_SPINNER_HOLD_MS)
-                .collect { visible ->
-                    _syncSpinnerVisible.value = visible
-                    if (!visible) {
-                        _pullRefreshing.value = false
-                    }
-                }
+            syncBusy
+                .holdTrueAtLeast(PULL_INDICATOR_HOLD_MS)
+                .collect { busy -> if (!busy) _pullRefreshing.value = false }
         }
     }
 
@@ -107,7 +97,7 @@ class AppSyncViewModel(
 
         when (val status = record.status) {
             is DurableSyncStatus.Running -> {
-                syncSpinnerRequested.value = true
+                syncBusy.value = true
                 val currentSummary = currentOrLoadedSummary()
                 val step = SyncProgressStep.entries.find { it.name == status.step }
                     ?: SyncProgressStep.ValidatingWorkspace
@@ -119,10 +109,10 @@ class AppSyncViewModel(
 
             is DurableSyncStatus.Pending -> if (record.pushDueAtEpochMs > clock()) {
                 // Bundling saves: nothing is running yet.
-                syncSpinnerRequested.value = false
+                syncBusy.value = false
                 emitReadyStateNow(loadSyncStatus(config).also { lastStatusSummary = it })
             } else {
-                syncSpinnerRequested.value = true
+                syncBusy.value = true
                 val currentSummary = currentOrLoadedSummary()
                 if (_uiState.value !is SyncUiState.Syncing) {
                     _uiState.value = SyncUiState.Syncing(
@@ -133,7 +123,7 @@ class AppSyncViewModel(
             }
 
             is DurableSyncStatus.Synced -> {
-                syncSpinnerRequested.value = false
+                syncBusy.value = false
                 val freshSummary = loadSyncStatus(config).also {
                     lastStatusSummary = it
                 }
@@ -152,7 +142,7 @@ class AppSyncViewModel(
             }
 
             is DurableSyncStatus.Retrying -> {
-                syncSpinnerRequested.value = false
+                syncBusy.value = false
                 val currentSummary = currentOrLoadedSummary()
                 _uiState.value = SyncUiState.Error(
                     status = currentSummary,
@@ -165,7 +155,7 @@ class AppSyncViewModel(
             }
 
             is DurableSyncStatus.Blocked -> {
-                syncSpinnerRequested.value = false
+                syncBusy.value = false
                 val currentSummary = currentOrLoadedSummary()
                 _uiState.value = SyncUiState.Error(
                     status = currentSummary,
@@ -339,7 +329,7 @@ class AppSyncViewModel(
 
     companion object {
         const val DEFAULT_REFRESH_DEBOUNCE_MS = 30_000L
-        const val SYNC_SPINNER_HOLD_MS = 450L
+        const val PULL_INDICATOR_HOLD_MS = 450L
 
         fun factory(
             config: WorkspaceConfig,

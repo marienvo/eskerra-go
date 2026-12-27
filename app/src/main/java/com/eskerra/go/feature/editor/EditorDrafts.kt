@@ -33,7 +33,9 @@ internal class EditorDrafts(private val store: DraftStore?, noteId: NoteId) {
      * and they were typed over the version that is open.
      */
     suspend fun keep(content: NoteEditorUiState.Content): Boolean {
-        if (!content.isDirty) {
+        // Text typed and undone is no change: saving it would only reformat the note.
+        val opened = persistedMarkdownToDraft(content.note.markdown, content.note.isInbox)
+        if (!content.isDirty || content.draftMarkdown == opened) {
             clear()
             return false
         }
