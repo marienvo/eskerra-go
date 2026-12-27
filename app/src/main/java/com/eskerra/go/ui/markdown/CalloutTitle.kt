@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.eskerra.go.core.markdown.CalloutHeader
 import com.eskerra.go.core.markdown.EskerraFlavourDescriptor
+import com.eskerra.go.ui.selection.asSelectionBlock
 import com.mikepenz.markdown.annotator.DefaultAnnotatorSettings
 import com.mikepenz.markdown.annotator.buildMarkdownAnnotatedString
 import com.mikepenz.markdown.model.MarkdownAnnotator
@@ -62,7 +63,7 @@ internal fun CalloutTitle(
             tint = accent,
             modifier = Modifier.size(18.dp)
         )
-        Text(text = text, color = accent, fontWeight = FontWeight.SemiBold)
+        Text(text = text.asSelectionBlock(), color = accent, fontWeight = FontWeight.SemiBold)
     }
 }
 

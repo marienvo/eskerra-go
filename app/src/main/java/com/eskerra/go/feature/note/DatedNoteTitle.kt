@@ -4,6 +4,7 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -33,13 +34,15 @@ internal fun DatedNoteTitle(
             modifier = Modifier.weight(1f)
         )
         val actionLabel = if (isRead) "Mark as unread" else "Mark as read"
-        IconButton(
-            onClick = onToggleReadStatus,
-            enabled = !isLoading,
-            modifier = Modifier.semantics { contentDescription = actionLabel }
-        ) {
-            Crossfade(targetState = isRead, label = "readStatusIcon") { read ->
-                Text(text = if (read) "✅" else "⬜️", fontSize = 20.sp)
+        DisableSelection {
+            IconButton(
+                onClick = onToggleReadStatus,
+                enabled = !isLoading,
+                modifier = Modifier.semantics { contentDescription = actionLabel }
+            ) {
+                Crossfade(targetState = isRead, label = "readStatusIcon") { read ->
+                    Text(text = if (read) "✅" else "⬜️", fontSize = 20.sp)
+                }
             }
         }
     }

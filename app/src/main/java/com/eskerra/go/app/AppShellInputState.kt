@@ -27,7 +27,8 @@ data class ShellInputPresentation(
 
 internal data class AppShellInputState(
     val presentation: ShellInputPresentation,
-    val searchViewModel: SearchViewModel
+    val searchViewModel: SearchViewModel,
+    val onTextSelected: (String) -> Unit
 )
 
 @Composable
@@ -74,7 +75,7 @@ internal fun rememberAppShellInputState(
             ) { launchSingleTop = true }
         }
     )
-    return AppShellInputState(presentation, searchViewModel)
+    return AppShellInputState(presentation, searchViewModel, newNoteInputState.onTextSelected)
 }
 
 internal fun buildShellInputPresentation(

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -44,6 +45,7 @@ import com.eskerra.go.ui.markdown.VaultMarkdownAnnotator
 import com.eskerra.go.ui.markdown.VaultMarkdownSegmentContent
 import com.eskerra.go.ui.markdown.vaultMarkdownComponents
 import com.eskerra.go.ui.markdown.vaultMarkdownTypography
+import com.eskerra.go.ui.selection.NoteSelectionContainer
 import com.mikepenz.markdown.m3.markdownColor
 import java.io.File
 import kotlinx.coroutines.flow.debounce
@@ -208,84 +210,93 @@ private fun NoteReaderContent(
     val components = vaultMarkdownComponents(workspaceRoot, sourceNoteId)
     val blankLine = blankLineGap()
 
-    LazyColumn(
-        state = listState,
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            top = headerTopPadding,
-            bottom = chrome.bottom,
-            start = 32.dp,
-            end = 32.dp
-        )
-    ) {
-        item(key = "workspace-header") { WorkspaceHeaderBar() }
-        item(key = "title") {
-            if (datedHeader != null) {
-                Box(Modifier.padding(top = 8.dp)) {
-                    DatedFolderLinks(datedHeader.links, datedHeader.current, onOpenInternalNote)
+    NoteSelectionContainer {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                top = headerTopPadding,
+                bottom = chrome.bottom,
+                start = 32.dp,
+                end = 32.dp
+            )
+        ) {
+            item(key = "workspace-header") { DisableSelection { WorkspaceHeaderBar() } }
+            item(key = "title") {
+                if (datedHeader != null) {
+                    DisableSelection { DatedNoteNavigation(datedHeader, onOpenInternalNote) }
                 }
-                DateNavigationBar(
-                    label = datedHeader.dateLabel,
-                    canGoPrev = datedHeader.previous != null,
-                    canGoNext = datedHeader.next != null,
-                    previousDescription = "Previous note",
-                    nextDescription = "Next note",
-                    onPrevious = { datedHeader.previous?.let(onOpenInternalNote) },
-                    onNext = { datedHeader.next?.let(onOpenInternalNote) }
-                )
-            }
-            if (datedHeader != null && DatedNoteReadStatus.hasTitle(markdown)) {
-                DatedNoteTitle(
-                    title = DatedNoteReadStatus.displayTitle(markdown) ?: title,
-                    isRead = DatedNoteReadStatus.isRead(markdown),
-                    isLoading = readStatusMutationInProgress,
-                    onToggleReadStatus = onToggleDatedReadStatus
-                )
-                if (readStatusMessage != null) {
+                if (datedHeader != null && DatedNoteReadStatus.hasTitle(markdown)) {
+                    DatedNoteTitle(
+                        title = DatedNoteReadStatus.displayTitle(markdown) ?: title,
+                        isRead = DatedNoteReadStatus.isRead(markdown),
+                        isLoading = readStatusMutationInProgress,
+                        onToggleReadStatus = onToggleDatedReadStatus
+                    )
+                    if (readStatusMessage != null) {
+                        Text(
+                            text = readStatusMessage,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                } else {
                     Text(
-                        text = readStatusMessage,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        text = title,
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(top = 10.dp, bottom = 4.dp)
                     )
                 }
-            } else {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(top = 10.dp, bottom = 4.dp)
-                )
             }
-        }
-        itemsIndexed(
-            items = blocks,
-            key = { index, block -> noteSegmentKey(index, block.segment) }
-        ) { _, block ->
-            Box(Modifier.padding(top = if (block.blankLineBefore) blankLine else 0.dp)) {
-                VaultMarkdownSegmentContent(
-                    segment = block.segment,
-                    colors = colors,
-                    typography = typography,
-                    annotator = annotator,
-                    components = components,
-                    modifier = Modifier.fillMaxWidth(),
-                    indexCard = { segment, line ->
-                        IndexCard(segment, registry, onOpenInternalNote, line)
+            itemsIndexed(
+                items = blocks,
+                key = { index, block -> noteSegmentKey(index, block.segment) }
+            ) { _, block ->
+                Box(Modifier.padding(top = if (block.blankLineBefore) blankLine else 0.dp)) {
+                    VaultMarkdownSegmentContent(
+                        segment = block.segment,
+                        colors = colors,
+                        typography = typography,
+                        annotator = annotator,
+                        components = components,
+                        modifier = Modifier.fillMaxWidth(),
+                        indexCard = { segment, line ->
+                            IndexCard(segment, registry, onOpenInternalNote, line)
+                        }
+                    )
+                }
+            }
+            if (canEdit) {
+                item(key = "edit") {
+                    DisableSelection {
+                        Button(
+                            onClick = onEdit,
+                            modifier = Modifier.padding(bottom = 12.dp)
+                        ) {
+                            Text("Edit")
+                        }
                     }
-                )
-            }
-        }
-        if (canEdit) {
-            item(key = "edit") {
-                Button(
-                    onClick = onEdit,
-                    modifier = Modifier.padding(bottom = 12.dp)
-                ) {
-                    Text("Edit")
                 }
             }
         }
     }
+}
+
+@Composable
+private fun DatedNoteNavigation(header: DatedNoteHeader, onOpenNote: (NoteId) -> Unit) {
+    Box(Modifier.padding(top = 8.dp)) {
+        DatedFolderLinks(header.links, header.current, onOpenNote)
+    }
+    DateNavigationBar(
+        label = header.dateLabel,
+        canGoPrev = header.previous != null,
+        canGoNext = header.next != null,
+        previousDescription = "Previous note",
+        nextDescription = "Next note",
+        onPrevious = { header.previous?.let(onOpenNote) },
+        onNext = { header.next?.let(onOpenNote) }
+    )
 }
 
 /** One edit-mode line, less the space the renderer already puts above every block. */

@@ -14,6 +14,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.eskerra.go.core.model.WorkspaceConfig
 import com.eskerra.go.core.repository.ActiveTodayHubStore
+import com.eskerra.go.core.share.SelectionDraft
+import com.eskerra.go.core.share.SharePrefill
 import com.eskerra.go.core.usecase.CreateInboxNote
 import com.eskerra.go.core.usecase.TouchVaultSearchPaths
 import com.eskerra.go.data.notes.FileDraftStore
@@ -32,7 +34,8 @@ internal data class ShellNewNoteInputState(
     val errorMessage: String?,
     val onDraftChange: (String) -> Unit,
     val onSave: () -> Unit,
-    val fieldSignal: ShellFieldSignal?
+    val fieldSignal: ShellFieldSignal?,
+    val onTextSelected: (String) -> Unit = {}
 )
 
 @Composable
@@ -110,6 +113,10 @@ internal fun rememberShellNewNoteInputState(
         }
     }
 
+    val onTextSelected: (String) -> Unit = remember(createInboxNoteViewModel) {
+        { text -> createInboxNoteViewModel.prefillFromSelection(text) }
+    }
+
     return ShellNewNoteInputState(
         visible = shouldShowNewNoteInput(currentRoute),
         draft = createInboxContent?.draft.orEmpty(),
@@ -118,7 +125,23 @@ internal fun rememberShellNewNoteInputState(
         errorMessage = createInboxContent?.errorMessage,
         onDraftChange = createInboxNoteViewModel::updateDraft,
         onSave = createInboxNoteViewModel::save,
-        fieldSignal = fieldSignal
+        fieldSignal = fieldSignal,
+        onTextSelected = onTextSelected
+    )
+}
+
+/** Share ids start at 1, so no late title upgrade of a share can match a selection. */
+private const val SELECTION_PREFILL_TOKEN = 0L
+
+private fun CreateInboxNoteViewModel.prefillFromSelection(selected: String) {
+    val draft = SelectionDraft.build(selected) ?: return
+    prefillFromShare(
+        SharePrefill(
+            token = SELECTION_PREFILL_TOKEN,
+            stage = SharePrefill.Stage.Immediate,
+            text = draft.text,
+            caretOffset = draft.caretOffset
+        )
     )
 }
 

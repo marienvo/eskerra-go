@@ -38,7 +38,7 @@ object BuildShareDraft {
         }
     }
 
-    private fun capBody(body: String): String = if (body.length <= MAX_SHARED_BODY_CHARS) {
+    internal fun capBody(body: String): String = if (body.length <= MAX_SHARED_BODY_CHARS) {
         body
     } else {
         body.take(MAX_SHARED_BODY_CHARS).trimEnd() + TRUNCATION_MARKER

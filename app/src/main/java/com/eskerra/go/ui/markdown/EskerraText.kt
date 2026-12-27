@@ -5,9 +5,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import com.eskerra.go.ui.selection.asSelectionBlock
 import com.mikepenz.markdown.annotator.annotatorSettings
 import com.mikepenz.markdown.annotator.buildMarkdownAnnotatedString
 import com.mikepenz.markdown.compose.elements.MarkdownText
+import org.intellij.markdown.MarkdownElementTypes
 import org.intellij.markdown.ast.ASTNode
 
 /** The library's text block with Eskerra's token pills applied to the finished string. */
@@ -28,8 +30,11 @@ internal fun EskerraText(
     }
     val codeStyles = setOf<SpanStyle>(settings.codeSpanStyle, VaultMarkdownTokens.NestedCodeStyle)
     MarkdownText(
-        decorator.decorate(built, content, node, codeStyles),
+        decorator.decorate(built, content, node, codeStyles).asSelectionBlock(node.isInListItem()),
         modifier = modifier,
         style = style
     )
 }
+
+private fun ASTNode.isInListItem(): Boolean =
+    generateSequence(this) { it.parent }.any { it.type == MarkdownElementTypes.LIST_ITEM }

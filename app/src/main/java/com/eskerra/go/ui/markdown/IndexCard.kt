@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -63,41 +64,43 @@ internal fun IndexCard(
     val imageUri = card?.imageSrc?.takeIf { segment.layout == IndexNotes.Layout.VISUAL }
     val label = segment.inner.substringAfter('|').trim()
 
-    Row(
-        modifier = Modifier
-            .padding(vertical = 4.dp)
-            .fillMaxWidth()
-            .height(CARD_HEIGHT)
-            .clip(RoundedCornerShape(12.dp))
-            .background(VaultMarkdownTokens.CodeBackground)
-            .clickable { onOpen(noteId) }
-    ) {
-        if (imageUri != null) {
-            AsyncImage(
-                model = imageUri,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.width(CARD_HEIGHT).fillMaxHeight()
-            )
-        }
-        Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+    DisableSelection {
+        Row(
+            modifier = Modifier
+                .padding(vertical = 4.dp)
+                .fillMaxWidth()
+                .height(CARD_HEIGHT)
+                .clip(RoundedCornerShape(12.dp))
+                .background(VaultMarkdownTokens.CodeBackground)
+                .clickable { onOpen(noteId) }
         ) {
-            Text(
-                text = card?.title ?: label,
-                style = MaterialTheme.typography.titleMedium,
-                color = VaultMarkdownTokens.InternalNote,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = card?.description.orEmpty(),
-                style = MaterialTheme.typography.bodySmall,
-                color = VaultMarkdownTokens.Muted,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
+            if (imageUri != null) {
+                AsyncImage(
+                    model = imageUri,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.width(CARD_HEIGHT).fillMaxHeight()
+                )
+            }
+            Column(
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = card?.title ?: label,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = VaultMarkdownTokens.InternalNote,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = card?.description.orEmpty(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = VaultMarkdownTokens.Muted,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }
