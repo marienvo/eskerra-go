@@ -62,6 +62,7 @@ import com.eskerra.go.feature.todayhub.LocalNoteWorkspaceHeader
 import com.eskerra.go.feature.todayhub.NoteWorkspaceHeader
 import com.eskerra.go.feature.todayhub.TodayHubUiState
 import com.eskerra.go.feature.todayhub.TodayHubViewModel
+import com.eskerra.go.ui.selection.LocalNewInboxNoteFromSelection
 import java.io.File
 
 /** Root composable. Owns the navigation graph and wires ViewModels to stateless feature screens. */
@@ -296,7 +297,8 @@ fun App(
             LocalNoteWorkspaceHeader provides NoteWorkspaceHeader(
                 header = workspaceHeader,
                 onSelectHub = onSelectHub
-            )
+            ),
+            LocalNewInboxNoteFromSelection provides shellInputState.onTextSelected
         ) {
             NavHost(
                 navController = navController,

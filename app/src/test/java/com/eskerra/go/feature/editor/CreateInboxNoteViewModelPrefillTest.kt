@@ -81,6 +81,17 @@ class CreateInboxNoteViewModelPrefillTest {
     }
 
     @Test
+    fun aSelectionGoesBelowTypedTextAndIsNotRewrittenByAShareTitle() = runTest {
+        val viewModel = createViewModel()
+        viewModel.updateDraft("Typed")
+
+        viewModel.prefillFromShare(immediate.copy(token = 0L, text = "Selected", caretOffset = 8))
+        viewModel.prefillFromShare(upgrade)
+
+        assertEquals("Typed\n\nSelected", draftOf(viewModel))
+    }
+
+    @Test
     fun immediatePrefillWithTitleEnablesSaving() = runTest {
         val viewModel = createViewModel()
 

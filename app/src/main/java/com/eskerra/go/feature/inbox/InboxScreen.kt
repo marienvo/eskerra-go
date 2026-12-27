@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -42,6 +43,7 @@ import com.eskerra.go.feature.todayhub.WorkspaceHeaderBar
 import com.eskerra.go.feature.todayhub.rememberHomeListState
 import com.eskerra.go.ui.DatedFolderLinks
 import com.eskerra.go.ui.DelayedProgressIndicator
+import com.eskerra.go.ui.selection.NoteSelectionContainer
 import java.time.LocalDate
 import kotlinx.coroutines.delay
 
@@ -131,142 +133,151 @@ fun InboxScreen(
             )
         }
     ) {
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                start = 16.dp,
-                top = headerTopPadding,
-                end = 16.dp,
-                bottom = chrome.bottom
-            )
-        ) {
-            if (!revealed) return@LazyColumn
-            item {
-                if (hasSelection) {
-                    InboxSelectionBar(
-                        selectedCount = selectedCount,
-                        isBusy = busy,
-                        canRemove = done.selected.isEmpty(),
-                        canMarkDone = selectedNoteIds.isEmpty(),
-                        onClearSelection = {
-                            onClearSelection()
-                            doneActions.onClear()
-                        },
-                        onDeleteSelected = onDeleteSelected,
-                        onSnoozeSelected = onSnoozeSelected,
-                        moveTargets = moveTargets,
-                        onMoveSelected = onMoveSelected,
-                        onMarkDone = {
-                            doneActions.onMarkDone(
-                                (state as? InboxUiState.Content)?.entries.orEmpty()
-                            )
-                        }
-                    )
-                } else {
-                    WorkspaceHeaderBar()
-                }
-            }
-
-            val datedLinks = (todayHubState as? TodayHubUiState.Content)?.datedLinks.orEmpty()
-            if (!hasSelection && datedLinks.isNotEmpty()) {
-                item {
-                    Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                        DatedFolderLinks(datedLinks, current = null, onOpen = onNoteClick)
+        NoteSelectionContainer {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    top = headerTopPadding,
+                    end = 16.dp,
+                    bottom = chrome.bottom
+                )
+            ) {
+                if (!revealed) return@LazyColumn
+                controlItem {
+                    if (hasSelection) {
+                        InboxSelectionBar(
+                            selectedCount = selectedCount,
+                            isBusy = busy,
+                            canRemove = done.selected.isEmpty(),
+                            canMarkDone = selectedNoteIds.isEmpty(),
+                            onClearSelection = {
+                                onClearSelection()
+                                doneActions.onClear()
+                            },
+                            onDeleteSelected = onDeleteSelected,
+                            onSnoozeSelected = onSnoozeSelected,
+                            moveTargets = moveTargets,
+                            onMoveSelected = onMoveSelected,
+                            onMarkDone = {
+                                doneActions.onMarkDone(
+                                    (state as? InboxUiState.Content)?.entries.orEmpty()
+                                )
+                            }
+                        )
+                    } else {
+                        WorkspaceHeaderBar()
                     }
                 }
-            }
 
-            (deleteError ?: done.error)?.let { message ->
-                item {
-                    Text(
-                        text = message,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 8.dp)
-                    )
-                }
-            }
-
-            when (state) {
-                InboxUiState.Loading -> {
-                    item {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 16.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            DelayedProgressIndicator()
+                val datedLinks = (todayHubState as? TodayHubUiState.Content)?.datedLinks.orEmpty()
+                if (!hasSelection && datedLinks.isNotEmpty()) {
+                    controlItem {
+                        Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                            DatedFolderLinks(datedLinks, current = null, onOpen = onNoteClick)
                         }
                     }
                 }
-                is InboxUiState.Error -> {
-                    item {
-                        Column(
+
+                (deleteError ?: done.error)?.let { message ->
+                    controlItem {
+                        Text(
+                            text = message,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 16.dp, horizontal = 16.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text(
-                                text = state.message,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Button(
-                                onClick = onRetry,
-                                modifier = Modifier.padding(top = 12.dp)
+                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                        )
+                    }
+                }
+
+                when (state) {
+                    InboxUiState.Loading -> {
+                        controlItem {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 16.dp),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Text("Retry")
+                                DelayedProgressIndicator()
                             }
                         }
                     }
-                }
-                InboxUiState.Empty -> {
-                    item {
-                        Text(
-                            text = "No inbox notes yet. Tap + to add one.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 4.dp, bottom = 12.dp, start = 16.dp, end = 16.dp)
-                        )
-                    }
-                }
-                is InboxUiState.Content -> {
-                    items(state.entries) { entry ->
-                        val id = entry.noteId
-                        InboxRow(
-                            entry = entry,
-                            isSelected = if (entry is InboxEntry.Note) {
-                                id in selectedNoteIds
-                            } else {
-                                entry.key in done.selected
-                            },
-                            enabled = !busy,
-                            onTileClick = {
-                                if (entry is InboxEntry.Note) {
-                                    onAvatarClick(id)
-                                } else {
-                                    doneActions.onToggle(entry.key)
+                    is InboxUiState.Error -> {
+                        controlItem {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 16.dp, horizontal = 16.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text(
+                                    text = state.message,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Button(
+                                    onClick = onRetry,
+                                    modifier = Modifier.padding(top = 12.dp)
+                                ) {
+                                    Text("Retry")
                                 }
-                            },
-                            onClick = { onEntryClick(entry) }
-                        )
+                            }
+                        }
+                    }
+                    InboxUiState.Empty -> {
+                        controlItem {
+                            Text(
+                                text = "No inbox notes yet. Tap + to add one.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 4.dp, bottom = 12.dp, start = 16.dp, end = 16.dp)
+                            )
+                        }
+                    }
+                    is InboxUiState.Content -> {
+                        controlItems(state.entries) { entry ->
+                            val id = entry.noteId
+                            InboxRow(
+                                entry = entry,
+                                isSelected = if (entry is InboxEntry.Note) {
+                                    id in selectedNoteIds
+                                } else {
+                                    entry.key in done.selected
+                                },
+                                enabled = !busy,
+                                onTileClick = {
+                                    if (entry is InboxEntry.Note) {
+                                        onAvatarClick(id)
+                                    } else {
+                                        doneActions.onToggle(entry.key)
+                                    }
+                                },
+                                onClick = { onEntryClick(entry) }
+                            )
+                        }
                     }
                 }
-            }
 
-            if (state !is InboxUiState.Loading || todayHubState is TodayHubUiState.Content) {
-                todayHubItems()
+                if (state !is InboxUiState.Loading || todayHubState is TodayHubUiState.Content) {
+                    todayHubItems()
+                }
             }
         }
     }
 }
+
+private fun LazyListScope.controlItem(content: @Composable () -> Unit) = item {
+    DisableSelection(content)
+}
+
+private fun <T> LazyListScope.controlItems(list: List<T>, content: @Composable (T) -> Unit) =
+    items(list) { DisableSelection { content(it) } }
 
 /**
  * On launch the inbox and the hub are read separately. Showing each as it arrives makes Home jump

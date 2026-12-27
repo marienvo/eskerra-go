@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -148,15 +149,17 @@ private fun LazyListScope.hubContentItems(
     markdownItems("intro", state.intro, renderers.intro)
     item(key = HUB_WEEK_KEY) {
         Column(Modifier.padding(horizontal = 16.dp)) {
-            DateNavigationBar(
-                previousDescription = "Previous week",
-                nextDescription = "Next week",
-                label = state.weekRangeLabel,
-                canGoPrev = state.canGoPrev,
-                canGoNext = state.canGoNext,
-                onPrevious = actions.onPreviousWeek,
-                onNext = actions.onNextWeek
-            )
+            DisableSelection {
+                DateNavigationBar(
+                    previousDescription = "Previous week",
+                    nextDescription = "Next week",
+                    label = state.weekRangeLabel,
+                    canGoPrev = state.canGoPrev,
+                    canGoNext = state.canGoNext,
+                    onPrevious = actions.onPreviousWeek,
+                    onNext = actions.onNextWeek
+                )
+            }
             if (state.rowLoading) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
@@ -170,11 +173,13 @@ private fun LazyListScope.hubContentItems(
     state.columnHeaders.forEachIndexed { index, header ->
         val body = state.columns.getOrNull(index) ?: HubMarkdown.EMPTY
         item(key = "hub-column-$index", contentType = "hub-column") {
-            HubColumnHeader(
-                header = header,
-                progressSegments = if (index == 0) state.progressSegments else emptyList(),
-                empty = body.source.isBlank()
-            )
+            DisableSelection {
+                HubColumnHeader(
+                    header = header,
+                    progressSegments = if (index == 0) state.progressSegments else emptyList(),
+                    empty = body.source.isBlank()
+                )
+            }
         }
         val name = columnTextName(state.selectedWeekStem, index)
         markdownItems(name, body, renderers.columns, highlight)

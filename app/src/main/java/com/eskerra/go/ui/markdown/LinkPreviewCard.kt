@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -45,54 +46,56 @@ internal fun LinkPreviewCard(url: String, repository: LinkPreviewRepository) {
     val uriHandler = LocalUriHandler.current
     val host = remember(url) { runCatching { URI(url).host }.getOrNull() ?: url }
 
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .padding(vertical = 4.dp)
-            .fillMaxWidth()
-            .height(96.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(VaultMarkdownTokens.CodeBackground)
-            // No app for the scheme is not worth a crash.
-            .clickable { runCatching { uriHandler.openUri(url) } }
-    ) {
-        val image = preview?.imageUrls?.getOrNull(imageIndex)
-        if (image != null) {
-            AsyncImage(
-                model = image,
-                contentDescription = null,
-                contentScale = ContentScale.Fit,
-                onError = { imageIndex++ },
-                modifier = Modifier.padding(start = 12.dp).size(64.dp)
-            )
-        }
-        Column(
-            modifier = Modifier.padding(horizontal = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
+    DisableSelection {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .padding(vertical = 4.dp)
+                .fillMaxWidth()
+                .height(96.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(VaultMarkdownTokens.CodeBackground)
+                // No app for the scheme is not worth a crash.
+                .clickable { runCatching { uriHandler.openUri(url) } }
         ) {
-            Text(
-                text = preview?.title ?: url,
-                style = MaterialTheme.typography.titleSmall,
-                color = VaultMarkdownTokens.ExternalSite,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            preview?.description?.let {
+            val image = preview?.imageUrls?.getOrNull(imageIndex)
+            if (image != null) {
+                AsyncImage(
+                    model = image,
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    onError = { imageIndex++ },
+                    modifier = Modifier.padding(start = 12.dp).size(64.dp)
+                )
+            }
+            Column(
+                modifier = Modifier.padding(horizontal = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
                 Text(
-                    text = it,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = VaultMarkdownTokens.Body,
-                    maxLines = 2,
+                    text = preview?.title ?: url,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = VaultMarkdownTokens.ExternalSite,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                preview?.description?.let {
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = VaultMarkdownTokens.Body,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Text(
+                    text = preview?.siteName ?: host,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = VaultMarkdownTokens.Muted,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            Text(
-                text = preview?.siteName ?: host,
-                style = MaterialTheme.typography.labelSmall,
-                color = VaultMarkdownTokens.Muted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
         }
     }
 }

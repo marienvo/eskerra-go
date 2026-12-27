@@ -43,6 +43,17 @@ Rules that follow from that:
 
 A completed inbox-note save releases the field's focus and lets the keyboard go — for every note, not only shared ones. A failed save keeps focus so the error can be fixed in place.
 
+## Selecting text → new inbox note
+
+Text in the note reader (title and body) and the Today Hub texts on Home (intro and week columns) is selectable by long-press. Controls are not: inbox rows, navigation, headers, index and link cards.
+
+The selection menu offers **New inbox note**, Copy and Select all. New inbox note puts the selection in the compose pill and **never saves by itself**; the clipboard is left as it was.
+
+- Line 1 of the selection is line 1 of the pill (h1 and filename). A line over 120 characters or a bare URL leaves line 1 empty, as for a share.
+- Typed text is never replaced: the selection is appended below it.
+- The text is what is on screen, not the Markdown source. List items are separate lines without bullets; other blocks are separated by a blank line.
+- Limit: the lists are lazy, so text scrolled far out of view is not part of the selection, and Select all covers only what is loaded.
+
 ## Inbox note scan rules
 
 When indexing markdown files for the Inbox list:

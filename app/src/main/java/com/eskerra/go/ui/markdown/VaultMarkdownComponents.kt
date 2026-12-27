@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -97,6 +98,8 @@ private fun TodaySectionDivider() {
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.Center
     ) {
-        Text(text = "•   •   •", color = VaultMarkdownTokens.PercentMuted)
+        DisableSelection {
+            Text(text = "•   •   •", color = VaultMarkdownTokens.PercentMuted)
+        }
     }
 }
