@@ -15,6 +15,23 @@ internal fun persistedMarkdownToDraft(markdown: String, isInbox: Boolean): Strin
 internal fun draftMarkdownToPersisted(draft: String, isInbox: Boolean): String =
     if (isInbox) InboxNoteDraft.toMarkdown(draft) else draft
 
+/** The editor showing [note] as it is on disk. */
+internal fun unchangedContent(note: EditableNote) = NoteEditorUiState.Content(
+    note = note,
+    draftMarkdown = persistedMarkdownToDraft(note.markdown, note.isInbox),
+    isDirty = false,
+    isSaving = false,
+    saveMessage = null,
+    errorMessage = null,
+    gitStatus = null
+)
+
+/** Whether leaving now would lose something. Text typed and undone does not count. */
+internal val NoteEditorUiState.Content.hasUnsavedText: Boolean
+    get() = note.canEdit &&
+        isDirty &&
+        draftMarkdown != persistedMarkdownToDraft(note.markdown, note.isInbox)
+
 /** The unsaved text of one note in the editor. */
 internal class EditorDrafts(private val store: DraftStore?, noteId: NoteId) {
 
@@ -34,8 +51,7 @@ internal class EditorDrafts(private val store: DraftStore?, noteId: NoteId) {
      */
     suspend fun keep(content: NoteEditorUiState.Content): Boolean {
         // Text typed and undone is no change: saving it would only reformat the note.
-        val opened = persistedMarkdownToDraft(content.note.markdown, content.note.isInbox)
-        if (!content.isDirty || content.draftMarkdown == opened) {
+        if (!content.hasUnsavedText) {
             clear()
             return false
         }

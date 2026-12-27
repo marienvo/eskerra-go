@@ -15,6 +15,7 @@ import com.eskerra.go.data.notes.FakeNoteWriteRepository
 import com.eskerra.go.data.notes.NoteRegistryCache
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -23,7 +24,9 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -98,6 +101,35 @@ class NoteEditorAutosaveTest {
         val state = viewModel.uiState.value as NoteEditorUiState.Content
         assertEquals("First\n\nTyped earlier", state.draftMarkdown)
         assertEquals(NoteEditorViewModel.OUTDATED_DRAFT_MESSAGE, state.errorMessage)
+    }
+
+    @Test
+    fun discarding_dropsTheTextAndTheDraft_withoutWriting() = runTest(dispatcher) {
+        drafts.stored["editor:Inbox/First.md"] = Draft("# Older", "First\n\nTyped earlier")
+        val viewModel = opened()
+
+        viewModel.discard()
+        advanceUntilIdle()
+        viewModel.saveOnLeave()
+        advanceUntilIdle()
+
+        assertEquals(0, writes.writeCount)
+        assertNull(drafts.stored["editor:Inbox/First.md"])
+        assertFalse((viewModel.uiState.value as NoteEditorUiState.Content).hasUnsavedText)
+        viewModel.discardedEvents.first()
+    }
+
+    @Test
+    fun onlyRealChanges_countAsUnsaved() = runTest(dispatcher) {
+        val viewModel = opened()
+        fun content() = viewModel.uiState.value as NoteEditorUiState.Content
+        val original = content().draftMarkdown
+
+        assertFalse(content().hasUnsavedText)
+        viewModel.updateDraft("$original x")
+        assertTrue(content().hasUnsavedText)
+        viewModel.updateDraft(original)
+        assertFalse(content().hasUnsavedText)
     }
 
     private fun TestScope.opened(): NoteEditorViewModel {

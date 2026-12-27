@@ -107,6 +107,10 @@ Boot's sync waits until launch has settled and one frame has been drawn, keeping
 off the startup path ([boot-optimization.md](boot-optimization.md)); the first `ON_START` of the
 process is boot's, so it does not sync twice.
 
+**Back in the editor.** With unsaved text, Back (button or system) asks "Save changes?": Save,
+Discard (drops the text and its draft) or Cancel. Without changes it leaves at once. Other ways out
+of the editor, such as the menu, do not ask.
+
 Delivery uses WorkManager, so it continues after the app is left.
 
 Vault sync auto-merges diverged histories with conflict sidecars.
