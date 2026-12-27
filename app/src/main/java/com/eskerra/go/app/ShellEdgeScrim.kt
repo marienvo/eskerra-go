@@ -27,29 +27,33 @@ import androidx.compose.ui.unit.dp
 /** How far the top scrim reaches below the status bar at rest: to where the content starts. */
 internal val ShellTopScrimExtra = ShellTopChromeHeight
 
+/** How much further it reaches once content is under it. Long, so that no edge shows. */
+internal val ShellTopScrimFeather = 64.dp
+
 /**
- * How much further its fade reaches once content is under it.
+ * How many px the scrim grows per scrolled px. Faster than the content moves, so the fade is
+ * already long when the first line reaches the title.
  *
  * [scrolledFromTopPx] can only measure while the workspace header is still laid out, which is until
- * it has scrolled past its own height plus the list's top padding. Keep this and
- * [ShellTopChromeHeight] within that distance, or the scrim jumps over its last part.
+ * it has scrolled past its own height plus the list's top padding. The scrim must be fully grown,
+ * and [ShellTopChromeHeight] scrolled, within that distance, or it jumps over its last part.
  */
-internal val ShellTopScrimFeather = 24.dp
+internal const val TOP_SCRIM_GROWTH = 2f
 
 /** Extra fade above the navigation bar inset for the bottom edge scrim. */
 internal val ShellBottomScrimExtra = 48.dp
 
 private const val SCRIM_MID_ALPHA = 0.6f
 
-/** How far below the floating buttons' center line the title's text ends. */
-private val TitleBelowCenter = 16.dp
+/**
+ * Where, below the status bar, the fade begins. That is above the title's center: a solid block
+ * down to the title's end would show as a bar as soon as content passes under it.
+ */
+internal val ShellTopScrimSolid = 16.dp
 
-/** Where, below the status bar, the solid part of the top scrim ends and its fade begins. */
-internal val ShellTopScrimSolid = ShellChromeCenterFromStatusBar + TitleBelowCenter
+private const val FADE_STEPS = 16
 
-private const val FADE_STEPS = 8
-
-/** Solid down to [solidStop], then a fade that starts and ends too gently to show an edge. */
+/** Solid down to [solidStop], then one long fade that starts and ends without an edge. */
 internal fun topEdgeScrimStops(background: Color, solidStop: Float): Array<Pair<Float, Color>> =
     Array(FADE_STEPS + 2) { index ->
         if (index == 0) {
@@ -68,11 +72,11 @@ internal fun bottomEdgeScrimColors(background: Color): List<Color> = listOf(
 )
 
 /**
- * Where the top scrim ends. Its solid part never moves; only the fade below it grows, 1:1 with the
- * scroll, so at rest nothing on the page is dimmed.
+ * Where the top scrim ends. At rest that is above the content, so nothing on the page is dimmed.
+ * Scrolling stretches the fade downwards.
  */
 internal fun topScrimBottomPx(scrolledPx: Float, restPx: Float, featherPx: Float): Float =
-    restPx + scrolledPx.coerceIn(0f, featherPx)
+    restPx + scrolledPx.coerceIn(0f, featherPx / TOP_SCRIM_GROWTH) * TOP_SCRIM_GROWTH
 
 /**
  * How far (px) this list is scrolled from its top, for [ShellTopScrimReveal]. Exact until the first

@@ -60,7 +60,7 @@ class ShellTopScrimScrollTest {
         val measured = compose.runOnIdle { checkNotNull(controller.scrolledPx()) }
         assertEquals(
             "bottom, $direction at $scrolled",
-            restPx + scrolled.toFloat().coerceAtMost(featherPx),
+            restPx + (scrolled * TOP_SCRIM_GROWTH).coerceAtMost(featherPx),
             topScrimBottomPx(measured, restPx, featherPx)
         )
     }

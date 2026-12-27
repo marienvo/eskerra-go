@@ -13,8 +13,8 @@ class ShellTopScrimTest {
 
         assertEquals(56f, bottom(-20f))
         assertEquals(56f, bottom(0f))
-        assertEquals(57f, bottom(1f))
-        assertEquals(80f, bottom(24f))
+        assertEquals(58f, bottom(1f))
+        assertEquals(80f, bottom(12f))
         assertEquals(80f, bottom(Float.MAX_VALUE))
     }
 
@@ -26,7 +26,17 @@ class ShellTopScrimTest {
     }
 
     @Test
-    fun topEdgeScrimStops_areSolidBehindTheTitleAndThenOnlyFade() {
+    fun topScrim_isDarkBehindTheTitleWhenFullyGrown_withoutBeingSolid() {
+        val bottom = ShellTopScrimExtra + ShellTopScrimFeather
+        val stops = topEdgeScrimStops(Color.Black, solidStop = ShellTopScrimSolid / bottom)
+        val titleCenter = ShellChromeCenterFromStatusBar / bottom
+
+        val alpha = stops.last { it.first <= titleCenter }.second.alpha
+        assertTrue("alpha $alpha", alpha in 0.9f..0.99f)
+    }
+
+    @Test
+    fun topEdgeScrimStops_areSolidAtTheTopAndThenOnlyFade() {
         val stops = topEdgeScrimStops(Color.Black, solidStop = 0.6f)
 
         assertEquals(0f to 1f, stops[0].first to stops[0].second.alpha)
@@ -60,7 +70,7 @@ class ShellTopScrimTest {
         // The status bar inset is part of both distances, so it cancels out.
         val headerTopPadding = ShellChromeCenterFromStatusBar - ShellTopChromeHeight / 2
         val measurable = headerTopPadding + ShellTopChromeHeight
-        assertTrue(ShellTopScrimFeather <= measurable)
+        assertTrue(ShellTopScrimFeather / TOP_SCRIM_GROWTH <= measurable)
         assertTrue(ShellTopChromeHeight <= measurable)
     }
 
