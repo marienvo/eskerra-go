@@ -26,11 +26,13 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 private const val DISABLED_ALPHA = 0.38f
+private const val INACTIVE_TAB_ALPHA = 0.6f
 
 private val BarPadding = 8.dp
 private val ItemMinHeight = 56.dp
@@ -75,7 +77,7 @@ internal fun ShellBottomBar(
 
 /**
  * An icon with its name under it; all of them are equally wide. [selected] is null for an action
- * and says for a tab whether it is the active one: then it has the accent color.
+ * and says for a tab whether it is the active one: that one is bright and bold, the others are dimmed.
  */
 @Composable
 internal fun RowScope.ShellBarItem(
@@ -92,10 +94,10 @@ internal fun RowScope.ShellBarItem(
     } else {
         Modifier.selectable(selected, enabled = enabled, role = Role.Tab, onClick = onClick)
     }
-    val color = when (selected) {
-        null -> colors.onSurface
-        true -> colors.primary
-        false -> colors.onSurfaceVariant
+    val color = if (selected == false) {
+        colors.onSurface.copy(alpha = INACTIVE_TAB_ALPHA)
+    } else {
+        colors.onSurface
     }
     Column(
         modifier = Modifier
@@ -115,6 +117,7 @@ internal fun RowScope.ShellBarItem(
             text = label,
             style = MaterialTheme.typography.labelMedium,
             color = color,
+            fontWeight = if (selected == true) FontWeight.Bold else null,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )

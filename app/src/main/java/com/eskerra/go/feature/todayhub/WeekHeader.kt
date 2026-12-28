@@ -33,14 +33,7 @@ internal fun WeekHeader(state: TodayHubUiState.Content, actions: TodayHubActions
     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).semantics(mergeDescendants = true) { heading() }) {
-                PageTitle(
-                    text = state.weekTitle,
-                    color = if (state.isCurrentWeek) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    }
-                )
+                PageTitle(text = state.weekTitle)
                 Text(
                     text = state.weekRangeLabel,
                     style = MaterialTheme.typography.bodyMedium,

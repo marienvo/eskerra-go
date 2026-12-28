@@ -17,7 +17,7 @@ Product behavior and boundaries for the native Android app. Non-obvious rules th
 ## Tab bar
 
 Every screen but the editor has a bar with the tabs. It has the color of the page, and content fades
-out above it. The active tab has the accent color, the others are muted. The keyboard closes over the bar.
+out above it. The active tab is bright, with a filled icon and a bold name; the others are dimmed. The keyboard closes over the bar.
 
 | Workspace | Tabs |
 | --- | --- |
@@ -34,8 +34,9 @@ out above it. The active tab has the accent color, the others are muted. The key
   At its bottom is the [search bar](#search-entry). The screens behind the tiles have a Back button.
 - **Recent** on a Board lists the notes opened last. See [boards.md](boards.md).
 - Every page names itself with the same title (`PageTitle`), at the same height: Inbox, Recent,
-  More and the pages below it, and the week on Home. Only another week than this one is not in the
-  accent color.
+  More and the pages below it, and the week on Home. Titles, the
+  active tab and the week's progress bars are neutral: the accent color is not for showing where
+  you are.
 - Tapping the tab of Home, the inbox or Recent while it is on display scrolls it to the top.
 - A note keeps the tab it was opened from. Search and the settings belong to More.
 - Below each tab there is only Home, so system Back from a tab leads there.
