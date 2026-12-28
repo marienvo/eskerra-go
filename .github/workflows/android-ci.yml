@@ -35,6 +35,9 @@ jobs:
       - name: Test release automation scripts
         run: ./scripts/release-version-automation.test.sh
 
+      - name: Test main health scripts
+        run: node --test scripts/*.test.mjs
+
       - name: Test generated brand icon assets
         run: python3 scripts/generate-brand-app-icons.test.py
 
@@ -58,3 +61,37 @@ jobs:
 
       - name: Assemble debug APK
         run: ./gradlew :app:assembleDebug
+
+  # A separate job: its result must not change whether `verify` says the code is sound.
+  main-health:
+    name: Publish main-health
+    needs: [verify]
+    # A fork's token cannot write statuses.
+    if: >-
+      !cancelled() &&
+      ((github.event_name == 'pull_request' &&
+        github.event.pull_request.head.repo.full_name == github.repository) ||
+        (github.event_name == 'push' && github.ref == 'refs/heads/main'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+      statuses: write
+      vulnerability-alerts: read
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Publish main-health
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          CI_OUTCOME: ${{ needs.verify.result }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          TARGET_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          MODE: ${{ github.event_name == 'pull_request' && '--pr' || '--main' }}
+        run: node scripts/main-health.mjs "$MODE"

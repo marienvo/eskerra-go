@@ -20,6 +20,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      vulnerability-alerts: read
     steps:
       - uses: actions/checkout@v6
         with:
@@ -46,6 +47,14 @@ jobs:
           echo "should_bump=true" >> "$GITHUB_OUTPUT"
           echo "source_pr=$source_pr" >> "$GITHUB_OUTPUT"
           echo "release_kind=$release_kind" >> "$GITHUB_OUTPUT"
+
+      # The nightly dependency check looks for this step name to retry held releases.
+      - name: Hold while a Dependabot alert blocks main
+        if: steps.source.outputs.should_bump == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: node scripts/dependency-alert-gate.mjs
 
       - name: Generate and validate release bump
         id: release
