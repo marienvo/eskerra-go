@@ -205,3 +205,17 @@ dependencies {
     debugImplementation(libs.androidx.ui.tooling)
     debugImplementation(libs.androidx.ui.test.manifest)
 }
+
+// AGP resolves its device test runner in the app project, so the plugin constraints in the root
+// build file do not reach it. These configurations are never packaged into the app.
+configurations
+    .matching { it.name.startsWith("_internal-unified-test-platform") }
+    .configureEach {
+        val configurationName = name
+        libs.bundles.tooling.boms.get().forEach {
+            project.dependencies.add(configurationName, project.dependencies.platform(it))
+        }
+        libs.bundles.tooling.constraints.get().forEach {
+            project.dependencies.constraints.add(configurationName, it)
+        }
+    }
