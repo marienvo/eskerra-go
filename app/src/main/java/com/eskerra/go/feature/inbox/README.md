@@ -3,7 +3,7 @@
 ## Purpose
 
 The inbox page: show the capture notes of the active Today Hub its unread dated
-notes, actions and due reminders (`core/inbox/ProjectInboxEntries.kt`), let the user select notes and delete them. Home shows their count and three of them. This slice owns the inbox screen and its
+notes, actions and due reminders (`core/inbox/ProjectInboxEntries.kt`), let the user select notes and delete them. The Inbox tab shows their count. This slice owns the inbox screen and its
 ViewModel; it does not own inbox scanning, note writing, or git sync.
 
 ## Key files
@@ -11,7 +11,6 @@ ViewModel; it does not own inbox scanning, note writing, or git sync.
 - `InboxScreen.kt` — composable screen; renders state, forwards selection and
   delete intents via callbacks.
 - `InboxRows.kt` — one row per `InboxEntry` kind.
-- `InboxPreviewItems.kt` — the count and the few rows on Home; `core/inbox/InboxPreview` picks them.
 - `InboxEmptyState.kt` — the page with nothing in it.
 - `InboxSelection.kt` — what is selected among the shown rows, and what may join it.
 - `InboxSelectionBar.kt` — the count on top and the labelled actions at the bottom: move, snooze

@@ -25,7 +25,7 @@ class LongNoteflowTest : NoteflowPerfTest() {
                         hub.selectHub(flow(name))
                     }
                     report(index, name, "switch", switch)
-                    val note = clickableWithText("Daily")
+                    val note = linkInTheNoteflow()
                     val open = recorder.record(MAX_MS, onUiThread = false, quietMs = QUIET_MS) {
                         check(note.performAction(AccessibilityNodeInfo.ACTION_CLICK))
                     }
@@ -51,17 +51,10 @@ class LongNoteflowTest : NoteflowPerfTest() {
                 .performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
             Thread.sleep(IDLE_MS)
         }
-        assertFalse("Home did not scroll", isOnScreen("Daily"))
+        assertFalse("Home did not scroll", isOnScreen("This week"))
         FrameRecorder(activity).use { recorder ->
             val before = recorder.capture()
-            val link = node("a link in the noteflow") {
-                // Compose exposes a link inside a text as a bare clickable child.
-                it.isClickable &&
-                    !it.isEditable &&
-                    it.childCount == 0 &&
-                    it.contentDescription == null &&
-                    it.text == null
-            }
+            val link = linkInTheNoteflow()
             check(link.performAction(AccessibilityNodeInfo.ACTION_CLICK))
             Thread.sleep(IDLE_MS)
             val away = recorder.changedPercent(before, recorder.capture())
@@ -74,7 +67,7 @@ class LongNoteflowTest : NoteflowPerfTest() {
 
         activity.runOnUiThread { hub.selectHub(flow("Bravo")) }
         Thread.sleep(IDLE_MS)
-        assertTrue("The other noteflow is not at its top", isOnScreen("Daily"))
+        assertTrue("The other noteflow is not at its top", isOnScreen("This week"))
     }
 
     private fun flow(name: String) = NoteId(SyntheticNoteflowVault.flowPath(name))

@@ -69,7 +69,7 @@ fun rememberHomeListState(state: TodayHubUiState): LazyListState {
 }
 
 /**
- * Home below the inbox (spec §11): week selector, and week columns, or an inline
+ * Home below its title (spec §11): week selector, and week columns, or an inline
  * loading/empty/error state when the hub isn't ready. The title above it belongs to the shell.
  *
  * Every block of text is an item of its own, so opening Home costs what is on screen and not what
@@ -88,7 +88,7 @@ fun LazyListScope.todayHubItems(
         TodayHubUiState.Empty -> item(key = "hub-status") {
             InlineStatusMessage(
                 spinner = false,
-                body = "Open search to browse notes in this vault."
+                body = "Search under More to browse notes in this vault."
             )
         }
         is TodayHubUiState.Error -> item(key = "hub-status") {

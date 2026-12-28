@@ -69,9 +69,7 @@ class CreateInboxNoteViewModelTest {
             registryCache = NoteRegistryCache(registry)
         )
         val viewModel = CreateInboxNoteViewModel(
-            config = config,
-            filesDir = temp.newFolder("files"),
-            createInboxNote = useCase
+            useCase.inActiveNoteflow(config, temp.newFolder("files"))
         )
         val collectJob = launch {
             viewModel.savedNoteEvents.collect { savedNoteIds += it }
@@ -96,9 +94,7 @@ class CreateInboxNoteViewModelTest {
             registryCache = NoteRegistryCache(FakeNoteRegistryRepository())
         )
         val viewModel = CreateInboxNoteViewModel(
-            config = config,
-            filesDir = temp.newFolder("files"),
-            createInboxNote = useCase
+            useCase.inActiveNoteflow(config, temp.newFolder("files"))
         )
         viewModel.updateDraft("My idea")
         viewModel.save()
@@ -115,9 +111,7 @@ class CreateInboxNoteViewModelTest {
             registryCache = NoteRegistryCache(FakeNoteRegistryRepository.withInboxNotes())
         )
         return CreateInboxNoteViewModel(
-            config = config,
-            filesDir = temp.newFolder("files"),
-            createInboxNote = useCase
+            useCase.inActiveNoteflow(config, temp.newFolder("files"))
         )
     }
 }

@@ -27,14 +27,13 @@ data class ShellInputPresentation(
     val errorMessage: String?,
     val fieldSignal: ShellFieldSignal?,
     val onFieldSignalHandled: () -> Unit,
-    /** False on a Board: only search is offered. */
-    val composeEnabled: Boolean = true
+    val notePlaceholder: String = INBOX_NOTE_PLACEHOLDER
 )
 
 internal data class AppShellInputState(
     val presentation: ShellInputPresentation,
     val searchViewModel: SearchViewModel,
-    val onTextSelected: ((String) -> Unit)?,
+    val onTextSelected: (String) -> Unit,
     val onMissingLinkTapped: (String) -> Unit
 )
 
@@ -111,7 +110,8 @@ internal fun buildShellInputPresentation(
         errorMessage = null,
         // Search never receives the draft's instructions: a share must never land in the query.
         fieldSignal = searchSignal,
-        onFieldSignalHandled = onSearchSignalHandled
+        onFieldSignalHandled = onSearchSignalHandled,
+        notePlaceholder = newNoteInputState.placeholder
     )
 } else {
     ShellInputPresentation(
@@ -124,6 +124,7 @@ internal fun buildShellInputPresentation(
         isSaving = newNoteInputState.isSaving,
         errorMessage = newNoteInputState.errorMessage,
         fieldSignal = newNoteInputState.fieldSignal,
-        onFieldSignalHandled = newNoteInputState.onFieldSignalHandled
+        onFieldSignalHandled = newNoteInputState.onFieldSignalHandled,
+        notePlaceholder = newNoteInputState.placeholder
     )
 }

@@ -13,7 +13,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.eskerra.go.app.ShellTopScrimReveal
+import com.eskerra.go.app.ShellEdgeScrimReveal
 import com.eskerra.go.app.shellScrollContentPadding
 import com.eskerra.go.core.model.R2Jurisdiction
 
@@ -46,7 +46,7 @@ fun SyncSettingsScreen(
     modifier: Modifier = Modifier
 ) {
     val scrollState = rememberScrollState()
-    ShellTopScrimReveal { scrollState.value.toFloat() }
+    ShellEdgeScrimReveal(scrollState)
     Column(
         modifier = modifier
             .fillMaxSize()

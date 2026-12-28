@@ -76,6 +76,7 @@ internal data class AppNavGraphContext(
     val datedHeaderRetention: DatedNoteHeaderRetention,
     val appSyncViewModel: AppSyncViewModel,
     val syncState: SyncUiState,
+    val syncIndicator: ShellSyncIndicatorState?,
     val homeSignals: HomeSignals,
     val activeWorkspace: ActiveWorkspace,
     val onBoardMissing: (BoardRef) -> Unit,
@@ -138,10 +139,25 @@ internal fun NavGraphBuilder.homeGraph(ctx: AppNavGraphContext) {
                 else -> AppInboxRoute(ctx, entry)
             }
         }
+        opaqueComposable(AppRoute.RECENT) { entry ->
+            val active = ctx.activeWorkspace
+            when {
+                active is ActiveWorkspace.Board -> AppRecentRoute(ctx, entry, active.ref)
+                active == ActiveWorkspace.Noteflow && ctx.currentRoute == AppRoute.RECENT ->
+                    LaunchedEffect(Unit) { ctx.navController.popBackStack() }
+            }
+        }
     }
 }
 
 internal fun NavGraphBuilder.sharedDestinations(ctx: AppNavGraphContext) {
+    opaqueComposable(AppRoute.MORE) {
+        AppMoreRoute(
+            syncIndicator = ctx.syncIndicator,
+            navigate = { ctx.navController.navigate(it) { launchSingleTop = true } }
+        )
+    }
+
     opaqueComposable(AppRoute.SEARCH) {
         AppSearchRoute(
             noteOpener = ctx.noteOpener,

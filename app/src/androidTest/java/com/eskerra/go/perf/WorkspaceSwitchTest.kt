@@ -6,8 +6,11 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.eskerra.go.MainActivity
 import com.eskerra.go.core.model.NoteId
+import com.eskerra.go.data.perf.ColdStartTrace
+import com.eskerra.go.data.todayhub.DataStoreActiveTodayHubStore
 import com.eskerra.go.feature.workspace.ActiveWorkspaceViewModel
 import java.io.File
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
@@ -72,6 +75,57 @@ class WorkspaceSwitchTest : NoteflowPerfTest() {
             "${SyntheticNoteflowVault.config.relativePath}/$HUB/Inbox/$HUB 0.md"
         )
         assertEquals("# $HUB inbox 0\n\nBody", note.readText())
+    }
+
+    @Test
+    fun aStartOnABoardEndsTheSplash() {
+        val store = DataStoreActiveTodayHubStore(app)
+        runBlocking { store.saveBoard(BOARD) }
+        val ready = ColdStartTrace::class.java.getDeclaredField("inputReadyMs")
+        ready.isAccessible = true
+        ready.setLong(ColdStartTrace, -1L)
+        check(!ColdStartTrace.isInputReady())
+        try {
+            withApp {
+                assertEquals(BOARD, titleOnScreen(BOARD))
+                assertEquals(true, ColdStartTrace.isInputReady())
+                tap("More")
+                assertEquals("Sync settings", titleOnScreen("Sync settings"))
+                tap("Home")
+                assertEquals("Idea", titleOnScreen("Idea"))
+            }
+        } finally {
+            runBlocking { store.saveBoard(null) }
+        }
+    }
+
+    /** Written on Recent, it is on the Board, on top of Recent, and not in an inbox. */
+    @Test
+    fun aNoteWrittenOnABoardStaysThere() = onHome {
+        switchTo(BOARD)
+        tap("Recent")
+        type("Fresh card")
+        tap("Save note")
+
+        assertEquals("Fresh card", titleOnScreen("Fresh card"))
+        val root = File(app.filesDir, SyntheticNoteflowVault.config.relativePath)
+        assertEquals("# Fresh card\n", File(root, "$BOARD/Fresh card.md").readText())
+
+        type("Half a thought")
+        switchTo("$HUB flow")
+        assertEquals(false, isOnScreen("Half a thought"))
+        switchTo(BOARD)
+        assertEquals("Half a thought", titleOnScreen("Half a thought"))
+        type("")
+    }
+
+    private fun type(text: String) {
+        val field = node("the pill") { it.isEditable }
+        val typed = Bundle().apply {
+            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
+        }
+        check(field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, typed))
+        Thread.sleep(IDLE_MS)
     }
 
     private fun onHome(block: (MainActivity) -> Unit) = withApp { activity ->

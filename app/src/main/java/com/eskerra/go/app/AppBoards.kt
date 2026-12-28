@@ -11,15 +11,21 @@ import androidx.compose.runtime.withFrameNanos
 import com.eskerra.go.core.board.BoardRef
 import com.eskerra.go.core.model.WorkspaceConfig
 import com.eskerra.go.core.repository.ActiveBoardStore
+import com.eskerra.go.core.repository.RecentNotesStore
+import com.eskerra.go.core.usecase.CreateBoardNote
 import com.eskerra.go.core.usecase.DiscoverBoards
 import com.eskerra.go.core.usecase.LoadBoard
+import com.eskerra.go.core.usecase.RecordOpenedNote
 import java.io.File
 
 /** The Board use cases; provided by the activity. */
 data class BoardUseCases(
     val discover: DiscoverBoards,
     val load: LoadBoard,
-    val activeStore: ActiveBoardStore
+    val activeStore: ActiveBoardStore,
+    val create: CreateBoardNote,
+    val recents: RecentNotesStore,
+    val recordOpened: RecordOpenedNote
 )
 
 val LocalBoardUseCases = staticCompositionLocalOf<BoardUseCases?> { null }

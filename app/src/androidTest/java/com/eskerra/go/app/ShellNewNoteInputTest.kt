@@ -5,10 +5,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
-import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
@@ -25,28 +25,27 @@ class ShellNewNoteInputTest {
     private var searchMode by mutableStateOf(false)
     private var query by mutableStateOf("")
     private var signal by mutableStateOf<ShellFieldSignal?>(null)
-    private var composeEnabled = true
 
     @Test
-    fun searchButtonFocusesTheFieldAndClosingReleasesIt() {
+    fun searchEntryFocusesTheFieldAndClosingLeavesIt() {
         showPill()
 
-        compose.onNodeWithContentDescription("Search").performClick()
+        compose.onNodeWithText(SEARCH_PLACEHOLDER).performClick()
 
         compose.onNode(hasSetTextAction()).assertIsFocused()
         compose.runOnIdle { assertEquals(null, signal) }
 
         compose.onNodeWithContentDescription("Close search").performClick()
 
-        compose.onNode(hasSetTextAction()).assertIsNotFocused()
-        compose.onNodeWithContentDescription("Save note").assertIsDisplayed()
+        compose.onNode(hasSetTextAction()).assertDoesNotExist()
+        compose.onNodeWithText(SEARCH_PLACEHOLDER).assertIsDisplayed()
     }
 
     @Test
     fun clearEmptiesTheTermAndKeepsFocus() {
         query = "meeting"
         showPill()
-        compose.onNodeWithContentDescription("Search").performClick()
+        compose.onNodeWithText(SEARCH_PLACEHOLDER).performClick()
 
         compose.onNodeWithContentDescription("Clear search").performClick()
 
@@ -55,29 +54,22 @@ class ShellNewNoteInputTest {
         compose.onNodeWithContentDescription("Clear search").assertDoesNotExist()
     }
 
-    @Test
-    fun withoutComposingOnlySearchIsOfferedAndItStillWorks() {
-        composeEnabled = false
-        showPill()
-        compose.onNode(hasSetTextAction()).assertDoesNotExist()
-
-        compose.onNodeWithContentDescription("Search").performClick()
-
-        compose.onNode(hasSetTextAction()).assertIsFocused()
-        compose.onNodeWithContentDescription("Close search").performClick()
-        compose.onNode(hasSetTextAction()).assertDoesNotExist()
-    }
-
+    /** As the shell does: the entry on More, the field on the search page. */
     private fun showPill() {
         compose.setContent {
+            if (!searchMode) {
+                ShellSearchEntry(
+                    onClick = {
+                        searchMode = true
+                        signal = ShellFieldSignal.FocusAndSelectAll(token = 1L)
+                    }
+                )
+                return@setContent
+            }
             ShellNewNoteInput(
-                composeEnabled = composeEnabled,
-                searchMode = searchMode,
-                onSearchModeChange = { enabled ->
-                    searchMode = enabled
-                    if (enabled) signal = ShellFieldSignal.FocusAndSelectAll(token = 1L)
-                },
-                value = if (searchMode) query else "",
+                searchMode = true,
+                onSearchModeChange = { searchMode = it },
+                value = query,
                 onValueChange = { query = it },
                 onSubmit = {},
                 submitEnabled = false,

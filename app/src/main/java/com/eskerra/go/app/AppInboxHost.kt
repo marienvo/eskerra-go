@@ -3,6 +3,7 @@ package com.eskerra.go.app
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -24,7 +25,7 @@ import kotlinx.coroutines.flow.map
 
 private const val SEEN_REFRESH_SIGNAL_KEY = "inboxRefreshSignalSeen"
 
-/** The inbox's state holders, shared by Home (which counts) and the inbox page (which lists). */
+/** The inbox's state holders, shared by Home, whose tab bar counts, and the inbox page. */
 internal class InboxHost(val inbox: InboxViewModel, val done: InboxDoneViewModel)
 
 /**
@@ -51,6 +52,7 @@ internal fun rememberInboxHost(ctx: AppNavGraphContext, entry: NavBackStackEntry
     )
     inbox.configureSnooze(ctx.inboxWrites.snooze)
     inbox.configureMove(ctx.inboxWrites.move)
+    SideEffect { ctx.homeSignals.inbox = inbox }
     val done: InboxDoneViewModel = viewModel(
         viewModelStoreOwner = home,
         key = "done:${inboxViewModelKey(config.remoteUri)}",

@@ -60,6 +60,12 @@ internal class EditorDrafts(private val store: DraftStore?, noteId: NoteId) {
         return !outdated
     }
 
+    /** Stores the text after another version turned up: only the user may replace that one. */
+    suspend fun keepOutdated(content: NoteEditorUiState.Content) {
+        outdated = true
+        store?.write(key, Draft(OUTDATED_BASE, content.draftMarkdown))
+    }
+
     /** Puts back text that was never saved. */
     suspend fun restore(note: EditableNote): NoteEditorUiState.Content? {
         outdated = false

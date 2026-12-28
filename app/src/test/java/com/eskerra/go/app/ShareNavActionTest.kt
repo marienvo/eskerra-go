@@ -29,15 +29,10 @@ class ShareNavActionTest {
     }
 
     @Test
-    fun searchRoutesArePoppedSoTheShareCannotLandInTheQuery() {
-        assertEquals(
-            ShareNavAction.PopSearch,
-            shareNavAction(AppRoute.SEARCH, noteflowActive = true)
-        )
-        assertEquals(
-            ShareNavAction.PopSearch,
-            shareNavAction(AppRoute.SEARCH, noteflowActive = true)
-        )
+    fun moreAndSearchGiveWayToHome_soTheShareCannotLandInTheQuery() {
+        listOf(AppRoute.MORE, AppRoute.SEARCH).forEach {
+            assertEquals(ShareNavAction.ShowHome, shareNavAction(it, noteflowActive = true))
+        }
     }
 
     @Test

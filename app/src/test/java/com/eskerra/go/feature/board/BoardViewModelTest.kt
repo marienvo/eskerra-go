@@ -4,13 +4,13 @@ import com.eskerra.go.core.board.Board
 import com.eskerra.go.core.board.BoardNote
 import com.eskerra.go.core.board.BoardOrder
 import com.eskerra.go.core.board.BoardRef
-import com.eskerra.go.core.board.BoardSort
 import com.eskerra.go.core.model.NoteId
 import com.eskerra.go.core.model.NoteSummary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -38,7 +38,7 @@ class BoardViewModelTest {
 
     /** Stands for the screen: the Board is read only while its state is collected. */
     private fun TestScope.viewModel(load: () -> Flow<Board?> = ::nextLoad) =
-        BoardViewModel({ load() }, dispatcher).also { vm ->
+        BoardViewModel({ load() }, dispatcher = dispatcher).also { vm ->
             backgroundScope.launch(dispatcher) { vm.uiState.collect {} }
         }
 
@@ -56,38 +56,35 @@ class BoardViewModelTest {
     private suspend fun publish(board: Board?) = loads.last().emit(board)
 
     @Test
-    fun theStoredOrderIsTheDefaultUntilTheUserPicks() = runTest {
+    fun theStoredOrderHoldsAndDatesFollow() = runTest {
         val vm = viewModel()
         assertEquals(BoardUiState.Loading, vm.uiState.value)
 
         publish(board("a", "b", order = listOf("b", "a")))
         assertEquals(listOf("b", "a"), vm.names())
-        assertEquals(BoardSort.CUSTOM, vm.content().sort)
 
-        vm.onSortChange(BoardSort.TITLE)
-        assertEquals(listOf("a", "b"), vm.names())
+        publish(board("a", "b", order = listOf("b", "a"), at = 7L))
+        assertEquals(listOf("b", "a"), vm.names())
+        assertEquals(7L, vm.content().notes.first().changedAtEpochMillis)
     }
 
     @Test
-    fun withoutAStoredOrderTitleIsTheDefault() = runTest {
-        val vm = viewModel()
-        publish(board("b", "a"))
+    fun recentHasTheCardsBeforeItIsShown_andFollowsWhatIsOpenedWhileCovered() = runTest {
+        val recent = MutableStateFlow(listOf(NoteId("B/a.md"), NoteId("B/b.md")))
+        val vm = BoardViewModel({ nextLoad() }, recent, dispatcher)
+        fun recentNames() = (vm.recentState.value as BoardUiState.Content).notes.map { it.stem }
+        val home = backgroundScope.launch(dispatcher) { vm.uiState.collect {} }
+        publish(board("a", "b", "c"))
+        assertEquals(listOf("a", "b"), recentNames())
 
-        assertEquals(BoardSort.TITLE, vm.content().sort)
-        assertEquals(false, vm.content().hasCustomOrder)
-        assertEquals(listOf("a", "b"), vm.names())
-    }
+        home.cancel()
+        recent.value = recent.value.reversed()
+        assertEquals(listOf("b", "a"), recentNames())
 
-    @Test
-    fun searchSurvivesNewDataAndDatesFollow() = runTest {
-        val vm = viewModel()
-        publish(board("bean", "pear"))
-        vm.onQueryChange("bean")
-        publish(board("bean", "pear", at = 7L))
-
-        assertEquals(listOf("bean"), vm.names())
-        assertEquals(2, vm.content().noteCount)
-        assertEquals(7L, vm.content().notes.single().changedAtEpochMillis)
+        backgroundScope.launch(dispatcher) { vm.recentState.collect {} }
+        publish(board("b", "c"))
+        assertEquals(listOf("b"), recentNames())
+        assertEquals(listOf("b", "c"), vm.names())
     }
 
     @Test
@@ -134,7 +131,7 @@ class BoardViewModelTest {
 
     @Test
     fun aBoardNobodyShowsStopsReadingAndReadsAgainOnReturn() = runTest {
-        val vm = BoardViewModel({ nextLoad() }, dispatcher)
+        val vm = BoardViewModel({ nextLoad() }, dispatcher = dispatcher)
         val screen = backgroundScope.launch(dispatcher) { vm.uiState.collect {} }
         publish(board("a"))
 
@@ -157,7 +154,7 @@ class BoardViewModelTest {
                     read = true
                 }
             },
-            dispatcher
+            dispatcher = dispatcher
         )
         backgroundScope.launch(dispatcher) { vm.uiState.collect {} }
         assertEquals(false, read)

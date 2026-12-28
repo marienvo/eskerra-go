@@ -55,7 +55,7 @@ internal fun rememberShellSyncIndicator(
     return ShellSyncIndicatorState(situation) { observers.unpushed.count(config, filesDir) }
 }
 
-/** The menu line. [notes] is the number of notes not on the remote, when known. */
+/** The sync in one line. [notes] is the number of notes not on the remote, when known. */
 internal fun syncLineText(
     situation: SyncSituation,
     notes: Int?,
@@ -99,16 +99,16 @@ private fun actionText(reason: String): String = when (reason) {
 }
 
 /** Token problems are fixed in the settings; everything else is explained on the status screen. */
-internal fun syncLineMenuTarget(situation: SyncSituation): String {
+internal fun syncLineRoute(situation: SyncSituation): String {
     val reason = (situation as? SyncSituation.ActionRequired)?.reason
     val needsSettings = situation == SyncSituation.NotSetUp ||
         reason == SyncError.AuthenticationFailed.message() ||
         reason == SyncError.MissingCredential.message()
-    return if (needsSettings) MENU_SYNC_SETTINGS else MENU_SYNC_STATUS
+    return if (needsSettings) AppRoute.SYNC_SETTINGS else AppRoute.SYNC
 }
 
 /** Time alone for today, with the date otherwise. */
-private fun formatSyncTime(epochMs: Long): String {
+internal fun formatSyncTime(epochMs: Long): String {
     val day = DateFormat.getDateInstance(DateFormat.SHORT)
     val time = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(epochMs))
     val then = day.format(Date(epochMs))

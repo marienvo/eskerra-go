@@ -24,7 +24,7 @@ class ShellTopScrimScrollTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private val controller = ShellTopScrimController()
+    private val controller = ShellEdgeScrimController()
     private val listState = LazyListState()
 
     // At density 1 a dp is a px, so the scrim's size is exact.
@@ -73,9 +73,9 @@ class ShellTopScrimScrollTest {
     private fun showList(rows: Int) = compose.setContent {
         CompositionLocalProvider(
             LocalDensity provides Density(1f),
-            LocalShellTopScrim provides controller
+            LocalShellEdgeScrim provides controller
         ) {
-            ShellTopScrimReveal { listState.scrolledFromTopPx() }
+            ShellEdgeScrimReveal(listState)
             LazyColumn(
                 state = listState,
                 modifier = Modifier.height(400.dp),

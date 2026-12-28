@@ -13,9 +13,9 @@ import org.junit.Test
 class InboxPageRouteTest {
 
     @Test
-    fun inboxPage_hasComposeInputAndBack() {
+    fun inboxPage_isATabWithComposeInput() {
         assertTrue(shouldShowNewNoteInput(AppRoute.INBOX))
-        assertTrue(AppRoute.hasBackButton(AppRoute.INBOX))
+        assertFalse(AppRoute.hasBackButton(AppRoute.INBOX))
     }
 
     @Test

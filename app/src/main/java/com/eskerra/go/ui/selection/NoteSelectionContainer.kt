@@ -13,8 +13,11 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalTextToolbar
 import androidx.compose.ui.platform.LocalView
 
-/** Starts an inbox note from selected text; without it the menu has no such item. */
+/** Starts a note from selected text; without it the menu has no such item. */
 val LocalNewInboxNoteFromSelection = staticCompositionLocalOf<((String) -> Unit)?> { null }
+
+/** Says where that note goes. */
+val LocalNewNoteLabel = staticCompositionLocalOf { NEW_INBOX_NOTE_LABEL }
 
 /** Opens the compose pill for the title of a link to a note that does not exist yet. */
 val LocalNewInboxNoteFromLink = staticCompositionLocalOf<(String) -> Unit> { {} }
@@ -28,9 +31,10 @@ fun NoteSelectionContainer(modifier: Modifier = Modifier, content: @Composable (
     val view = LocalView.current
     val systemClipboard = LocalClipboardManager.current
     val newNote by rememberUpdatedState(LocalNewInboxNoteFromSelection.current)
+    val label by rememberUpdatedState(LocalNewNoteLabel.current)
     val clipboard = remember { SelectionClipboard(systemClipboard) }
     clipboard.delegate = systemClipboard
-    val toolbar = remember(view) { SelectionToolbar(view, clipboard) { newNote } }
+    val toolbar = remember(view) { SelectionToolbar(view, clipboard, { label }) { newNote } }
     DisposableEffect(toolbar) { onDispose { toolbar.hide() } }
 
     CompositionLocalProvider(

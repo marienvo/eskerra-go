@@ -10,7 +10,7 @@ Date-token reminder parsing follows the desktop live date-token grammar; date-on
 
 ## Dated-note daily reminders
 
-Daily repetition is enabled by default at **07:00 local time** and is stored per device in **Reminder settings** in the main menu. Its switch controls only repetition, not first notifications. Repetition runs only while vault notifications and Android notification permission are enabled. Changing the switch or local time reconciles the alarm through an application-scoped IO operation, so leaving the screen cannot cancel rescheduling.
+Daily repetition is enabled by default at **07:00 local time** and is stored per device in **Reminder settings** under the More tab. Its switch controls only repetition, not first notifications. Repetition runs only while vault notifications and Android notification permission are enabled. Changing the switch or local time reconciles the alarm through an application-scoped IO operation, so leaving the screen cannot cancel rescheduling.
 
 A registered note becomes eligible for daily repetition on the day after it first becomes available; this is distinct from an earlier future-note registration. For each folder the planner selects the newest note dated today or earlier, and only then checks its first H1 for `✅`; a completed newest note suppresses the whole folder rather than falling back to an older note. A previously registered future note starts daily repetition on the day after its own date. Missed calendar days expire without catch-up delivery.
 

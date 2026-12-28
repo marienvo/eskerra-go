@@ -62,6 +62,7 @@ import com.eskerra.go.feature.todayhub.TodayHubViewModel
 import com.eskerra.go.feature.workspace.ActiveWorkspace
 import com.eskerra.go.ui.selection.LocalNewInboxNoteFromLink
 import com.eskerra.go.ui.selection.LocalNewInboxNoteFromSelection
+import com.eskerra.go.ui.selection.LocalNewNoteLabel
 import java.io.File
 
 /** Root composable. Owns the navigation graph and wires ViewModels to stateless feature screens. */
@@ -133,7 +134,6 @@ fun App(
     val leaveGuard = remember { LeaveGuard() }
     val homeSignals = remember { HomeSignals() }
     var inboxRefreshSignal by remember { mutableIntStateOf(0) }
-    var menuOpen by remember { mutableStateOf(false) }
     val markInboxNotesChanged: () -> Unit = {
         navController.markInboxNotesChanged()
         inboxRefreshSignal++
@@ -190,7 +190,6 @@ fun App(
         launchSettled = launchSettled,
         todayHubUiState = todayHubState,
         notePrefetchScheduler = notePrefetchScheduler,
-        homePreviewNotes = homeSignals.homePreviewNotes,
         reconcileWorkspaceSyncBranch = reconcileWorkspaceSyncBranch,
         appSyncViewModel = appSyncViewModel,
         reportWeeklyPerformance = reportWeeklyPerformance,
@@ -236,13 +235,20 @@ fun App(
                 workspace, todayHubViewModel, navController, homeSignals, leaveGuard
             )
         },
-        hasPill = { shouldShowNewNoteInput(it) && active != ActiveWorkspace.Restoring },
+        bottomOf = { route -> shellBottomOf(route, active, navController::isInStack) },
         onBack = { navController.popBackStack() }
+    )
+    val tabActions = ShellTabActions(
+        navController = navController,
+        signals = homeSignals,
+        isBoard = active is ActiveWorkspace.Board,
+        resetToCurrentWeek = todayHubViewModel::resetToCurrentWeek
     )
     AppShell(
         syncIndicator = syncIndicator,
         shellInput = shellInputState.presentation,
-        onMenuClick = { menuOpen = true },
+        signals = homeSignals,
+        onTab = tabActions::select,
         screens = screens
     ) { contentModifier ->
         val navGraphContext = AppNavGraphContext(
@@ -256,6 +262,7 @@ fun App(
             datedHeaderRetention = datedHeaderRetention,
             appSyncViewModel = appSyncViewModel,
             syncState = syncState,
+            syncIndicator = syncIndicator,
             homeSignals = homeSignals,
             activeWorkspace = active,
             onBoardMissing = workspace::onBoardMissing,
@@ -304,6 +311,7 @@ fun App(
         CompositionLocalProvider(
             LocalLeaveGuard provides leaveGuard,
             LocalNewInboxNoteFromSelection provides shellInputState.onTextSelected,
+            LocalNewNoteLabel provides newNoteLabelOf(active),
             LocalNewInboxNoteFromLink provides shellInputState.onMissingLinkTapped
         ) {
             NavHost(
@@ -323,12 +331,4 @@ fun App(
 
     OtherRouteReadyEffect(currentRoute, onStartSurfaceReady)
     NotificationOpenEffect(notificationOpen, launchSettled, noteOpener::openNotification)
-
-    if (menuOpen) {
-        AppMenu(
-            syncIndicator = syncIndicator,
-            navigate = { navController.navigate(it) },
-            onDismiss = { menuOpen = false }
-        )
-    }
 }

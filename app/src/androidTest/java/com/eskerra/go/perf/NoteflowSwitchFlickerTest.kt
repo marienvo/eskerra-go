@@ -22,7 +22,7 @@ class NoteflowSwitchFlickerTest : NoteflowPerfTest() {
     fun landingOnHomeFromANoteChangesThePictureOnce() = withApp { activity ->
         val worst = FrameRecorder(activity).use { recorder ->
             (0 until REPEATS).maxOf { index ->
-                check(clickableWithText("Daily").performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                check(linkInTheNoteflow().performAction(AccessibilityNodeInfo.ACTION_CLICK))
                 Thread.sleep(RECORD_MS)
                 val recording = recorder.record(RECORD_MS) {
                     activity.onBackPressedDispatcher.onBackPressed()

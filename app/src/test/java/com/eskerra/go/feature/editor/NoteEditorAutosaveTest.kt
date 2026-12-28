@@ -4,7 +4,6 @@ import com.eskerra.go.core.model.NoteId
 import com.eskerra.go.core.model.NoteSummary
 import com.eskerra.go.core.model.WorkspaceConfig
 import com.eskerra.go.core.repository.Draft
-import com.eskerra.go.core.repository.DraftStore
 import com.eskerra.go.core.usecase.LoadEditableNote
 import com.eskerra.go.core.usecase.LoadGitStatusSummary
 import com.eskerra.go.core.usecase.SaveNote
@@ -148,16 +147,5 @@ class NoteEditorAutosaveTest {
         viewModel.useDrafts(drafts)
         advanceUntilIdle()
         return viewModel
-    }
-
-    private class MemoryDraftStore : DraftStore {
-        val stored = mutableMapOf<String, Draft>()
-        override suspend fun read(key: String): Draft? = stored[key]
-        override suspend fun write(key: String, draft: Draft) {
-            stored[key] = draft
-        }
-        override suspend fun clear(key: String) {
-            stored.remove(key)
-        }
     }
 }

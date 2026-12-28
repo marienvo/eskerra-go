@@ -17,7 +17,7 @@ every read goes through `LoadTodayHub` / `LoadTodayHubRow`.
 - `WeekRevealEffect.kt` / `HubItemPositions.kt` — scroll to and highlight an opened week line.
   `HubItemPositions` mirrors the items of `todayHubItems`; change both together.
 - `HubMarkdown.kt` — a hub text parsed and cut into blocks, carried by the state.
-- `NoteflowHomeScreen.kt` — Home: what the app gives it of the inbox, then the hub items.
+- `NoteflowHomeScreen.kt` — Home: the hub items under the workspace title.
 - `WeekHeader.kt` — names the shown week, moves between weeks and returns to the current one.
 - `TodayHubScreen.kt` — week header and hub columns, as separate items of Home's `LazyColumn`.
   The title above them, which also switches hubs, is `app/ShellWorkspaceTitle.kt`.
@@ -66,8 +66,8 @@ filesystem. Any change to week selection needs a test at a pinned date.
 - **The 200 ms `ROW_NAV_LOADING_DELAY_MS` spinner** — the delay exists so fast
   week steps never flash a spinner (spec §11.4). Removing the delay is a
   product change, not a cleanup.
-- `resetToCurrentWeek()`'s `Boolean` return is a contract: `app/AppNoteflowHomeRoute.kt`
-  scrolls to top only when it returns `true`.
+- `resetToCurrentWeek()`'s `Boolean` return is a contract: `app/ShellTabs.kt`
+  lets Home start at its top only when it returns `true`.
 - Week math (`TodayHubWeeks`, `TodayHubNavigation`, `TodayHubLabels`) is shared
   `core` — extend it there, never re-implement stem or progress math here.
 

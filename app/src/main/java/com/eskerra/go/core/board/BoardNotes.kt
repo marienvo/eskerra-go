@@ -1,11 +1,10 @@
 package com.eskerra.go.core.board
 
 import com.eskerra.go.core.inbox.NaturalOrder
+import com.eskerra.go.core.model.NoteId
 import com.eskerra.go.core.model.NoteRegistry
 import com.eskerra.go.core.model.NoteSummary
 import com.eskerra.go.core.todayhub.TodayHubDiscovery
-
-enum class BoardSort { CUSTOM, TITLE, MODIFIED }
 
 /** Which notes a Board shows, and in what order. */
 object BoardNotes {
@@ -22,27 +21,24 @@ object BoardNotes {
                 it.fileName.endsWith(".md", ignoreCase = true)
         }
 
-    fun filter(notes: List<BoardNote>, query: String): List<BoardNote> {
-        val needle = query.trim()
-        if (needle.isEmpty()) return notes
-        return notes.filter { note ->
-            listOf(note.stem, note.summary.title, note.summary.snippet)
-                .any { it.contains(needle, ignoreCase = true) }
-        }
+    /**
+     * What the stored [order] does not list comes first, last changed on top, so that a new note is
+     * in sight. Studio puts those last.
+     */
+    fun arrange(notes: List<BoardNote>, order: BoardOrder): List<BoardNote> {
+        val listed = order.stems.toSet()
+        val (placed, others) = notes.partition { it.stem in listed }
+        return others.sortedWith(lastChangedFirst) +
+            BoardConfig.arrange(placed, order.stems, BoardNote::stem)
     }
 
-    /** Without a stored order, [BoardSort.CUSTOM] is the title order. */
-    fun sort(notes: List<BoardNote>, sort: BoardSort, order: BoardOrder): List<BoardNote> = when {
-        sort == BoardSort.MODIFIED -> notes.sortedWith(
-            compareByDescending<BoardNote> {
-                it.changedAtEpochMillis ?: it.summary.changedAtEpochMillis
-            }.thenBy(NaturalOrder) { it.stem }
-        )
-        sort == BoardSort.CUSTOM && order.stems.isNotEmpty() ->
-            BoardConfig.arrange(notes, order.stems, BoardNote::stem)
-        else -> notes.sortedWith(
-            compareBy<BoardNote, String>(NaturalOrder) { it.summary.title }
-                .thenBy { it.id.value }
-        )
+    /** [recent] in its order, without the notes that are gone. */
+    fun recent(notes: List<BoardNote>, recent: List<NoteId>): List<BoardNote> {
+        val byId = notes.associateBy { it.id }
+        return recent.mapNotNull(byId::get)
     }
+
+    private val lastChangedFirst = compareByDescending<BoardNote> {
+        it.changedAtEpochMillis ?: it.summary.changedAtEpochMillis
+    }.thenBy(NaturalOrder) { it.stem }
 }

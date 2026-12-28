@@ -1,5 +1,6 @@
 package com.eskerra.go.feature.inbox
 
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.DatePicker
@@ -14,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.eskerra.go.app.ShellBarItem
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -58,9 +60,9 @@ internal fun InboxSnoozeDatePicker(
 }
 
 @Composable
-internal fun InboxSnoozeButton(enabled: Boolean, onDateSelected: (LocalDate) -> Unit) {
+internal fun RowScope.InboxSnoozeButton(enabled: Boolean, onDateSelected: (LocalDate) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    InboxBarAction(Icons.Filled.Schedule, "Snooze", enabled) { open = true }
+    ShellBarItem(Icons.Filled.Schedule, "Snooze", { open = true }, enabled)
     if (open) {
         InboxSnoozeDatePicker(
             today = LocalDate.now(),

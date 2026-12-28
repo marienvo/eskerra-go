@@ -8,17 +8,17 @@ import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.eskerra.go.app.LocalShellChromeInsets
+import com.eskerra.go.app.ShellEdgeScrimReveal
 import com.eskerra.go.app.ShellPullToRefresh
 import com.eskerra.go.app.ShellReadingBottomSpace
 import com.eskerra.go.app.ShellTopScrimFeather
-import com.eskerra.go.app.ShellTopScrimReveal
-import com.eskerra.go.app.scrolledFromTopPx
 import com.eskerra.go.ui.selection.NoteSelectionContainer
 import kotlinx.coroutines.delay
 
@@ -28,30 +28,28 @@ private const val MAX_BLANK_HOME_MS = 400L
 internal val HomeMargin = 24.dp
 
 /**
- * Stateless Noteflow Home: what is in the inbox, and the Today Hub.
+ * Stateless Noteflow Home: the Today Hub.
  * Receives UI state and callbacks only; it knows nothing about where data comes from.
  */
 @Composable
 fun NoteflowHomeScreen(
     todayHubState: TodayHubUiState,
-    inboxReady: Boolean,
-    inboxItems: LazyListScope.() -> Unit,
     isSyncing: Boolean,
     onPullToRefreshSync: () -> Unit,
     weekReveal: WeekReveal?,
     onWeekRevealed: (Long) -> Unit,
     hubHighlight: HubHighlight,
     scrollToTopSignal: Int = 0,
+    listEpoch: Int = 0,
     modifier: Modifier = Modifier,
     todayHubItems: LazyListScope.() -> Unit = {}
 ) {
-    val listState = rememberHomeListState(todayHubState)
+    // Another epoch is another list state, which starts at the top in one frame.
+    val listState = key(listEpoch) { rememberHomeListState(todayHubState) }
     val chrome = LocalShellChromeInsets.current
-    // Aligns the header's vertical center with the floating hamburger's center line.
+    // Aligns the header's vertical center with the floating buttons' center line.
     val headerTopPadding = workspaceHeaderTopPadding()
-    val revealed = homeRevealed(
-        ready = inboxReady && todayHubState !is TodayHubUiState.Loading
-    )
+    val revealed = homeRevealed(ready = todayHubState !is TodayHubUiState.Loading)
 
     // Home re-selection from a drill-down bumps the signal; jump the list back to the top.
     LaunchedEffect(scrollToTopSignal) {
@@ -70,7 +68,7 @@ fun NoteflowHomeScreen(
         onRevealed = onWeekRevealed
     )
 
-    ShellTopScrimReveal { listState.scrolledFromTopPx() }
+    ShellEdgeScrimReveal(listState)
 
     ShellPullToRefresh(isSyncing, onPullToRefreshSync, modifier) {
         NoteSelectionContainer {
@@ -84,18 +82,15 @@ fun NoteflowHomeScreen(
             ) {
                 if (!revealed) return@LazyColumn
                 item { DisableSelection { WorkspaceHeaderSpace() } }
-                inboxItems()
-                if (inboxReady || todayHubState is TodayHubUiState.Content) {
-                    todayHubItems()
-                }
+                todayHubItems()
             }
         }
     }
 }
 
 /**
- * On launch the inbox and the hub are read separately. Showing each as it arrives makes Home jump
- * around, so it stays blank until both are [ready], but never longer than [MAX_BLANK_HOME_MS].
+ * On launch Home stays blank until the hub is [ready], so that no status message flashes, but never
+ * longer than [MAX_BLANK_HOME_MS].
  */
 @Composable
 private fun homeRevealed(ready: Boolean): Boolean {

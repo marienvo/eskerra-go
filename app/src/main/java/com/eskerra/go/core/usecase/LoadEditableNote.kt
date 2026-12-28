@@ -13,14 +13,15 @@ import com.eskerra.go.core.repository.NoteRegistryCachePort
 import java.io.File
 
 /**
- * Loads note content for the editor and derives editability from registry metadata.
+ * Loads note content for the editor and derives editability from [NoteEditability].
  *
  * Uses the cached registry, so opening the editor does not wait for a vault scan. It scans only
  * when nothing is cached yet, or when the cache does not know the note.
  */
 class LoadEditableNote(
     private val registryCache: NoteRegistryCachePort,
-    private val contentRepository: NoteContentRepository
+    private val contentRepository: NoteContentRepository,
+    private val editability: NoteEditability = NoteEditability()
 ) {
 
     suspend operator fun invoke(
@@ -51,7 +52,7 @@ class LoadEditableNote(
                 title = summary.title,
                 markdown = content.markdown,
                 isInbox = summary.isInbox,
-                canEdit = summary.isInbox
+                canEdit = editability.canEdit(config, filesDir, summary)
             )
         )
     }

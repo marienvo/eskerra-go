@@ -20,8 +20,8 @@ class BoardNotesTest {
         card("three", "Beans", 200L)
     )
 
-    private fun sorted(sort: BoardSort, order: BoardOrder = BoardOrder()) =
-        BoardNotes.sort(cards, sort, order).map { it.stem }
+    private fun arranged(vararg order: String) =
+        BoardNotes.arrange(cards, BoardOrder(order.toList())).map { it.stem }
 
     @Test
     fun onlyDirectMarkdownNotesAreMembers() {
@@ -37,23 +37,21 @@ class BoardNotesTest {
     }
 
     @Test
-    fun filterLooksAtFileNameTitleAndSnippet() {
-        fun found(query: String) = BoardNotes.filter(cards, query).map { it.stem }
-
-        assertEquals(listOf("two"), found("TWO"))
-        assertEquals(listOf("three"), found("bean"))
-        assertEquals(listOf("one"), found(" slugs "))
-        assertEquals(3, found("  ").size)
+    fun withoutAStoredOrderTheLastChangedComesFirst() {
+        assertEquals(listOf("one", "three", "two"), arranged())
     }
 
     @Test
-    fun sorts() {
-        assertEquals(listOf("three", "two", "one"), sorted(BoardSort.TITLE))
-        assertEquals(listOf("one", "three", "two"), sorted(BoardSort.MODIFIED))
-        assertEquals(
-            listOf("two", "one", "three"),
-            sorted(BoardSort.CUSTOM, BoardOrder(listOf("two")))
-        )
-        assertEquals(listOf("three", "two", "one"), sorted(BoardSort.CUSTOM))
+    fun whatTheStoredOrderDoesNotListComesFirst() {
+        assertEquals(listOf("one", "three", "two"), arranged("two"))
+        assertEquals(listOf("one", "two", "three"), arranged("two", "gone", "three"))
+        assertEquals(listOf("two", "three", "one"), arranged("two", "three", "one"))
+    }
+
+    @Test
+    fun recentKeepsItsOrderAndDropsWhatIsNotOnTheBoard() {
+        val opened = listOf("B/two.md", "B/deleted.md", "Other/one.md", "B/one.md").map(::NoteId)
+
+        assertEquals(listOf("two", "one"), BoardNotes.recent(cards, opened).map { it.stem })
     }
 }

@@ -21,7 +21,8 @@ import java.io.File
 class SaveNote(
     private val writeRepository: NoteWriteRepository,
     private val registryCache: NoteRegistryCachePort,
-    private val contentCache: NoteContentCachePort? = null
+    private val contentCache: NoteContentCachePort? = null,
+    private val editability: NoteEditability = NoteEditability()
 ) {
 
     suspend operator fun invoke(
@@ -55,7 +56,7 @@ class SaveNote(
         val summary = registry.notes.find { it.id == noteId }
             ?: return Result.failure(SaveNoteException(SaveNoteError.NotFound))
 
-        if (!summary.isInbox) {
+        if (!editability.canEdit(config, filesDir, summary)) {
             return Result.failure(SaveNoteException(SaveNoteError.ReadOnlyNote))
         }
 
@@ -68,6 +69,7 @@ class SaveNote(
                 .writeIfUnchanged(config, filesDir, notePath, expectedMarkdown, markdown)
                 .getOrElse { error -> return Result.failure(mapWriteFailure(error)) }
             if (!written) {
+                contentCache?.evict(noteId)
                 return Result.failure(SaveNoteException(SaveNoteError.ChangedOnDisk))
             }
         }
@@ -86,7 +88,7 @@ class SaveNote(
                     title = saved.title,
                     markdown = markdown,
                     isInbox = saved.isInbox,
-                    canEdit = saved.isInbox
+                    canEdit = true
                 )
             )
         )

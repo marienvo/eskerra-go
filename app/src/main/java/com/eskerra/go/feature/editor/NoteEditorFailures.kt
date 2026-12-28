@@ -21,6 +21,9 @@ internal fun mapLoadFailure(error: Throwable): NoteEditorUiState {
     }
 }
 
+internal val Throwable.isChangedOnDisk: Boolean
+    get() = (this as? SaveNoteException)?.error == SaveNoteError.ChangedOnDisk
+
 internal fun mapSaveFailure(error: Throwable): String {
     val saveError = (error as? SaveNoteException)?.error
     return when (saveError) {

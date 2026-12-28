@@ -4,52 +4,93 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.eskerra.go.app.LocalShellChromeInsets
-import com.eskerra.go.app.ShellTopScrimReveal
-import com.eskerra.go.app.scrolledFromTopPx
-import com.eskerra.go.core.board.BoardSort
+import com.eskerra.go.app.ShellEdgeScrimReveal
+import com.eskerra.go.core.board.BoardNote
 import com.eskerra.go.core.model.NoteId
 import com.eskerra.go.ui.DelayedProgressIndicator
 import com.eskerra.go.ui.theme.EskerraChromeTokens
 
+/** The Board itself: every card, in two columns. */
 @Composable
 fun BoardScreen(
     state: BoardUiState,
-    query: String,
-    onQueryChange: (String) -> Unit,
-    onSortChange: (BoardSort) -> Unit,
     onOpenNote: (NoteId) -> Unit,
     onRetry: () -> Unit,
     scrollToTopSignal: Int = 0
+) {
+    BoardCards(state, onRetry) { content ->
+        BoardGrid(
+            notes = content.notes,
+            columns = 2,
+            emptyText = "No notes in this Board yet.",
+            onOpenNote = onOpenNote,
+            scrollToTopSignal = scrollToTopSignal,
+            header = if (content.orderUnreadable) {
+                { UnreadableOrder() }
+            } else {
+                null
+            }
+        )
+    }
+}
+
+/** The cards of a Board that were opened last, one below the other. */
+@Composable
+fun RecentScreen(
+    state: BoardUiState,
+    onOpenNote: (NoteId) -> Unit,
+    onRetry: () -> Unit,
+    scrollToTopSignal: Int = 0
+) {
+    BoardCards(state, onRetry) { content ->
+        BoardGrid(
+            notes = content.notes,
+            columns = 1,
+            emptyText = "Notes you open will appear here.",
+            onOpenNote = onOpenNote,
+            scrollToTopSignal = scrollToTopSignal,
+            header = {
+                Text(
+                    text = "Recent",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(vertical = 4.dp).semantics { heading() }
+                )
+            }
+        )
+    }
+}
+
+@Composable
+private fun BoardCards(
+    state: BoardUiState,
+    onRetry: () -> Unit,
+    content: @Composable (BoardUiState.Content) -> Unit
 ) {
     when (state) {
         BoardUiState.Loading -> Centered { DelayedProgressIndicator() }
@@ -58,30 +99,24 @@ fun BoardScreen(
             Hint("Could not open this Board.")
             Button(onClick = onRetry) { Text("Retry") }
         }
-        is BoardUiState.Content -> BoardGrid(
-            state = state,
-            query = query,
-            onQueryChange = onQueryChange,
-            onSortChange = onSortChange,
-            onOpenNote = onOpenNote,
-            scrollToTopSignal = scrollToTopSignal
-        )
+        is BoardUiState.Content -> content(state)
     }
 }
 
 @Composable
 private fun BoardGrid(
-    state: BoardUiState.Content,
-    query: String,
-    onQueryChange: (String) -> Unit,
-    onSortChange: (BoardSort) -> Unit,
+    notes: List<BoardNote>,
+    columns: Int,
+    emptyText: String,
     onOpenNote: (NoteId) -> Unit,
-    scrollToTopSignal: Int
+    scrollToTopSignal: Int,
+    header: (@Composable () -> Unit)?
 ) {
     val chrome = LocalShellChromeInsets.current
     val gridState = rememberLazyStaggeredGridState()
-    ShellTopScrimReveal { gridState.scrolledFromTopPx() }
-    // Only a signal that arrives while the Board is shown scrolls; returning to it does not.
+    ShellEdgeScrimReveal(gridState)
+    StayAtTopEffect(gridState, notes.firstOrNull()?.id)
+    // Only a signal that arrives while the cards are shown scrolls; returning to them does not.
     var handledSignal by remember { mutableIntStateOf(scrollToTopSignal) }
     LaunchedEffect(scrollToTopSignal) {
         if (scrollToTopSignal != handledSignal) {
@@ -90,8 +125,8 @@ private fun BoardGrid(
         }
     }
     LazyVerticalStaggeredGrid(
-        columns = StaggeredGridCells.Fixed(2),
-        modifier = Modifier.fillMaxSize().imePadding(),
+        columns = StaggeredGridCells.Fixed(columns),
+        modifier = Modifier.fillMaxSize(),
         state = gridState,
         contentPadding = PaddingValues(
             start = 16.dp,
@@ -102,82 +137,39 @@ private fun BoardGrid(
         verticalItemSpacing = 10.dp,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        item(key = "header", span = StaggeredGridItemSpan.FullLine) {
-            BoardHeader(state, query, onQueryChange, onSortChange)
+        if (header != null) {
+            item(key = "header", span = StaggeredGridItemSpan.FullLine) { header() }
         }
-        if (state.notes.isEmpty()) {
-            item(key = "empty", span = StaggeredGridItemSpan.FullLine) {
-                Hint(
-                    if (state.noteCount == 0) {
-                        "No notes in this Board yet."
-                    } else {
-                        "No notes matching “${query.trim()}”"
-                    }
-                )
-            }
+        if (notes.isEmpty()) {
+            item(key = "empty", span = StaggeredGridItemSpan.FullLine) { Hint(emptyText) }
         }
         // Prefixed: a note id must never equal one of the keys above.
-        items(state.notes, key = { "note:${it.id.value}" }) { note ->
+        items(notes, key = { "note:${it.id.value}" }) { note ->
             BoardCard(note, onClick = { onOpenNote(note.id) }, modifier = Modifier.animateItem())
         }
     }
 }
 
+/** The grid holds on to its first card, which would leave a new one above it out of sight. */
 @Composable
-private fun BoardHeader(
-    state: BoardUiState.Content,
-    query: String,
-    onQueryChange: (String) -> Unit,
-    onSortChange: (BoardSort) -> Unit
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            text = if (state.noteCount == 1) "1 note" else "${state.noteCount} notes",
-            style = MaterialTheme.typography.bodySmall,
-            color = EskerraChromeTokens.Subtitle
-        )
-        OutlinedTextField(
-            value = query,
-            onValueChange = onQueryChange,
-            modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text("Search this Board") },
-            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-            trailingIcon = if (query.isEmpty()) {
-                null
-            } else {
-                {
-                    IconButton(onClick = { onQueryChange("") }) {
-                        Icon(Icons.Filled.Close, contentDescription = "Clear search")
-                    }
-                }
-            },
-            singleLine = true
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BoardSort.entries
-                .filter { it != BoardSort.CUSTOM || state.hasCustomOrder }
-                .forEach { sort ->
-                    FilterChip(
-                        selected = sort == state.sort,
-                        onClick = { onSortChange(sort) },
-                        label = { Text(sort.label()) }
-                    )
-                }
-        }
-        if (state.orderUnreadable) {
-            Text(
-                text = "The custom order could not be read.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error
-            )
+private fun StayAtTopEffect(gridState: LazyStaggeredGridState, first: NoteId?) {
+    val shownFirst = remember { arrayOf(first) }
+    if (first != shownFirst[0]) {
+        val atTop = Snapshot.withoutReadObservation { !gridState.canScrollBackward }
+        SideEffect {
+            shownFirst[0] = first
+            if (atTop) gridState.requestScrollToItem(0)
         }
     }
 }
 
-private fun BoardSort.label(): String = when (this) {
-    BoardSort.CUSTOM -> "Custom"
-    BoardSort.TITLE -> "Title"
-    BoardSort.MODIFIED -> "Modified"
+@Composable
+private fun UnreadableOrder() {
+    Text(
+        text = "The custom order could not be read.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error
+    )
 }
 
 @Composable
