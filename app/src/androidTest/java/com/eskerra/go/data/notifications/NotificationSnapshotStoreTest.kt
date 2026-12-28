@@ -93,7 +93,7 @@ class NotificationSnapshotStoreTest {
             )
             db.execSQL(
                 "INSERT INTO pending VALUES (?, ?, ?, ?, ?)",
-                arrayOf(workspace, "inbox:a", "Inbox/a.md", "INBOX", 0)
+                arrayOf<Any?>(workspace, "inbox:a", "Inbox/a.md", "INBOX", 0)
             )
             db.version = 2
         }
@@ -155,7 +155,7 @@ class NotificationSnapshotStoreTest {
             db.execSQL(
                 "INSERT INTO pending (workspace, event_key, note_id, type, due_at, message) " +
                     "VALUES (?, ?, ?, ?, ?, ?)",
-                arrayOf(workspace, "inbox:a", "Inbox/a.md", "INBOX", 0, null)
+                arrayOf<Any?>(workspace, "inbox:a", "Inbox/a.md", "INBOX", 0, null)
             )
             db.execSQL(
                 "INSERT INTO dated_handled (workspace, note_id, day) VALUES (?, ?, ?)",
