@@ -71,7 +71,7 @@ Specs and product boundaries live in [`specs/`](specs/). Agent and project rules
 - JDK 17 language/toolchain target.
 - `minSdk = 26`, `compileSdk = 35`, `targetSdk = 35`.
 - DataStore Preferences for workspace setup persistence.
-- JGit `6.10.0.202406032230-r` for Git operations.
+- JGit `6.10.1.202505221210-r` for Git operations.
 
 JGit is isolated behind `data/git`. Compose screens must not call Git or read
 files directly.
