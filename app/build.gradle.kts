@@ -53,8 +53,8 @@ android {
         applicationId = "com.eskerra.go"
         minSdk = 26
         targetSdk = 35
-        versionCode = 62
-        versionName = "0.61.0"
+        versionCode = 63
+        versionName = "0.62.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "SENTRY_DSN", stringBuildConfigField(sentryDsn.get()))
