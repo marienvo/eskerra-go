@@ -122,7 +122,7 @@ If the Gradle wrapper JAR is missing in a fresh local checkout, regenerate it
 once with Gradle 8.9+ running on JDK 17:
 
 ```bash
-gradle wrapper --gradle-version 8.11.1
+gradle wrapper --gradle-version 8.14.9
 ```
 
 ---
