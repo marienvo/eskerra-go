@@ -15,7 +15,9 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -26,9 +28,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.eskerra.go.app.HideShellChrome
 import com.eskerra.go.app.LocalShellChromeInsets
+import com.eskerra.go.app.ShellEdgeScrimReveal
 import com.eskerra.go.app.ShellPullToRefresh
-import com.eskerra.go.app.ShellTopScrimReveal
-import com.eskerra.go.app.scrolledFromTopPx
 import com.eskerra.go.core.inbox.InboxEntry
 import com.eskerra.go.core.model.NoteId
 import com.eskerra.go.feature.todayhub.HomeMargin
@@ -59,6 +60,7 @@ fun InboxScreen(
     onMoveSelected: (String) -> Unit = {},
     done: InboxDoneState = InboxDoneState(),
     doneActions: InboxDoneActions = InboxDoneActions(),
+    scrollToTopSignal: Int = 0,
     modifier: Modifier = Modifier
 ) {
     val shown = (state as? InboxUiState.Content)?.entries.orEmpty()
@@ -77,9 +79,18 @@ fun InboxScreen(
     var hadRows by remember { mutableStateOf(false) }
     if (shown.isNotEmpty()) hadRows = true
 
-    ShellTopScrimReveal { listState.scrolledFromTopPx() }
+    ShellEdgeScrimReveal(listState)
 
-    if (selection.isActive) HideShellChrome()
+    // Only a signal that arrives while the page is shown scrolls.
+    var handledSignal by remember { mutableIntStateOf(scrollToTopSignal) }
+    LaunchedEffect(scrollToTopSignal) {
+        if (scrollToTopSignal != handledSignal) {
+            handledSignal = scrollToTopSignal
+            listState.animateScrollToItem(0)
+        }
+    }
+
+    HideShellChrome(selection.isActive)
     BackHandler(enabled = selection.isActive) { if (!busy) clear() }
 
     Box(modifier.fillMaxSize()) {
@@ -157,7 +168,7 @@ fun InboxScreen(
     }
 }
 
-/** The page's name, in the place and style of the line on Home that leads here. */
+/** The page's name, above its rows. */
 @Composable
 private fun InboxHeading() {
     Box(

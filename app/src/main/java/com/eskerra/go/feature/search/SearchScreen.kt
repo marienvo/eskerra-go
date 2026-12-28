@@ -3,6 +3,7 @@ package com.eskerra.go.feature.search
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.eskerra.go.app.LocalShellChromeInsets
+import com.eskerra.go.app.shellBottomBarHeight
 import com.eskerra.go.core.model.NoteId
 import com.eskerra.go.core.search.VaultSearchNoteResult
 import com.eskerra.go.ui.DelayedProgressIndicator
@@ -35,13 +37,14 @@ fun SearchScreen(
     modifier: Modifier = Modifier
 ) {
     val chrome = LocalShellChromeInsets.current
+    val tabBar = WindowInsets(bottom = shellBottomBarHeight())
     Column(
         modifier = modifier
             .fillMaxSize()
             .padding(top = chrome.top, bottom = chrome.bottom)
             // The pill rides on the keyboard: lift the results with it so the last one stays
-            // reachable. The navigation bar is already part of the chrome inset.
-            .windowInsetsPadding(WindowInsets.ime.exclude(WindowInsets.navigationBars))
+            // reachable. The bars below it are already part of the chrome inset.
+            .windowInsetsPadding(WindowInsets.ime.exclude(WindowInsets.navigationBars.add(tabBar)))
     ) {
         // The bottom shell pill is the search input; this page just renders status + results.
         SearchStatusLine(

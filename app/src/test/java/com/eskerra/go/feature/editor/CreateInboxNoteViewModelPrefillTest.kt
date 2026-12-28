@@ -265,13 +265,11 @@ class CreateInboxNoteViewModelPrefillTest {
         writeDelayMs: Long = 0L,
         writeResult: Result<Unit> = Result.success(Unit)
     ): CreateInboxNoteViewModel = CreateInboxNoteViewModel(
-        config = config,
-        filesDir = temp.newFolder(),
-        createInboxNote = CreateInboxNote(
+        CreateInboxNote(
             writeRepository = FakeNoteWriteRepository(writeResult).apply {
                 setWriteDelayMs(writeDelayMs)
             },
             registryCache = NoteRegistryCache(registry)
-        )
+        ).inActiveNoteflow(config, temp.newFolder())
     )
 }

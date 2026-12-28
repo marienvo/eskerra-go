@@ -76,12 +76,12 @@ class ShellTopScrimTest {
 
     @Test
     fun controller_withNoProviders_hasNoScroll() {
-        assertNull(ShellTopScrimController().scrolledPx())
+        assertNull(ShellEdgeScrimController().scrolledPx())
     }
 
     @Test
     fun controller_latestProviderDecides_untilItIsCleared() {
-        val controller = ShellTopScrimController()
+        val controller = ShellEdgeScrimController()
         val first = Any()
         val arriving = Any()
 
@@ -98,7 +98,7 @@ class ShellTopScrimTest {
 
     @Test
     fun controller_registeringAgain_replacesTheProvider() {
-        val controller = ShellTopScrimController()
+        val controller = ShellEdgeScrimController()
         val key = Any()
 
         controller.register(key) { 30f }
@@ -107,5 +107,25 @@ class ShellTopScrimTest {
 
         controller.clear(key)
         assertNull(controller.scrolledPx())
+    }
+
+    @Test
+    fun leftToScroll_isKnownOnceTheLastItemIsLaidOut() {
+        assertEquals(
+            Float.MAX_VALUE,
+            leftToScrollPx(null, false, paddingPx = 80, viewportEndPx = 900)
+        )
+        assertEquals(30f, leftToScrollPx(850, false, paddingPx = 80, viewportEndPx = 900))
+        assertEquals(0f, leftToScrollPx(820, false, paddingPx = 80, viewportEndPx = 900))
+        assertEquals(0f, leftToScrollPx(100, false, paddingPx = 80, viewportEndPx = 900))
+        assertEquals(0f, leftToScrollPx(null, true, paddingPx = 80, viewportEndPx = 900))
+    }
+
+    @Test
+    fun bottomScrim_leavesPixelForPixelOverTheLastBit() {
+        assertEquals(48f, bottomScrimShownPx(heightPx = 48f, leftToScrollPx = Float.MAX_VALUE))
+        assertEquals(48f, bottomScrimShownPx(heightPx = 48f, leftToScrollPx = 48f))
+        assertEquals(47f, bottomScrimShownPx(heightPx = 48f, leftToScrollPx = 47f))
+        assertEquals(0f, bottomScrimShownPx(heightPx = 48f, leftToScrollPx = 0f))
     }
 }

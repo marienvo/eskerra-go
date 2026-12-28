@@ -156,7 +156,7 @@ class NoteReaderViewModel(
         title = document.note.title,
         noteId = document.note.id,
         path = document.content.path.value,
-        canEdit = document.note.isInbox,
+        canEdit = document.canEdit,
         document = document,
         bodyMarkdown = bodyMarkdown,
         preparedBody = preparedBody

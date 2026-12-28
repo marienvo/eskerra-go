@@ -41,10 +41,10 @@ Specs and product boundaries live in [`specs/`](specs/). Agent and project rules
 
 - Git-first setup for one workspace.
 - Clone from `file://` or sanitized `https://` remotes; manual vault sync for HTTPS.
-- Read, write (inbox only), commit all safe local changes, fetch, integrate (fast-forward or auto-merge), and push.
+- Read, write (inbox and Board notes), commit all safe local changes, fetch, integrate (fast-forward or auto-merge), and push.
 - Inbox list from markdown files; Today Hub; vault search.
 - Podcast episodes: catalog, playback, R2 playlist sync, RSS refresh.
-- Non-inbox notes are read-only except podcast checkbox writes under `General/`.
+- Notes outside an inbox or a Board are read-only except podcast checkbox writes under `General/`.
 - Floating shell navigation.
 
 **Git sync channels** (see [`specs/architecture/sync-hardening-and-recovery.md`](specs/architecture/sync-hardening-and-recovery.md)):
@@ -182,7 +182,7 @@ Important boundaries:
 - ViewModels depend on repositories or use cases, not Android `Context`.
 - Git operations live only in `data/git`.
 - Markdown parsing and wiki-link resolution live outside UI.
-- Inbox editability is a domain rule: inbox notes editable, all other notes
+- Editability is a domain rule: inbox and Board notes editable, all other notes
   read-only.
 
 ---

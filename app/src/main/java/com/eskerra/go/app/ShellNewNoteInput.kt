@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -41,22 +40,25 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 
 /** Resting height of the compact single-line pill; its 50% radius drives [PillCorner]. */
-private val SingleLineHeight = 56.dp
+internal val PillSingleLineHeight = 56.dp
 
-/** Absolute corner radius: 50% of [SingleLineHeight]. Kept fixed so the shape stays identical
+/** Absolute corner radius: 50% of [PillSingleLineHeight]. Kept fixed so the shape stays identical
  *  once the input grows into multi-line mode (a taller card with the same rounded corners). */
-private val PillCorner = 28.dp
+internal val PillCorner = 28.dp
 
-private val ControlSpacing = 8.dp
-private val HorizontalInset = 12.dp
+internal val PillSpacing = 8.dp
+internal val PillInset = 12.dp
 private val FieldMaxHeight = 180.dp
+
+internal const val SEARCH_PLACEHOLDER = "Search in vault..."
+internal const val INBOX_NOTE_PLACEHOLDER = "New inbox note..."
+internal const val BOARD_NOTE_PLACEHOLDER = "New board note..."
 
 /**
  * Bottom pill that is the inbox-note composer at rest and the live vault-search field while
  * [searchMode] is on (owned by the shell so it survives navigation). The caller wires
- * [value]/[onValueChange] to the inbox-note draft or the search query. Search has its own round
- * button left of the pill; inside search the pill shows back and clear instead of save.
- * Without [composeEnabled] only that button shows until search starts.
+ * [value]/[onValueChange] to the inbox-note draft or the search query. Search starts at
+ * [ShellSearchEntry]; inside search the pill shows back and clear instead of save.
  *
  * [fieldSignal] carries one-shot focus/caret instructions (a share prefilling the draft, a save
  * releasing the keyboard, the search button asking for the keyboard) and is handed back through
@@ -73,9 +75,9 @@ fun ShellNewNoteInput(
     isSaving: Boolean,
     errorMessage: String?,
     modifier: Modifier = Modifier,
-    composeEnabled: Boolean = true,
     fieldSignal: ShellFieldSignal? = null,
-    onFieldSignalHandled: () -> Unit = {}
+    onFieldSignalHandled: () -> Unit = {},
+    notePlaceholder: String = INBOX_NOTE_PLACEHOLDER
 ) {
     // A draft with a line break has its full height at once, instead of growing after a frame.
     var isMultiline by remember { mutableStateOf('\n' in value) }
@@ -91,11 +93,7 @@ fun ShellNewNoteInput(
 
     val keyboard = rememberPillKeyboard()
 
-    val showField = composeEnabled || searchMode
-
-    LaunchedEffect(fieldSignal, showField) {
-        // The draft's caret waits for the field.
-        if (!showField && fieldSignal is ShellFieldSignal.PlaceCaret) return@LaunchedEffect
+    LaunchedEffect(fieldSignal) {
         when (val signal = fieldSignal) {
             is ShellFieldSignal.PlaceCaret -> {
                 fieldState = caretFieldValue(value, signal.offset)
@@ -132,7 +130,7 @@ fun ShellNewNoteInput(
     // Horizontal space the action button (and the gap before it) claims from the field in
     // single-line mode. In multi-line mode the field is full width, so this is exactly how much
     // narrower the field becomes when collapsing back — used to keep the mode switch stable.
-    val reservedPx = with(LocalDensity.current) { (ControlSize + ControlSpacing).toPx() }
+    val reservedPx = with(LocalDensity.current) { (ControlSize + PillSpacing).toPx() }
     val onTextLayout: (TextLayoutResult) -> Unit = { result ->
         if (!searchMode) {
             isMultiline = when {
@@ -147,109 +145,96 @@ fun ShellNewNoteInput(
         }
     }
 
-    val placeholder = if (searchMode) "Search in vault..." else "New inbox note..."
+    val placeholder = if (searchMode) SEARCH_PLACEHOLDER else notePlaceholder
     val actionButton: @Composable () -> Unit = {
         ShellSaveNoteButton(isSaving = isSaving, enabled = submitEnabled, onClick = onSubmit)
     }
 
-    Row(
+    Surface(
         modifier = modifier
             .fillMaxWidth()
             .windowInsetsPadding(if (keyboard.isOurs) WindowInsets.ime else NoInsets),
-        horizontalArrangement = Arrangement.spacedBy(ControlSpacing),
-        verticalAlignment = Alignment.Bottom
+        shape = RoundedCornerShape(PillCorner),
+        tonalElevation = 3.dp,
+        shadowElevation = 8.dp
     ) {
-        if (!searchMode) {
-            ShellSearchButton(size = SingleLineHeight, onClick = { onSearchModeChange(true) })
-        }
-        if (showField) {
-            Surface(
-                modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(PillCorner),
-                tonalElevation = 3.dp,
-                shadowElevation = 8.dp
+        // The text field stays at one unconditional call site inside this persistent Row so its
+        // composition identity (and keyboard focus) survives both the single-line <->
+        // multi-line switch and the note <-> search switch. Only the buttons around it change.
+        Column(modifier = Modifier.padding(vertical = if (multiline) 12.dp else 0.dp)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(
+                        if (multiline) {
+                            Modifier
+                        } else {
+                            Modifier.heightIn(
+                                min = PillSingleLineHeight
+                            )
+                        }
+                    )
+                    .padding(horizontal = PillInset),
+                horizontalArrangement = Arrangement.spacedBy(PillSpacing),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                // The text field stays at one unconditional call site inside this persistent Row so its
-                // composition identity (and keyboard focus) survives both the single-line <->
-                // multi-line switch and the note <-> search switch. Only the buttons around it change.
-                Column(modifier = Modifier.padding(vertical = if (multiline) 12.dp else 0.dp)) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .then(
-                                if (multiline) {
-                                    Modifier
-                                } else {
-                                    Modifier.heightIn(
-                                        min = SingleLineHeight
-                                    )
-                                }
-                            )
-                            .padding(horizontal = HorizontalInset),
-                        horizontalArrangement = Arrangement.spacedBy(ControlSpacing),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (searchMode) {
-                            ShellSearchCloseButton(onClick = { onSearchModeChange(false) })
+                if (searchMode) {
+                    ShellSearchCloseButton(onClick = { onSearchModeChange(false) })
+                }
+                NewNoteField(
+                    value = fieldValue,
+                    onValueChange = { typed ->
+                        val next = if (searchMode) singleLineFieldValue(typed) else typed
+                        fieldState = next
+                        if (next.text != value) {
+                            onValueChange(next.text)
                         }
-                        NewNoteField(
-                            value = fieldValue,
-                            onValueChange = { typed ->
-                                val next = if (searchMode) singleLineFieldValue(typed) else typed
-                                fieldState = next
-                                if (next.text != value) {
-                                    onValueChange(next.text)
-                                }
-                            },
-                            searchMode = searchMode,
-                            readOnly = isSaving,
-                            placeholder = placeholder,
-                            onTextLayout = onTextLayout,
-                            focusRequester = focusRequester,
-                            modifier = Modifier
-                                .weight(1f)
-                                // Not isFocused: the scroll container in between is a focus target too.
-                                .onFocusChanged { keyboard.focused = it.hasFocus }
-                        )
-                        if (searchMode && value.isNotEmpty()) {
-                            ShellSearchClearButton(
-                                onClick = {
-                                    onValueChange("")
-                                    focusRequester.requestFocus()
-                                    keyboardController?.show()
-                                }
-                            )
+                    },
+                    searchMode = searchMode,
+                    readOnly = isSaving,
+                    placeholder = placeholder,
+                    onTextLayout = onTextLayout,
+                    focusRequester = focusRequester,
+                    modifier = Modifier
+                        .weight(1f)
+                        // Not isFocused: the scroll container in between is a focus target too.
+                        .onFocusChanged { keyboard.focused = it.hasFocus }
+                )
+                if (searchMode && value.isNotEmpty()) {
+                    ShellSearchClearButton(
+                        onClick = {
+                            onValueChange("")
+                            focusRequester.requestFocus()
+                            keyboardController?.show()
                         }
-                        if (!searchMode && !multiline) {
-                            actionButton()
-                        }
-                    }
-                    if (multiline) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = HorizontalInset, vertical = 4.dp),
-                            horizontalArrangement = Arrangement.End
-                        ) {
-                            actionButton()
-                        }
-                    }
-                    errorMessage?.let {
-                        Text(
-                            text = it,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.padding(
-                                start = HorizontalInset + 8.dp,
-                                end = HorizontalInset,
-                                bottom = 8.dp
-                            )
-                        )
-                    }
+                    )
+                }
+                if (!searchMode && !multiline) {
+                    actionButton()
                 }
             }
-        } else {
-            Spacer(Modifier.weight(1f))
+            if (multiline) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = PillInset, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    actionButton()
+                }
+            }
+            errorMessage?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(
+                        start = PillInset + 8.dp,
+                        end = PillInset,
+                        bottom = 8.dp
+                    )
+                )
+            }
         }
     }
 }

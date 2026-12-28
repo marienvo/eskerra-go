@@ -45,6 +45,7 @@ import com.eskerra.go.core.usecase.LoadVaultSettings
 import com.eskerra.go.core.usecase.MaintainVaultSearchIndex
 import com.eskerra.go.core.usecase.MarkInboxEntriesDone
 import com.eskerra.go.core.usecase.MoveInboxNotes
+import com.eskerra.go.core.usecase.NoteEditability
 import com.eskerra.go.core.usecase.NotePrefetchScheduler
 import com.eskerra.go.core.usecase.RepairVaultSearchIndex
 import com.eskerra.go.core.usecase.SaveLocalSettings
@@ -58,6 +59,8 @@ import com.eskerra.go.core.usecase.TestRemoteConnection
 import com.eskerra.go.core.usecase.TouchVaultSearchPaths
 import com.eskerra.go.core.usecase.UpdateSyncToken
 import com.eskerra.go.core.usecase.WarmNote
+import com.eskerra.go.data.board.FileBoardRepository
+import com.eskerra.go.data.git.JGitNoteCommitTimes
 import com.eskerra.go.data.git.JGitWorkspaceRepository
 import com.eskerra.go.data.git.UnpushedNoteCounter
 import com.eskerra.go.data.links.OkHttpLinkPreviewRepository
@@ -74,6 +77,7 @@ import com.eskerra.go.data.share.OkHttpPageTitleFetcher
 import com.eskerra.go.data.sync.AndroidNetworkStatus
 import com.eskerra.go.data.sync.SyncRuntimeProvider
 import com.eskerra.go.data.todayhub.DataStoreActiveTodayHubStore
+import com.eskerra.go.data.todayhub.FileNoteflowRepository
 import com.eskerra.go.data.todayhub.FileTodayHubSnapshotStore
 import com.eskerra.go.data.vault.DataStoreLocalSettingsStore
 import com.eskerra.go.data.vault.FileVaultSettingsRepository
@@ -129,13 +133,17 @@ class MainActivity : ComponentActivity() {
             snapshotStore = FileInboxSnapshotStore(),
             registryUpdates = noteRegistryCache.registry
         )
+        val boardRepository = FileBoardRepository(JGitNoteCommitTimes())
+        val editability = NoteEditability(boardRepository)
         val loadNoteForReading = LoadNoteForReading(
             registryCache = noteRegistryCache,
-            contentRepository = noteContentCache
+            contentRepository = noteContentCache,
+            editability = editability
         )
         val warmNote = WarmNote(
             contentCache = noteContentCache,
             parsedMarkdownCache = parsedMarkdownCache,
+            editability = editability,
             onWarmed = { warmedNoteId, contentMs, parseMs, loaded ->
                 NoteNavTrace.log(
                     "warm.done",
@@ -145,10 +153,7 @@ class MainActivity : ComponentActivity() {
             }
         )
         val notePrefetchScheduler = NotePrefetchScheduler(warmNote = warmNote)
-        val createInboxNote = CreateInboxNote(
-            writeRepository = noteWriteRepository,
-            registryCache = noteRegistryCache
-        )
+        val createInboxNote = CreateInboxNote(noteWriteRepository, noteRegistryCache)
         val snoozeInboxNotes = SnoozeInboxNotes(
             FileInboxSnoozeRepository(syncRuntime.gitSyncMutex),
             noteRegistryCache,
@@ -167,12 +172,14 @@ class MainActivity : ComponentActivity() {
         )
         val loadEditableNote = LoadEditableNote(
             registryCache = noteRegistryCache,
-            contentRepository = noteContentCache
+            contentRepository = noteContentCache,
+            editability = editability
         )
         val saveNote = SaveNote(
             writeRepository = noteWriteRepository,
             registryCache = noteRegistryCache,
-            contentCache = noteContentCache
+            contentCache = noteContentCache,
+            editability = editability
         )
         val setDatedNoteReadStatus = SetDatedNoteReadStatus(
             repository = noteWriteRepository,
@@ -183,7 +190,7 @@ class MainActivity : ComponentActivity() {
         val loadTodayHub = LoadTodayHub(
             registryCache = noteRegistryCache,
             contentRepository = noteContentCache,
-            noteflowRepository = com.eskerra.go.data.todayhub.FileNoteflowRepository(),
+            noteflowRepository = FileNoteflowRepository(),
             parsedMarkdownCache = parsedMarkdownCache
         )
         val loadTodayHubRow = LoadTodayHubRow(noteContentCache, parsedMarkdownCache)
@@ -246,7 +253,13 @@ class MainActivity : ComponentActivity() {
             cacheDirectory = { File(cacheDir, "link-previews") }
         )
 
-        val boardUseCases = buildBoardUseCases(noteRegistryCache, activeTodayHubStore)
+        val boardUseCases = buildBoardUseCases(
+            applicationContext,
+            boardRepository,
+            noteRegistryCache,
+            noteWriteRepository,
+            activeTodayHubStore
+        )
         ColdStartTrace.markDiBuilt()
         val syncObservers = SyncObservers(
             AndroidNetworkStatus(applicationContext),

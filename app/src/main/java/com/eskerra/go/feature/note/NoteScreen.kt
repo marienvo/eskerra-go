@@ -25,9 +25,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.eskerra.go.app.LocalShellChromeInsets
+import com.eskerra.go.app.ShellEdgeScrimReveal
 import com.eskerra.go.app.ShellReadingBottomSpace
-import com.eskerra.go.app.ShellTopScrimReveal
-import com.eskerra.go.app.scrolledFromTopPx
 import com.eskerra.go.core.markdown.LazyNoteBlocks
 import com.eskerra.go.core.markdown.PreparedMarkdown
 import com.eskerra.go.core.markdown.PreparedSegment
@@ -58,7 +57,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
  * markdown renderer and reports navigation through callbacks only.
  *
  * Back navigation is a floating shell button (see `AppShell`'s `onBack`), not part of this
- * screen's content, so the whole note scrolls underneath it and the hamburger.
+ * screen's content, so the whole note scrolls underneath it.
  */
 @Composable
 fun NoteScreen(
@@ -129,7 +128,7 @@ private fun NoteReaderLoading() {
 
 /**
  * A note's title and body, with Edit below the body for editable notes, all in one [LazyColumn] so
- * they scroll together under the floating back button/hamburger — but only nearby items are
+ * they scroll together under the floating back button — but only nearby items are
  * composed. [LazyNoteBlocks.split] breaks the pre-parsed body into small segments (splitting a long
  * bullet list into chunks), which is what actually shrinks first-frame cost for a long note: no
  * amount of caching helps once the whole body has to be composed and laid out in one non-lazy
@@ -170,7 +169,7 @@ private fun NoteReaderContent(
         withFrameNanos { }
         NoteNavTrace.log("reader.firstFrame", "noteId=${sourceNoteId.value}")
     }
-    ShellTopScrimReveal { listState.scrolledFromTopPx() }
+    ShellEdgeScrimReveal(listState)
     // Reports the visible blocks' original markdown range so prefetch follows actual visible links.
     LaunchedEffect(listState, blocks) {
         if (blocks.isEmpty()) return@LaunchedEffect

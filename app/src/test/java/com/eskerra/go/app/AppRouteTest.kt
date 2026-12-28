@@ -78,9 +78,11 @@ class AppRouteTest {
     }
 
     @Test
-    fun backButtonShowsOnTheReaderOnly() {
+    fun backButtonShowsBelowATab_notOnOne() {
         assertTrue(AppRoute.hasBackButton(AppRoute.NOTE_PATTERN))
+        assertTrue(AppRoute.hasBackButton(AppRoute.SYNC_SETTINGS))
         assertFalse(AppRoute.hasBackButton(AppRoute.HOME))
+        assertFalse(AppRoute.hasBackButton(AppRoute.MORE))
         assertFalse(AppRoute.hasBackButton(null))
     }
 

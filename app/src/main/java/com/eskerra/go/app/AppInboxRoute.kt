@@ -51,6 +51,7 @@ internal fun AppInboxRoute(ctx: AppNavGraphContext, entry: NavBackStackEntry) {
             isDeleting = isDeleting,
             deleteError = deleteError,
             isSyncing = pullRefreshing,
+            scrollToTopSignal = ctx.homeSignals.inboxToTop,
             onPullToRefreshSync = ctx.appSyncViewModel::syncFromPull,
             onRetry = host.inbox::refresh,
             onEntryClick = { ctx.openInboxEntry(it) },

@@ -1,6 +1,7 @@
 package com.eskerra.go.feature.inbox
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -19,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.eskerra.go.app.ShellBarItem
 import com.eskerra.go.ui.theme.EskerraChromeTokens
 
 /** Another Noteflow whose inbox can receive notes. */
@@ -27,14 +29,14 @@ data class InboxMoveTarget(val hubFolder: String, val label: String)
 /** Opens the list of [targets]; renders nothing when there is no other Noteflow. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun InboxMoveButton(
+internal fun RowScope.InboxMoveButton(
     targets: List<InboxMoveTarget>,
     enabled: Boolean,
     onTargetSelected: (String) -> Unit
 ) {
     if (targets.isEmpty()) return
     var picking by remember { mutableStateOf(false) }
-    InboxBarAction(Icons.AutoMirrored.Filled.DriveFileMove, "Move", enabled) { picking = true }
+    ShellBarItem(Icons.AutoMirrored.Filled.DriveFileMove, "Move", { picking = true }, enabled)
     if (!picking) return
     ModalBottomSheet(
         onDismissRequest = { picking = false },

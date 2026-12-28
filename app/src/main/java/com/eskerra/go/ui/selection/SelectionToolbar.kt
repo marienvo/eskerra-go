@@ -10,7 +10,8 @@ import androidx.compose.ui.platform.TextToolbar
 import androidx.compose.ui.platform.TextToolbarStatus
 import androidx.compose.ui.text.AnnotatedString
 
-internal const val NEW_INBOX_NOTE_LABEL = "New inbox note"
+const val NEW_INBOX_NOTE_LABEL = "New inbox note"
+const val NEW_BOARD_NOTE_LABEL = "New board note"
 
 /**
  * Compose hands a selection to its toolbar only as "copy it". This clipboard lets one such copy be
@@ -37,10 +38,11 @@ internal class SelectionClipboard(var delegate: ClipboardManager) : ClipboardMan
     override fun getText(): AnnotatedString? = delegate.getText()
 }
 
-/** The floating selection menu of the platform, with [NEW_INBOX_NOTE_LABEL] in front. */
+/** The floating selection menu of the platform, with [newNoteLabel] in front. */
 internal class SelectionToolbar(
     private val view: View,
     private val clipboard: SelectionClipboard,
+    private val newNoteLabel: () -> String = { NEW_INBOX_NOTE_LABEL },
     private val newNote: () -> ((String) -> Unit)?
 ) : TextToolbar {
 
@@ -127,7 +129,7 @@ internal class SelectionToolbar(
         private fun fill(menu: Menu) {
             menu.clear()
             if (onCopy != null) {
-                if (newNote() != null) add(menu, ITEM_NEW_NOTE, NEW_INBOX_NOTE_LABEL)
+                if (newNote() != null) add(menu, ITEM_NEW_NOTE, newNoteLabel())
                 add(menu, ITEM_COPY, view.context.getString(android.R.string.copy))
             }
             if (onSelectAll != null) {

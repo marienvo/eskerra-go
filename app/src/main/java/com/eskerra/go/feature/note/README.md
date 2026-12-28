@@ -35,8 +35,8 @@ there before changing `schedulePrefetch`.
 
 ## What not to touch
 
-- **`canEdit = document.note.isInbox`** — the reader only reports the
-  read-only rule; it does not define it. The rule is a product contract
+- **`canEdit = document.canEdit`** — the reader only reports the
+  read-only rule; it does not define it (`NoteEditability` does). The rule is a product contract
   (`specs/architecture/app-contract.md`) and changing it is parity work
   (P1a), not a slice edit.
 - `PrefetchLinkedNotes` and wiki-link resolution — shared `core`/`data`

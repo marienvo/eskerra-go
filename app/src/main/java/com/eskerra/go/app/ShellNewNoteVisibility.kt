@@ -5,6 +5,7 @@ internal fun shouldShowNewNoteInput(currentRoute: String?): Boolean {
     // results.
     return currentRoute == AppRoute.HOME ||
         currentRoute == AppRoute.INBOX ||
+        currentRoute == AppRoute.RECENT ||
         AppRoute.isSearchRoute(currentRoute) ||
         AppRoute.isNoteReaderRoute(currentRoute)
 }

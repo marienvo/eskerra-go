@@ -20,8 +20,7 @@ screen and its ViewModel; it does not own indexing infrastructure.
 
 ## Entry and input
 
-The shell owns the input: a round search button beside the compose pill opens
-the search route and focuses the field. In search the pill has a back and a clear
+The shell owns the input: the search bar on the More page opens the search route and focuses the field. In search the pill has a back and a clear
 button (`app/ShellNewNoteInput.kt`, `app/ShellInputControls.kt`).
 
 ## State owner

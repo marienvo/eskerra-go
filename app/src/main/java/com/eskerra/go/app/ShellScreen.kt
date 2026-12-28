@@ -1,6 +1,7 @@
 package com.eskerra.go.app
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -22,12 +23,12 @@ import androidx.compose.ui.unit.dp
 
 /**
  * The screen that is really composed; the back stack is a few frames ahead of it. [ShellScreen]
- * writes this while composing. Only what comes later in that frame reads it: the pill, composed
- * after the screens, and drawing. That way they all change in one frame.
+ * writes this while composing. Only what comes later in that frame reads it: the tab bar and pill,
+ * composed after the screens, and drawing. That way they all change in one frame.
  */
 internal class ShownScreen {
     var entryId by mutableStateOf<String?>(null)
-    var route by mutableStateOf<String?>(null)
+    var bottom by mutableStateOf<ShellBottom?>(null)
 }
 
 /** What a screen needs to draw its own part of the floating chrome, given its route. */
@@ -36,16 +37,18 @@ internal class ShellScreenChrome(
     val currentRoute: String?,
     val shown: ShownScreen,
     val titleOf: (route: String?) -> ShellTitle?,
-    val hasPill: (route: String?) -> Boolean,
+    val bottomOf: (route: String?) -> ShellBottom,
     val onBack: () -> Unit
-)
+) {
+    fun shownBottom(): ShellBottom = shown.bottom ?: bottomOf(currentRoute)
+}
 
 internal val LocalShellScreenChrome = compositionLocalOf<ShellScreenChrome?> { null }
 
 /**
  * One destination with the chrome that belongs to it: edge scrims, workspace title and Back.
  * Drawn here rather than in [AppShell], they reach the display in the same frame as [content],
- * however long that takes to compose. A screen that is being left keeps the title it had.
+ * however long that takes to compose. A screen that is being left keeps what it had.
  */
 @Composable
 internal fun ShellScreen(entryId: String, route: String?, content: @Composable () -> Unit) {
@@ -55,47 +58,57 @@ internal fun ShellScreen(entryId: String, route: String?, content: @Composable (
         return
     }
     val isCurrent = chrome.currentEntryId == entryId
-    val cover = LocalShellChromeCover.current
-    val scrim = remember { ShellTopScrimController() }
-    val kept = remember { KeptTitle() }
+    val scrim = remember { ShellEdgeScrimController() }
+    val kept = remember { KeptChrome() }
     val title = if (isCurrent || !kept.isSet) chrome.titleOf(route) else kept.title
+    val bottom = kept.bottom.takeUnless { isCurrent } ?: chrome.bottomOf(route)
     SideEffect {
         kept.title = title
+        kept.bottom = bottom
         kept.isSet = true
     }
     if (isCurrent) {
         chrome.shown.entryId = entryId
-        chrome.shown.route = route
+        chrome.shown.bottom = bottom
     }
 
     CompositionLocalProvider(
-        LocalShellTopScrim provides scrim,
-        LocalShellChromeInsets provides rememberShellChromeInsets(chrome.hasPill(route))
+        LocalShellEdgeScrim provides scrim,
+        LocalShellChromeInsets provides rememberShellChromeInsets(bottom)
     ) {
         Box(Modifier.fillMaxSize()) {
-            Box(Modifier.fillMaxSize().shellEdgeScrimOverlay()) { content() }
+            Box(Modifier.fillMaxSize().shellEdgeScrimOverlay(bottom)) { content() }
+            ShellTopChrome(
+                title = title,
+                // A second tap must not leave the screen below as well.
+                onBack = { if (isCurrent) chrome.onBack() }.takeIf { AppRoute.hasBackButton(route) }
+            )
+        }
+    }
+}
 
-            if (title != null && !cover.covered) {
-                ShellWorkspaceTitle(
-                    title = title,
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .statusBarsPadding()
-                        .padding(top = ShellChromeCenterFromStatusBar - ShellTopChromeHeight / 2)
-                )
-            }
-            if (AppRoute.hasBackButton(route) && !cover.covered) {
-                ShellChromeButton(
-                    // A second tap must not leave the screen below as well.
-                    onClick = { if (isCurrent) chrome.onBack() },
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .statusBarsPadding()
-                        .padding(start = 16.dp, top = ShellChromeButtonTop)
-                ) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                }
-            }
+/** Composed after the content, so that a selection there replaces it in the same frame. */
+@Composable
+private fun BoxScope.ShellTopChrome(title: ShellTitle?, onBack: (() -> Unit)?) {
+    if (LocalShellChromeCover.current.covered) return
+    if (title != null) {
+        ShellWorkspaceTitle(
+            title = title,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .padding(top = ShellChromeCenterFromStatusBar - ShellTopChromeHeight / 2)
+        )
+    }
+    if (onBack != null) {
+        ShellChromeButton(
+            onClick = onBack,
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .statusBarsPadding()
+                .padding(start = 16.dp, top = ShellChromeButtonTop)
+        ) {
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
         }
     }
 }
@@ -115,7 +128,8 @@ internal fun Modifier.hideOnceReplaced(entryId: String): Modifier {
     }
 }
 
-private class KeptTitle {
+private class KeptChrome {
     var title: ShellTitle? = null
+    var bottom: ShellBottom? = null
     var isSet = false
 }

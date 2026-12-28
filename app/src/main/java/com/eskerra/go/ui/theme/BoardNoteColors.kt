@@ -4,11 +4,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import com.eskerra.go.core.board.BoardNoteColor
 
-/** Board card colors, from Studio's `packages/eskerra-tokens/src/boardNoteColors.ts`. */
+/**
+ * Board card colors for the dark theme. Each has the hue of its light counterpart in Studio's
+ * `packages/eskerra-tokens/src/boardNoteColors.ts`, all at one lightness (OKLCH 0.36), so that the
+ * same light text reads well on every card.
+ */
 object BoardNoteColors {
     data class Card(val background: Color, val title: Color, val secondary: Color)
 
-    private val TintedText = Color(0xFF111418)
     private const val SECONDARY_TINT = 0.28f
 
     private val Plain = Card(
@@ -19,25 +22,25 @@ object BoardNoteColors {
 
     fun card(color: BoardNoteColor?): Card {
         val fill = fill(color ?: return Plain)
-        return Card(fill, TintedText, lerp(TintedText, fill, SECONDARY_TINT))
+        return Card(fill, Plain.title, lerp(Plain.title, fill, SECONDARY_TINT))
     }
 
     private fun fill(color: BoardNoteColor): Color = when (color) {
-        BoardNoteColor.SAND -> Color(0xFFF1E4CD)
-        BoardNoteColor.CLAY -> Color(0xFFEED1C2)
-        BoardNoteColor.BLUSH -> Color(0xFFFCD0D1)
-        BoardNoteColor.ROSE -> Color(0xFFFAC9E2)
-        BoardNoteColor.MAUVE -> Color(0xFFEACCEC)
-        BoardNoteColor.LILAC -> Color(0xFFDDD1FB)
-        BoardNoteColor.PERIWINKLE -> Color(0xFFCDDAFA)
-        BoardNoteColor.SKY -> Color(0xFFC6E3F9)
-        BoardNoteColor.MIST -> Color(0xFFC6ECEB)
-        BoardNoteColor.SAGE -> Color(0xFFCEEACE)
-        BoardNoteColor.MOSS -> Color(0xFFD4EAC0)
-        BoardNoteColor.CITRON -> Color(0xFFEBEAB2)
-        BoardNoteColor.HONEY -> Color(0xFFF8E5AC)
-        BoardNoteColor.APRICOT -> Color(0xFFFED6B7)
-        BoardNoteColor.STONE -> Color(0xFFDFDFD9)
-        BoardNoteColor.SLATE -> Color(0xFFD3DEE7)
+        BoardNoteColor.SAND -> Color(0xFF483B23)
+        BoardNoteColor.CLAY -> Color(0xFF523526)
+        BoardNoteColor.BLUSH -> Color(0xFF592F32)
+        BoardNoteColor.ROSE -> Color(0xFF542F44)
+        BoardNoteColor.MAUVE -> Color(0xFF4D314F)
+        BoardNoteColor.LILAC -> Color(0xFF413659)
+        BoardNoteColor.PERIWINKLE -> Color(0xFF303C5C)
+        BoardNoteColor.SKY -> Color(0xFF214157)
+        BoardNoteColor.MIST -> Color(0xFF174545)
+        BoardNoteColor.SAGE -> Color(0xFF284529)
+        BoardNoteColor.MOSS -> Color(0xFF32441F)
+        BoardNoteColor.CITRON -> Color(0xFF413F14)
+        BoardNoteColor.HONEY -> Color(0xFF493C11)
+        BoardNoteColor.APRICOT -> Color(0xFF553519)
+        BoardNoteColor.STONE -> Color(0xFF3E3D38)
+        BoardNoteColor.SLATE -> Color(0xFF343F48)
     }
 }

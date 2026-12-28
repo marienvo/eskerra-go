@@ -6,14 +6,37 @@ Product behavior and boundaries for the native Android app. Non-obvious rules th
 
 - Git-first workspace setup (one workspace per install).
 - Clone from `file://` or sanitized `https://` remotes; vault sync for HTTPS remotes only.
-- Inbox page listing markdown files; create and edit inbox notes; non-inbox notes read-only.
-- Boards (folders with a `.board` marker) as read-only card overviews; see [boards.md](boards.md).
+- Inbox page listing markdown files; create and edit inbox notes and notes directly in a Board; other notes read-only.
+- Boards (folders with a `.board` marker) as card overviews; see [boards.md](boards.md).
 - Markdown reader with clickable wiki links (title or filename stem, case-insensitive; path-like targets stay case-sensitive).
 - Full-text vault search (SQLite FTS5).
 - HTTPS remote sync: commits all local vault changes; integrates remote via fast-forward or auto-merge with conflict sidecars. Runs on the sync button and automatically on note writes, boot, and foreground return — always foreground work, never a background scheduler.
 - R2 binary downloads with a downloaded-binaries tile in sync settings.
-- Floating shell chrome with a menu and sync status dot. The menu is a drawer from the side of its
-  button; it closes on a scrim tap, Back or a swipe to that edge, and opens only by the button.
+- A tab bar at the bottom with a sync status dot; see [Tab bar](#tab-bar).
+
+## Tab bar
+
+Every screen but the editor has a bar with the tabs. It has the color of the page, and content fades
+out above it. The active tab has the accent color, the others are muted. The keyboard closes over the bar.
+
+| Workspace | Tabs |
+| --- | --- |
+| Noteflow | Home, Inbox, More |
+| Board | Home, Recent, More |
+
+- **Home** on a noteflow always shows the current week, from any screen; on a Board it returns to
+  the Board as it was left.
+- **Inbox** opens the inbox page or returns to it. Its badge counts the rows, up to "99+"; there is
+  none when the inbox is empty or not read yet. After a start straight into a note it waits for the
+  first visit to Home or the inbox.
+- **More** is a page of tiles: how the sync stands, sync status, sync settings and reminder settings.
+  The first one leads to where a problem is solved. It carries the [sync dot](#shell-sync-indicator).
+  At its bottom is the [search bar](#search-entry). The screens behind the tiles have a Back button.
+- **Recent** on a Board lists the notes opened last. See [boards.md](boards.md).
+- Tapping the tab of Home, the inbox or Recent while it is on display scrolls it to the top.
+- A note keeps the tab it was opened from. Search and the settings belong to More.
+- Below each tab there is only Home, so system Back from a tab leads there.
+- The tab, like the title, changes in the same frame as the screen.
 
 ## Workspaces and the title bar
 
@@ -21,7 +44,7 @@ A workspace is a noteflow or a [Board](boards.md). Home, the inbox page, the rea
 name the active one in a title that stays put while the content scrolls.
 
 - Tapping the name leads to that workspace's Home. On Home already, a noteflow returns to the
-  current week and a Board scrolls to the top.
+  top of the current week and a Board scrolls to the top.
 - With two or more workspaces the title has a ▾ that lists them, noteflows first, and a horizontal
   swipe over the title goes to the next or previous one, stopping at both ends. Switching from a
   note leads to Home. On the inbox page, switching to another noteflow stays there and shows its
@@ -29,9 +52,11 @@ name the active one in a title that stays put while the content scrolls.
 - In the editor each of these is a way out, so with unsaved text it asks what
   [Back](#leaving-the-editor) asks.
 - Title, Back and edge fades belong to the screen and are drawn with it (`ShellScreen`), so opening
-  or leaving a screen is one change of picture. Only the menu and the compose pill stay put.
+  or leaving a screen is one change of picture. Only the tab bar and the compose pill stay put.
 - Content fades into the page behind the title, in one long curve without a solid bar or an edge.
   The fade stretches with the first 32 dp of scrolling, so at rest nothing on the page is dimmed.
+- At the bottom content fades out as long as there is more below. Over the last 48 dp of the page
+  the fade moves down as far as the content moves up, so at the end nothing is dimmed.
   An inbox selection brings its own solid bars instead.
 - A notification, and a link to a week file, activate the noteflow they belong to.
 
@@ -40,8 +65,7 @@ name the active one in a title that stays put while the content scrolls.
 With unsaved text, Back (button or system) and the workspace title ask "Save changes?": Save, Discard
 (drops the text and its draft) or Cancel. After Save or Discard the user ends up where they were
 going; if saving fails they stay, and the switch is forgotten. Without changes leaving is immediate,
-and while a save runs it does nothing. The menu does not ask: it opens on top of the editor, which
-keeps its text.
+and while a save runs it does nothing. The editor has no tab bar.
 
 Saving is one change of picture: from the editor to the note with its new text. Until then the
 editor does not move: the keyboard stays up, no message appears, and the button says "Saving…" only
@@ -50,25 +74,16 @@ when the save takes long enough to notice (300 ms). A failed save shows its mess
 ## Noteflow Home and the inbox page
 
 Each screen has one job: Home is for reading the week, the inbox is for working through what came
-in.
+in. Home shows nothing of the inbox: the tab's badge tells that something is there.
 
 - One **week header** names the shown week (`This week`, `Last week`, `3 weeks ago`, `Next week`,
   …) with its date range, today's place in it and the previous/next arrows. The date column has no
   heading of its own. Outside the current week a **Today** button before the arrows returns to it;
   the arrows do not move.
-- A noteflow's Home starts with the **Inbox**, then the week. The Inbox line shows how many rows
-  the inbox holds, is muted without a number when there are none, and keeps its height whatever it
-  shows. While the inbox is not read yet it shows no number and no rows.
-- Under the line are at most three rows, for looking at: due reminders first (latest due first),
-  then notes and unread dated notes (newest first), then actions and rows without a time. Reminders
-  take at most two places while there is anything else. A row shows the age dot, the title on one
-  line, the date and the kind. A tap opens what it is about, and Back returns to Home. Nothing is
-  selected here. A row that arrives while the week is scrolled into view does not move it.
 - Home shows no dated-folder links and no `.flow` links.
-- The line opens the inbox page. It has Back, the menu, the compose pill and pull to sync. It has
-  the workspace title like any other screen; its own name is a heading above the rows, where Home
-  has the line that leads to it.
-- A note saved from the pill on Home raises the count.
+- The inbox page has the workspace title, the compose pill and pull to sync; its own name is a
+  heading above the rows. As a tab it has no Back button.
+- A note saved from the pill raises the count, also from a note.
 - A week opened from an inbox row shows on Home; Back returns to the inbox.
 - An empty inbox shows "All clear" in the middle of the page. It fades in only when the last row
   leaves while the page is open. An inbox that is not read yet stays blank.
@@ -77,8 +92,8 @@ in.
 
 A row's age dot or a long press starts a selection; while it lasts a tap on a row toggles it, and
 rows of the other kind are dimmed. Close and the count take the title's place, and the actions take
-the compose pill's place, with their names under them. Title, buttons and pill are hidden, and the
-rows do not move. Back or close ends the selection. Delete asks first, as it cannot be undone here.
+the tab bar's place: the same bar, with the same height and columns. Title, tabs and pill are hidden,
+and the rows do not move. Back or close ends the selection. Delete asks first, as it cannot be undone here.
 
 ## Share target (other apps → inbox draft)
 
@@ -102,7 +117,7 @@ Rules that follow from that:
 - **`EXTRA_SUBJECT` wins and costs no network call.** The page `<title>` is fetched only when no usable subject arrived; it is bounded (4 s, 256 KB, textual responses only) and any failure is silent — the draft is already usable, and the user simply types the title.
 - **A late-arriving fetched title is applied only while the draft is untouched** — still byte-for-byte what the app wrote for that share, with no save in flight. One keystroke and it is dropped silently.
 - **A share never destroys typed text**: it takes a blank draft, otherwise it appends below. A share arriving mid-save is replayed after the save settles.
-- **A share always lands where the pill is visible**: it pops out of search (the pill drives the query there) and leaves a Board for the last noteflow (a Board has no pill), and leaves the user in place on Home, the inbox or a note reader. It ends an inbox selection, which hides the pill.
+- **A share always lands where the pill is visible**: it leaves search and More for Home (the pill does not write a note there) and leaves a Board for the last noteflow (a share always goes to the inbox), and leaves the user in place on Home, the inbox or a note reader. It ends an inbox selection, which hides the pill.
 - If the workspace is not set up yet, the share waits and is delivered once setup completes; it is not persisted across process death.
 - `MainActivity` is `singleTask`, so a share reuses the single existing instance instead of building a second composition root. Consequence: **Back after a share returns to the launcher**, not to the sharing app.
 
@@ -114,9 +129,10 @@ The pill rides on its own keyboard only. One that another field leaves behind, s
 
 ## Search entry
 
-At rest the compose pill only writes a note. Search has its own round button to its left.
+The compose pill only writes a note. Search starts at the search bar on More, for every workspace.
 
-- Tapping it focuses the field and raises the keyboard, with a previous term selected.
+- Tapping it opens the search page: the same bar as a text field, with the keyboard up and a previous
+  term selected. Back leads to More.
 - In search the pill shows back and clear. Results follow the typing; the keyboard's search key only hides the keyboard.
 - Returning from a result keeps the term and results and leaves the keyboard down.
 - Leaving search releases focus, so nothing lands in the draft unnoticed. The draft survives a search untouched.
@@ -125,7 +141,7 @@ At rest the compose pill only writes a note. Search has its own round button to 
 
 Text in the note reader (title and body) and the week columns on Home is selectable by long-press. Controls are not: inbox rows, navigation, headers, index and link cards.
 
-The selection menu offers **New inbox note** (not while a Board is active), Copy and Select all. New inbox note puts the selection in the compose pill and **never saves by itself**; the clipboard is left as it was.
+The selection menu offers **New inbox note** (on a Board **New board note**), Copy and Select all. It puts the selection in the compose pill and **never saves by itself**; the clipboard is left as it was.
 
 - Line 1 of the selection is line 1 of the pill (h1 and filename). A line over 120 characters or a bare URL leaves line 1 empty, as for a share.
 - Typed text is never replaced: the selection is appended below it.
@@ -180,7 +196,7 @@ All JGit mutations share one process-wide mutex. Details: [sync-hardening-and-re
 path as the button, with coalescing so rapid triggers collapse to one follow-up. Note writes are
 bundled and leaving the app delivers them; see
 [sync-hardening-and-recovery.md](sync-hardening-and-recovery.md#delivery). Automatic syncs show
-**no toasts**: the shell dot, the menu status line and the sync screen carry the detail.
+**no toasts**: the shell dot, the first tile on More and the sync screen carry the detail.
 Boot's sync waits until launch has settled and one frame has been drawn, keeping Git and network work
 off the startup path ([boot-optimization.md](boot-optimization.md)); the first `ON_START` of the
 process is boot's, so it does not sync twice.
@@ -191,8 +207,8 @@ Vault sync auto-merges diverged histories with conflict sidecars.
 
 ## Shell sync indicator
 
-A fixed dot on the hamburger; the button never moves or changes shape. The first matching rule wins,
-and the menu's top line spells it out ([SyncDot.kt](app/src/main/java/com/eskerra/go/core/model/SyncDot.kt)).
+A dot on the More tab. The first matching rule wins,
+and the first tile on More spells it out ([SyncDot.kt](app/src/main/java/com/eskerra/go/core/model/SyncDot.kt)).
 
 | State | Dot |
 | --- | --- |
@@ -203,7 +219,7 @@ and the menu's top line spells it out ([SyncDot.kt](app/src/main/java/com/eskerr
 | Something open, within that margin | none |
 | Everything confirmed | none |
 
-No dot means: equal to GitHub at the last check, whose time the menu shows. Opening the app requests a
+No dot means: equal to GitHub at the last check, whose time that tile shows. Opening the app requests a
 check, so a failed fetch turns yellow even with nothing to push. Loading spinners elsewhere appear
 only after 300 ms.
 

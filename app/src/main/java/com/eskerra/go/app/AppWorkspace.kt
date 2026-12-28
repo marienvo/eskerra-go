@@ -8,24 +8,31 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import com.eskerra.go.core.board.BoardRef
-import com.eskerra.go.core.model.NoteId
 import com.eskerra.go.core.model.WorkspaceConfig
 import com.eskerra.go.core.workspace.WorkspaceEntry
 import com.eskerra.go.core.workspace.WorkspaceOrder
 import com.eskerra.go.core.workspace.WorkspaceRef
+import com.eskerra.go.feature.inbox.InboxViewModel
 import com.eskerra.go.feature.todayhub.TodayHubUiState
 import com.eskerra.go.feature.todayhub.TodayHubViewModel
 import com.eskerra.go.feature.todayhub.WorkspaceHeader
 import com.eskerra.go.feature.workspace.ActiveWorkspace
 import com.eskerra.go.feature.workspace.ActiveWorkspaceViewModel
+import com.eskerra.go.ui.selection.NEW_BOARD_NOTE_LABEL
+import com.eskerra.go.ui.selection.NEW_INBOX_NOTE_LABEL
 
 /** One-off requests from the shell to the screens: go back to the start, or make room. */
 internal class HomeSignals {
-    /** The notes behind the inbox rows Home shows; they are read ahead with Home's links. */
-    var homePreviewNotes by mutableStateOf(emptyList<NoteId>())
+    /** Home's inbox, once Home or the inbox page was shown; the tab bar counts its rows. */
+    var inbox by mutableStateOf<InboxViewModel?>(null)
+
+    /** Home's list starts at its top again when this changes. */
+    var homeListEpoch by mutableIntStateOf(0)
 
     var noteflowReselect by mutableIntStateOf(0)
     var boardToTop by mutableIntStateOf(0)
+    var inboxToTop by mutableIntStateOf(0)
+    var recentToTop by mutableIntStateOf(0)
 
     /** A share filled the compose pill, which a selection would keep out of sight. */
     var shareArrived by mutableIntStateOf(0)
@@ -100,6 +107,7 @@ internal fun shellTitleOf(
 /** Home, and every screen that is about something in the active workspace. */
 internal fun hasWorkspaceTitle(route: String?): Boolean = route == AppRoute.HOME ||
     route == AppRoute.INBOX ||
+    route == AppRoute.RECENT ||
     route == AppRoute.EDITOR_PATTERN ||
     AppRoute.isNoteReaderRoute(route)
 
@@ -111,3 +119,7 @@ private fun activeEntryOf(active: ActiveWorkspace, header: WorkspaceHeader?): Wo
         is ActiveWorkspace.Board ->
             WorkspaceEntry(WorkspaceRef.Board(active.ref), active.ref.name)
     }
+
+/** What the selection menu calls a new note: it goes where the compose pill puts it. */
+internal fun newNoteLabelOf(active: ActiveWorkspace): String =
+    if (active is ActiveWorkspace.Board) NEW_BOARD_NOTE_LABEL else NEW_INBOX_NOTE_LABEL

@@ -1,9 +1,11 @@
 package com.eskerra.go.app
 
+import android.widget.Toast
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.key
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavHostController
+import com.eskerra.go.core.model.NoteId
 import com.eskerra.go.core.model.WorkspaceConfig
 import com.eskerra.go.core.repository.ActiveTodayHubStore
 import com.eskerra.go.core.usecase.CreateInboxNote
@@ -18,7 +20,7 @@ import java.io.File
 import kotlinx.coroutines.CoroutineScope
 
 /**
- * Assembles the bottom pill's state: the inbox composer, the search input it is multiplexed with,
+ * Assembles the bottom pill's state: the composer of the active workspace, the search input it is multiplexed with,
  * and the share intake that can seed the draft from another app.
  *
  * Owning all three here keeps navigation in one place — a share must land where the pill is
@@ -44,21 +46,32 @@ internal fun rememberShellInput(
     active: ActiveWorkspace,
     signals: HomeSignals
 ): AppShellInputState {
-    val newNoteInputState = rememberShellNewNoteInputState(
+    val context = LocalContext.current
+    val onSaved: (NoteId) -> Unit = { noteId ->
+        markInboxNotesChanged()
+        appSyncViewModel.requestSyncAfterWrite()
+        scope.touchVaultSearchPathsAsync(
+            touchVaultSearchPaths,
+            currentConfig,
+            filesDir,
+            listOf(noteId.value)
+        )
+        Toast.makeText(context, "Saved", Toast.LENGTH_SHORT).show()
+    }
+    // Always there, also on a Board: it is where a share lands.
+    val inboxInputState = rememberShellNewNoteInputState(
         currentConfig = currentConfig,
         filesDir = filesDir,
         createInboxNote = createInboxNote,
         activeTodayHubStore = activeTodayHubStore,
-        touchVaultSearchPaths = touchVaultSearchPaths,
-        appSyncViewModel = appSyncViewModel,
-        scope = scope,
-        markInboxNotesChanged = markInboxNotesChanged,
+        onSaved = onSaved,
         shareIntake = shareIntake,
         onSharePrefillApplied = {
             signals.shareArrived++
             when (shareNavAction(currentRoute, active == ActiveWorkspace.Noteflow)) {
                 ShareNavAction.NoOp -> Unit
-                ShareNavAction.PopSearch -> navController.popBackStack()
+                ShareNavAction.ShowHome ->
+                    navController.popBackStack(AppRoute.HOME, inclusive = false)
                 ShareNavAction.ShowNoteflowHome -> {
                     workspace.showNoteflow()
                     navController.popBackStack(AppRoute.HOME, inclusive = false)
@@ -66,11 +79,19 @@ internal fun rememberShellInput(
             }
         }
     )
-    val context = LocalContext.current
-    val noteNotFound: (String) -> Unit = remember(context) {
-        { showNoteNotFoundToast(context, "Note not found") }
+    val newNoteInputState = if (active is ActiveWorkspace.Board) {
+        key(active.ref) {
+            rememberBoardNoteInputState(currentConfig, filesDir, active.ref) { noteId ->
+                // The new note is on top of whichever list is on screen.
+                signals.boardToTop++
+                signals.recentToTop++
+                onSaved(noteId)
+            }
+        }
+    } else {
+        inboxInputState
     }
-    val shellInput = rememberAppShellInputState(
+    return rememberAppShellInputState(
         currentConfig = currentConfig,
         filesDir = filesDir,
         searchVault = searchVault,
@@ -80,14 +101,4 @@ internal fun rememberShellInput(
         currentRoute = currentRoute,
         newNoteInputState = newNoteInputState
     )
-    // A Board has no inbox: nothing there may start a note.
-    return if (active is ActiveWorkspace.Board) {
-        shellInput.copy(
-            presentation = shellInput.presentation.copy(composeEnabled = false),
-            onTextSelected = null,
-            onMissingLinkTapped = noteNotFound
-        )
-    } else {
-        shellInput
-    }
 }

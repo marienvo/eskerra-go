@@ -73,7 +73,7 @@ Wiki-link opens use [NoteContentCache](app/src/main/java/com/eskerra/go/data/not
 
 [NoteReaderViewModel](app/src/main/java/com/eskerra/go/feature/note/NoteReaderViewModel.kt) prepares the body (`ParsedMarkdownCache.get`) *before* publishing `Content`, so title and body always reach the screen in the same frame: a warm hit does not suspend, so there is never a title-before-body flash, and a note already on the back stack re-shows instantly with its scroll position intact (the body was never empty at first layout, so the restored scroll offset is never clamped to 0).
 
-**Home-screen prefetch** ([AppBootEffects](app/src/main/java/com/eskerra/go/app/AppBootEffects.kt)): strictly after `launchSettled` (one frame past settle, plus a fixed delay — `HOME_PREFETCH_DELAY_MS`), the notes of Home's inbox rows and then the loaded week row's links (via [TodayHubPrefetchTargets](app/src/main/java/com/eskerra/go/feature/todayhub/TodayHubPrefetchTargets.kt)) are submitted, in one batch, to the same `NotePrefetchScheduler`. This never sits on the startup path — `shouldSubmitHomePrefetch` gates it on `launchSettled` — and is automatically superseded the moment any note is opened, since `submit` always replaces the previous batch.
+**Home-screen prefetch** ([AppBootEffects](app/src/main/java/com/eskerra/go/app/AppBootEffects.kt)): strictly after `launchSettled` (one frame past settle, plus a fixed delay — `HOME_PREFETCH_DELAY_MS`), the loaded week row's links (via [TodayHubPrefetchTargets](app/src/main/java/com/eskerra/go/feature/todayhub/TodayHubPrefetchTargets.kt)) are submitted, in one batch, to the same `NotePrefetchScheduler`. This never sits on the startup path — `shouldSubmitHomePrefetch` gates it on `launchSettled` — and is automatically superseded the moment any note is opened, since `submit` always replaces the previous batch.
 
 **Noteflow switch** ([TodayHubViewModel](app/src/main/java/com/eskerra/go/feature/todayhub/TodayHubViewModel.kt)): a switch paints from the in-memory registry, the last discovered `.flow` files and the shared content/parse caches, then runs the full scan and publishes again only if something changed. Hub, week row and inbox filter change in the same frame. After each completed full load (so never before `launchSettled`) up to 8 other hubs are parsed ahead, one at a time.
 
@@ -106,14 +106,14 @@ Cold start dismisses the Android splash screen (inset foreground via `drawable/i
 first tap but deliberately does not autofocus. Inbox and Today Hub then paint from their snapshots
 or quiet placeholders while **launch settled** continues to gate deferred work.
 
-Home itself appears in one step: `NoteflowHomeScreen` stays blank until both the inbox and the Today Hub
-have left `Loading`, for at most 400 ms, and the hub snapshot's Markdown is parsed (alongside the
+Home itself appears in one step: `NoteflowHomeScreen` stays blank until the Today Hub
+has left `Loading`, for at most 400 ms, and the hub snapshot's Markdown is parsed (alongside the
 registry read) before the hub is published. An inbox that has not been read yet is blank, never
 "All clear".
 
 The stored choice between noteflow and [Board](boards.md) is read from the same DataStore as the
 active hub. Until it is known neither Home nor the compose pill is drawn, so the splash covers that
-read. On a Board the search button alone marks the input ready, and Home counts as ready after at
+read. On a Board, which has no pill, the tab bar marks the input ready, and Home counts as ready after at
 most 400 ms.
 
 **Launch settled** means:

@@ -1,5 +1,6 @@
 package com.eskerra.go.app
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
@@ -40,7 +41,7 @@ internal val ShellTopScrimFeather = 64.dp
  */
 internal const val TOP_SCRIM_GROWTH = 2f
 
-/** Extra fade above the navigation bar inset for the bottom edge scrim. */
+/** How far the bottom scrim reaches above the navigation bar, or above the tab bar. */
 internal val ShellBottomScrimExtra = 48.dp
 
 private const val SCRIM_MID_ALPHA = 0.6f
@@ -79,7 +80,7 @@ internal fun topScrimBottomPx(scrolledPx: Float, restPx: Float, featherPx: Float
     restPx + scrolledPx.coerceIn(0f, featherPx / TOP_SCRIM_GROWTH) * TOP_SCRIM_GROWTH
 
 /**
- * How far (px) this list is scrolled from its top, for [ShellTopScrimReveal]. Exact until the first
+ * How far (px) this list is scrolled from its top, for [ShellEdgeScrimReveal]. Exact until the first
  * item has left the screen, top content padding included; [Float.MAX_VALUE] after that.
  *
  * `firstVisibleItemScrollOffset` cannot do this: it restarts at 0 once the first item is past the
@@ -108,59 +109,124 @@ internal fun scrolledFromTopPx(firstItemOffsetPx: Int?, isEmpty: Boolean): Float
     else -> Float.MAX_VALUE
 }
 
+/** How far (px) this list can still scroll, for the bottom scrim; unbounded until its last item. */
+internal fun LazyListState.leftToScrollPx(): Float {
+    val info = layoutInfo
+    val last = info.visibleItemsInfo.lastOrNull()
+    return leftToScrollPx(
+        lastItemEndPx = last?.takeIf { it.index == info.totalItemsCount - 1 }
+            ?.let { it.offset + it.size },
+        isEmpty = info.totalItemsCount == 0,
+        paddingPx = info.afterContentPadding,
+        viewportEndPx = info.viewportEndOffset
+    )
+}
+
+/** The same for a staggered grid, whose longest column decides. */
+internal fun LazyStaggeredGridState.leftToScrollPx(): Float {
+    val info = layoutInfo
+    val items = info.visibleItemsInfo
+    return leftToScrollPx(
+        lastItemEndPx = items.takeIf { all -> all.any { it.index == info.totalItemsCount - 1 } }
+            ?.maxOf { it.offset.y + it.size.height },
+        isEmpty = info.totalItemsCount == 0,
+        paddingPx = info.afterContentPadding,
+        viewportEndPx = info.viewportEndOffset
+    )
+}
+
+internal fun leftToScrollPx(
+    lastItemEndPx: Int?,
+    isEmpty: Boolean,
+    paddingPx: Int,
+    viewportEndPx: Int
+): Float = when {
+    lastItemEndPx != null ->
+        (lastItemEndPx + paddingPx - viewportEndPx).coerceAtLeast(0).toFloat()
+    isEmpty -> 0f
+    else -> Float.MAX_VALUE
+}
+
 /**
  * Knows how far the current screen has scrolled. A screen whose content scrolls under the floating
- * buttons registers a provider via [ShellTopScrimReveal]. Without one nothing can be under the
- * buttons, so there is no scrim. While a screen change keeps two screens composed, the one that
- * arrived last decides.
+ * buttons registers a provider via [ShellEdgeScrimReveal]. Without one nothing can be under the
+ * buttons or the bar, so there is no scrim. While a screen change keeps two screens composed, the
+ * one that arrived last decides.
  */
-internal class ShellTopScrimController {
-    private var scrollProviders by mutableStateOf(emptyList<Pair<Any, () -> Float>>())
+internal class ShellEdgeScrimController {
+    private class Provider(
+        val key: Any,
+        val leftToScrollPx: () -> Float,
+        val scrolledPx: () -> Float
+    )
+
+    private var providers by mutableStateOf(emptyList<Provider>())
 
     /** The scrolled distance (px), possibly unbounded; null when no screen is registered. */
-    fun scrolledPx(): Float? = scrollProviders.lastOrNull()?.second?.invoke()
+    fun scrolledPx(): Float? = providers.lastOrNull()?.scrolledPx?.invoke()
 
-    fun register(key: Any, scrolledPx: () -> Float) {
-        scrollProviders = scrollProviders.filter { it.first != key } + (key to scrolledPx)
+    /** The distance (px) to the end of the page, possibly unbounded. */
+    fun leftToScrollPx(): Float = providers.lastOrNull()?.leftToScrollPx?.invoke() ?: 0f
+
+    fun register(key: Any, leftToScrollPx: () -> Float = { 0f }, scrolledPx: () -> Float) {
+        providers = providers.filter { it.key != key } + Provider(key, leftToScrollPx, scrolledPx)
     }
 
     fun clear(key: Any) {
-        scrollProviders = scrollProviders.filter { it.first != key }
+        providers = providers.filter { it.key != key }
     }
 }
 
-internal val LocalShellTopScrim = compositionLocalOf { ShellTopScrimController() }
+internal val LocalShellEdgeScrim = compositionLocalOf { ShellEdgeScrimController() }
+
+@Composable
+fun ShellEdgeScrimReveal(state: LazyListState) =
+    ShellEdgeScrimReveal(state::scrolledFromTopPx, state::leftToScrollPx)
+
+@Composable
+fun ShellEdgeScrimReveal(state: LazyStaggeredGridState) =
+    ShellEdgeScrimReveal(state::scrolledFromTopPx, state::leftToScrollPx)
+
+@Composable
+fun ShellEdgeScrimReveal(state: ScrollState) = ShellEdgeScrimReveal(
+    scrolledPx = { state.value.toFloat() },
+    leftToScrollPx = { (state.maxValue - state.value).toFloat() }
+)
 
 /**
- * Puts the top scrim over this screen and lets its fade follow [scrolledPx]: the distance, in px,
- * this screen has scrolled from rest. It is read during drawing, not composition, so scrolling
- * doesn't trigger recomposition. Unregisters when this composable leaves composition.
+ * Puts the scrims over this screen and lets them follow the distance, in px, that it has scrolled
+ * and can still scroll. Both are read during drawing, not composition, so scrolling doesn't
+ * trigger recomposition. Unregisters when this composable leaves composition.
  */
 @Composable
-fun ShellTopScrimReveal(scrolledPx: () -> Float) {
-    val controller = LocalShellTopScrim.current
+private fun ShellEdgeScrimReveal(scrolledPx: () -> Float, leftToScrollPx: () -> Float) {
+    val controller = LocalShellEdgeScrim.current
     val currentScrolledPx by rememberUpdatedState(scrolledPx)
+    val currentLeftToScrollPx by rememberUpdatedState(leftToScrollPx)
     DisposableEffect(controller) {
         val key = Any()
-        controller.register(key) { currentScrolledPx() }
+        controller.register(key, { currentLeftToScrollPx() }) { currentScrolledPx() }
         onDispose { controller.clear(key) }
     }
 }
 
 /** Draws edge scrims over content without intercepting touch events. */
 @Composable
-internal fun Modifier.shellEdgeScrimOverlay(): Modifier {
+internal fun Modifier.shellEdgeScrimOverlay(bottom: ShellBottom): Modifier {
     val background = MaterialTheme.colorScheme.background
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navigationBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val bottomHeight = navigationBarBottom + ShellBottomScrimExtra
-    val topScrimController = LocalShellTopScrim.current
+    // The tab bar has the page's color, so content fades out above it.
+    val fadeEnd = if (bottom.hasBar) navigationBarBottom + shellBottomBarHeight() else 0.dp
+    val fadeHeight =
+        if (bottom.hasBar) ShellBottomScrimExtra else navigationBarBottom + ShellBottomScrimExtra
+    val scrimController = LocalShellEdgeScrim.current
     val cover = LocalShellChromeCover.current
     return drawWithContent {
         drawContent()
         // A screen that covers the chrome brings solid bars of its own.
         if (cover.covered) return@drawWithContent
-        topScrimController.scrolledPx()?.let { scrolledPx ->
+        scrimController.scrolledPx()?.let { scrolledPx ->
             drawTopEdgeScrim(
                 background = background,
                 solidPx = (statusBarTop + ShellTopScrimSolid).toPx(),
@@ -171,7 +237,7 @@ internal fun Modifier.shellEdgeScrimOverlay(): Modifier {
                 )
             )
         }
-        drawBottomEdgeScrim(background, bottomHeight)
+        drawBottomEdgeScrim(background, fadeHeight, fadeEnd, scrimController.leftToScrollPx())
     }
 }
 
@@ -186,17 +252,30 @@ private fun DrawScope.drawTopEdgeScrim(background: Color, solidPx: Float, bottom
     )
 }
 
-internal fun DrawScope.drawBottomEdgeScrim(background: Color, height: Dp) {
+/**
+ * How much of the bottom scrim shows. Over the last bit of the page it moves down as far as the
+ * content moves up, so that nothing is dimmed at the end.
+ */
+internal fun bottomScrimShownPx(heightPx: Float, leftToScrollPx: Float): Float =
+    leftToScrollPx.coerceIn(0f, heightPx)
+
+private fun DrawScope.drawBottomEdgeScrim(
+    background: Color,
+    height: Dp,
+    fromBottom: Dp,
+    leftToScrollPx: Float
+) {
     val heightPx = height.toPx()
-    if (heightPx <= 0f) return
-    val topY = size.height - heightPx
+    val shownPx = bottomScrimShownPx(heightPx, leftToScrollPx)
+    if (shownPx <= 0f) return
+    val topY = size.height - fromBottom.toPx() - shownPx
     drawRect(
         brush = Brush.verticalGradient(
             colors = bottomEdgeScrimColors(background),
             startY = topY,
-            endY = size.height
+            endY = topY + heightPx
         ),
         topLeft = Offset(0f, topY),
-        size = Size(size.width, heightPx)
+        size = Size(size.width, shownPx)
     )
 }

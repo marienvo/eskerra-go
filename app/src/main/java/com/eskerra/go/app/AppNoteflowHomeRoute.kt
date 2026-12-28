@@ -10,12 +10,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavBackStackEntry
-import com.eskerra.go.core.inbox.InboxPreview
 import com.eskerra.go.core.model.NoteId
-import com.eskerra.go.feature.inbox.InboxPreviewState
 import com.eskerra.go.feature.inbox.InboxUiState
-import com.eskerra.go.feature.inbox.inboxPreviewItems
-import com.eskerra.go.feature.todayhub.HomeMargin
 import com.eskerra.go.feature.todayhub.HubHighlight
 import com.eskerra.go.feature.todayhub.NoteflowHomeScreen
 import com.eskerra.go.feature.todayhub.TodayHubActions
@@ -26,7 +22,7 @@ import com.eskerra.go.ui.markdown.AmbiguousWikiLinkSheet
 import com.eskerra.go.ui.markdown.VaultLinkActions
 import com.eskerra.go.ui.selection.LocalNewInboxNoteFromLink
 
-/** Home while a Noteflow is the active workspace: its week, and the way into its inbox. */
+/** Home while a Noteflow is the active workspace: its week. */
 @Composable
 internal fun AppNoteflowHomeRoute(ctx: AppNavGraphContext, entry: NavBackStackEntry) {
     val scope = ctx.scope
@@ -50,15 +46,14 @@ internal fun AppNoteflowHomeRoute(ctx: AppNavGraphContext, entry: NavBackStackEn
         host.done.clear()
     }
 
-    // Re-tapping Home while already on it snaps the Today Hub back to the current week; only then
-    // scroll to the top. The baseline avoids firing on first composition or on re-entry.
+    // Re-tapping Home while already on it snaps the Today Hub back to the current week and
+    // scrolls to the top. The baseline avoids firing on first composition or on re-entry.
     var lastHandledReselect by remember { mutableIntStateOf(ctx.homeSignals.noteflowReselect) }
     LaunchedEffect(ctx.homeSignals.noteflowReselect) {
         if (ctx.homeSignals.noteflowReselect != lastHandledReselect) {
             lastHandledReselect = ctx.homeSignals.noteflowReselect
-            if (todayHubViewModel.resetToCurrentWeek()) {
-                scrollResetSignal++
-            }
+            todayHubViewModel.resetToCurrentWeek()
+            scrollResetSignal++
         }
     }
 
@@ -92,31 +87,15 @@ internal fun AppNoteflowHomeRoute(ctx: AppNavGraphContext, entry: NavBackStackEn
     val hubHighlight = remember { HubHighlight() }
     noteOpener.ReturnBackHandler()
 
-    val inboxPreview = remember(inboxState) { inboxPreviewOf(inboxState) }
-    // Read ahead, so a row on Home opens at once.
-    LaunchedEffect(inboxPreview) {
-        ctx.homeSignals.homePreviewNotes = inboxPreview.rows.map { it.noteId }.distinct()
-    }
-
     NoteflowHomeScreen(
         todayHubState = if (landed) todayHubState else TodayHubUiState.Loading,
-        inboxReady = inboxState !is InboxUiState.Loading,
-        inboxItems = {
-            inboxPreviewItems(
-                state = inboxPreview,
-                sideMargin = HomeMargin,
-                onOpenInbox = {
-                    ctx.navController.navigate(AppRoute.INBOX) { launchSingleTop = true }
-                },
-                onOpenEntry = { ctx.openInboxEntry(it) }
-            )
-        },
         isSyncing = pullRefreshing,
         onPullToRefreshSync = ctx.appSyncViewModel::syncFromPull,
         weekReveal = weekReveal,
         onWeekRevealed = todayHubViewModel::onWeekRevealed,
         hubHighlight = hubHighlight,
         scrollToTopSignal = scrollResetSignal,
+        listEpoch = ctx.homeSignals.homeListEpoch,
         todayHubItems = {
             todayHubItems(todayHubState, hubRenderers, hubActions, hubHighlight)
         }
@@ -135,11 +114,6 @@ internal fun AppNoteflowHomeRoute(ctx: AppNavGraphContext, entry: NavBackStackEn
         )
     }
 }
-
-private fun inboxPreviewOf(state: InboxUiState) = InboxPreviewState(
-    count = inboxCountOf(state),
-    rows = (state as? InboxUiState.Content)?.let { InboxPreview.of(it.entries) }.orEmpty()
-)
 
 /** How many rows the inbox holds; null while that is not known. */
 internal fun inboxCountOf(state: InboxUiState): Int? = when (state) {

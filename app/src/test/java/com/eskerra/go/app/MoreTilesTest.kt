@@ -1,0 +1,42 @@
+package com.eskerra.go.app
+
+import com.eskerra.go.core.model.SyncSituation
+import com.eskerra.go.ui.theme.EskerraChromeTokens
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class MoreTilesTest {
+    private val settings = listOf("Sync status", "Sync settings", "Reminder settings")
+    private val settingsRoutes =
+        listOf(AppRoute.SYNC, AppRoute.SYNC_SETTINGS, AppRoute.REMINDER_SETTINGS)
+
+    @Test
+    fun theFirstTileTellsHowTheSyncStands() {
+        val tiles = moreTiles(SyncSituation.Synced(5L), notes = 0) { "20:04" }
+
+        assertEquals(listOf("Synced at 20:04") + settings, tiles.map { it.title })
+        assertEquals(listOf(AppRoute.SYNC) + settingsRoutes, tiles.map { it.route })
+        assertNull(tiles.first().tint)
+    }
+
+    @Test
+    fun aSyncThatIsNotSetUpLeadsToItsSettings() {
+        assertEquals(AppRoute.SYNC_SETTINGS, moreTiles(SyncSituation.NotSetUp, null).first().route)
+    }
+
+    @Test
+    fun aProblemColorsTheFirstTileLikeTheDot() {
+        val tile = moreTiles(SyncSituation.ActionRequired("Broken."), null).first()
+
+        assertEquals(EskerraChromeTokens.SyncActionRequired, tile.tint)
+    }
+
+    @Test
+    fun whileTheSyncIsUnknownOnlyTheSettingsShow() {
+        val tiles = moreTiles(situation = null, notes = null)
+
+        assertEquals(settings, tiles.map { it.title })
+        assertEquals(settingsRoutes, tiles.map { it.route })
+    }
+}

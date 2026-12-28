@@ -26,6 +26,7 @@ import com.eskerra.go.ui.markdown.AmbiguousWikiLinkSheet
 import com.eskerra.go.ui.markdown.LocalParsedMarkdownCache
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 internal fun NavGraphBuilder.noteReaderGraph(ctx: AppNavGraphContext) {
     opaqueComposable(
@@ -42,6 +43,10 @@ internal fun NavGraphBuilder.noteReaderGraph(ctx: AppNavGraphContext) {
         val raw = entry.arguments?.getString(AppRoute.NOTE_ARG).orEmpty()
         val noteId = AppRoute.noteIdOf(raw)
         val parsedMarkdownCache = LocalParsedMarkdownCache.current
+        val recordOpened = LocalBoardUseCases.current?.recordOpened
+        LaunchedEffect(noteId) {
+            ctx.scope.launch { recordOpened?.invoke(ctx.currentConfig, ctx.filesDir, noteId) }
+        }
         val noteReaderContext = LocalContext.current
         val noteReaderViewModel: NoteReaderViewModel = viewModel(
             factory = NoteReaderViewModel.factory(

@@ -26,13 +26,13 @@ class ShellSyncIndicatorMappingTest {
         val situation = SyncSituation.ActionRequired(SyncError.AuthenticationFailed.message())
 
         assertEquals("Access token rejected. Tap to fix", syncLineText(situation, 0, time))
-        assertEquals(MENU_SYNC_SETTINGS, syncLineMenuTarget(situation))
+        assertEquals(AppRoute.SYNC_SETTINGS, syncLineRoute(situation))
     }
 
     @Test
     fun otherBlockers_leadToTheStatusScreen() {
         val situation = SyncSituation.ActionRequired(SyncError.UnsafeLocalPath.message())
 
-        assertEquals(MENU_SYNC_STATUS, syncLineMenuTarget(situation))
+        assertEquals(AppRoute.SYNC, syncLineRoute(situation))
     }
 }

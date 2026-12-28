@@ -40,6 +40,24 @@ class ShellChromeInsetsTest {
     }
 
     @Test
+    fun calculateShellChromeInsets_stacksInputOnTabBar() {
+        val insets = calculateShellChromeInsets(
+            statusBarTop = 0.dp,
+            navigationBarBottom = 24.dp,
+            newNoteInputVisible = true,
+            bottomBarHeight = 72.dp
+        )
+
+        assertEquals(24.dp + 72.dp + ShellNewNoteInputHeight, insets.bottom)
+    }
+
+    @Test
+    fun bottomBar_growsOnlyForLabelsThatNeedIt() {
+        assertEquals(72.dp, shellBottomBarHeight(labelHeight = 16.dp))
+        assertEquals(80.dp, shellBottomBarHeight(labelHeight = 32.dp))
+    }
+
+    @Test
     fun shellChromeCenterFromStatusBar_isButtonTopPlusHalfButtonHeight() {
         assertEquals(
             ShellChromeButtonTop + ShellChromeButtonSize / 2,
