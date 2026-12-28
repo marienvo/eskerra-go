@@ -18,8 +18,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.eskerra.go.ui.PageTitle
 
 /**
  * The one place on Home that names the shown week and moves between weeks. The arrows stay at the
@@ -33,10 +33,8 @@ internal fun WeekHeader(state: TodayHubUiState.Content, actions: TodayHubActions
     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).semantics(mergeDescendants = true) { heading() }) {
-                Text(
+                PageTitle(
                     text = state.weekTitle,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
                     color = if (state.isCurrentWeek) {
                         MaterialTheme.colorScheme.primary
                     } else {
