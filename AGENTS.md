@@ -169,7 +169,7 @@ Command output stays in the context for the rest of the session, so print only w
   status=0
   ./scripts/gradle.sh :app:testDebugUnitTest >"$log" 2>&1 || status=$?
   echo "exit $status, log: $log"
-  grep -E "FAILED|BUILD|went wrong|^e: " "$log"
+  grep -E "FAILED|BUILD|went wrong|^e: " "$log" || true
   (exit "$status") # Pass the result on to the caller.
   ```
 
