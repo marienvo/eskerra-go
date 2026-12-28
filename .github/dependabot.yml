@@ -1,0 +1,36 @@
+version: 2
+
+# The cooldown keeps versions younger than 3 days out of these pull requests (SECURITY.md).
+# It does not apply to Dependabot security updates.
+updates:
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: "build(deps)"
+    groups:
+      gradle-minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # Majors such as AGP 9 and JGit 8 need a plan of their own. Alerts still report them.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: "ci(deps)"
+    labels:
+      - "version:none"
+    groups:
+      github-actions:
+        patterns: ["*"]

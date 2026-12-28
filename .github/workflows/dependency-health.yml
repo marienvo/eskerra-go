@@ -1,0 +1,45 @@
+name: Dependency health
+
+# GitHub cannot read Gradle dependencies from the build files, so without this workflow
+# Dependabot has nothing to report on. Submit from this workflow and job only: GitHub keeps one
+# snapshot per workflow and job, and a second route would leave old versions reported as in use.
+
+on:
+  push:
+    branches:
+      - main
+  schedule:
+    - cron: "7 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-health-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  submit:
+    name: Submit Gradle dependencies
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Set up JDK
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Generate and submit dependency graph
+        uses: gradle/actions/dependency-submission@v6
+        with:
+          dependency-graph: generate-and-submit
+          additional-arguments: --no-configuration-cache
