@@ -11,7 +11,7 @@ import androidx.compose.ui.platform.TextToolbarStatus
 import androidx.compose.ui.text.AnnotatedString
 
 const val NEW_INBOX_NOTE_LABEL = "New inbox note"
-const val NEW_BOARD_NOTE_LABEL = "New note"
+const val NEW_BOARD_NOTE_LABEL = "New board note"
 
 /**
  * Compose hands a selection to its toolbar only as "copy it". This clipboard lets one such copy be

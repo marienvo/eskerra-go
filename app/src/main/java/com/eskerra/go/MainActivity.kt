@@ -133,13 +133,17 @@ class MainActivity : ComponentActivity() {
             snapshotStore = FileInboxSnapshotStore(),
             registryUpdates = noteRegistryCache.registry
         )
+        val boardRepository = FileBoardRepository(JGitNoteCommitTimes())
+        val editability = NoteEditability(boardRepository)
         val loadNoteForReading = LoadNoteForReading(
             registryCache = noteRegistryCache,
-            contentRepository = noteContentCache
+            contentRepository = noteContentCache,
+            editability = editability
         )
         val warmNote = WarmNote(
             contentCache = noteContentCache,
             parsedMarkdownCache = parsedMarkdownCache,
+            editability = editability,
             onWarmed = { warmedNoteId, contentMs, parseMs, loaded ->
                 NoteNavTrace.log(
                     "warm.done",
@@ -149,10 +153,7 @@ class MainActivity : ComponentActivity() {
             }
         )
         val notePrefetchScheduler = NotePrefetchScheduler(warmNote = warmNote)
-        val createInboxNote = CreateInboxNote(
-            writeRepository = noteWriteRepository,
-            registryCache = noteRegistryCache
-        )
+        val createInboxNote = CreateInboxNote(noteWriteRepository, noteRegistryCache)
         val snoozeInboxNotes = SnoozeInboxNotes(
             FileInboxSnoozeRepository(syncRuntime.gitSyncMutex),
             noteRegistryCache,
@@ -169,17 +170,16 @@ class MainActivity : ComponentActivity() {
             writeRepository = noteWriteRepository,
             registryCache = noteRegistryCache
         )
-        val boardRepository = FileBoardRepository(JGitNoteCommitTimes())
         val loadEditableNote = LoadEditableNote(
             registryCache = noteRegistryCache,
             contentRepository = noteContentCache,
-            editability = NoteEditability(boardRepository)
+            editability = editability
         )
         val saveNote = SaveNote(
             writeRepository = noteWriteRepository,
             registryCache = noteRegistryCache,
             contentCache = noteContentCache,
-            editability = NoteEditability(boardRepository)
+            editability = editability
         )
         val setDatedNoteReadStatus = SetDatedNoteReadStatus(
             repository = noteWriteRepository,

@@ -52,7 +52,7 @@ private val FieldMaxHeight = 180.dp
 
 internal const val SEARCH_PLACEHOLDER = "Search in vault..."
 internal const val INBOX_NOTE_PLACEHOLDER = "New inbox note..."
-internal const val BOARD_NOTE_PLACEHOLDER = "New note..."
+internal const val BOARD_NOTE_PLACEHOLDER = "New board note..."
 
 /**
  * Bottom pill that is the inbox-note composer at rest and the live vault-search field while

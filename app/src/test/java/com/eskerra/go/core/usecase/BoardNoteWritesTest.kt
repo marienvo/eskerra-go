@@ -12,7 +12,9 @@ import com.eskerra.go.data.git.JGitWorkspaceRepository
 import com.eskerra.go.data.notes.FileNoteContentRepository
 import com.eskerra.go.data.notes.FileNoteRegistryRepository
 import com.eskerra.go.data.notes.FileNoteWriteRepository
+import com.eskerra.go.data.notes.NoteContentCache
 import com.eskerra.go.data.notes.NoteRegistryCache
+import com.eskerra.go.data.notes.ParsedMarkdownCache
 import com.eskerra.go.data.workspace.WorkspacePaths
 import java.io.File
 import kotlinx.coroutines.flow.Flow
@@ -100,6 +102,22 @@ class BoardNoteWritesTest {
         val refused = save(config, filesDir, NoteId("Topics/Plain.md"), "# Other")
         assertEquals(SaveNoteError.ReadOnlyNote, refused.saveError())
         assertEquals("# Plain", File(vault, "Topics/Plain.md").readText())
+    }
+
+    @Test
+    fun theReaderOffersToEditACard_alsoInItsFirstPicture() = runTest {
+        write("Topics/Ideas/Card.md", "# Card")
+        write("Topics/Plain.md", "# Plain")
+        val content = NoteContentCache(FileNoteContentRepository())
+        val warm = WarmNote(content, ParsedMarkdownCache(), editability = editability)
+        val read = LoadNoteForReading(registry, content, editability = editability)
+        registry.refresh(config, filesDir)
+
+        listOf("Topics/Ideas/Card.md" to true, "Topics/Plain.md" to false).forEach { (path, edit) ->
+            warm(config, filesDir, NoteId(path))
+            assertEquals(path, edit, read.peek(config, NoteId(path))?.canEdit)
+            assertEquals(path, edit, read(config, filesDir, NoteId(path)).getOrThrow().canEdit)
+        }
     }
 
     @Test

@@ -51,19 +51,24 @@ class WorkspaceSwitchTest : NoteflowPerfTest() {
     }
 
     @Test
+    fun aCardCanBeEdited() = onHome {
+        switchTo(BOARD)
+        tap("Idea")
+        tap("Edit")
+        type("# Idea\n\nChanged")
+        tap("Save")
+
+        assertEquals("Changed", titleOnScreen("Changed"))
+        val root = File(app.filesDir, SyntheticNoteflowVault.config.relativePath)
+        assertEquals("# Idea\n\nChanged", File(root, "$BOARD/Idea.md").readText())
+    }
+
+    @Test
     fun theEditorAsksBeforeASwitchAndThenGoesThere() = onHome {
         tap("Inbox")
         tap("$HUB inbox 0")
         tap("Edit")
-        val field = node("the editor") { it.isEditable }
-        val typed = Bundle().apply {
-            putCharSequence(
-                AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,
-                "Changed\n\nText"
-            )
-        }
-        check(field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, typed))
-        Thread.sleep(IDLE_MS)
+        type("Changed\n\nText")
 
         switchTo(BOARD)
         assertEquals("Save changes?", titleOnScreen("Save changes?"))
@@ -120,7 +125,7 @@ class WorkspaceSwitchTest : NoteflowPerfTest() {
     }
 
     private fun type(text: String) {
-        val field = node("the pill") { it.isEditable }
+        val field = node("a text field") { it.isEditable }
         val typed = Bundle().apply {
             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
         }

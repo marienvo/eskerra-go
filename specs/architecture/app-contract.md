@@ -141,7 +141,7 @@ The compose pill only writes a note. Search starts at the search bar on More, fo
 
 Text in the note reader (title and body) and the week columns on Home is selectable by long-press. Controls are not: inbox rows, navigation, headers, index and link cards.
 
-The selection menu offers **New inbox note** (on a Board **New note**), Copy and Select all. It puts the selection in the compose pill and **never saves by itself**; the clipboard is left as it was.
+The selection menu offers **New inbox note** (on a Board **New board note**), Copy and Select all. It puts the selection in the compose pill and **never saves by itself**; the clipboard is left as it was.
 
 - Line 1 of the selection is line 1 of the pill (h1 and filename). A line over 120 characters or a bare URL leaves line 1 empty, as for a share.
 - Typed text is never replaced: the selection is appended below it.

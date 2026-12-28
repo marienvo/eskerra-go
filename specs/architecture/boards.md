@@ -26,7 +26,7 @@ their notes. It never writes the marker.
 - **Recent** shows the cards that were opened last on this device, in one column, at most 50 per
   Board. A new note counts as opened. The list is kept in app storage, never in the vault, and a
   note that is deleted, renamed or moved drops out.
-- The compose pill, "New note...", is on the Board, on Recent and in notes. It works like the
+- The compose pill, "New board note...", is on the Board, on Recent and in notes. It works like the
   inbox pill and writes a note directly in the Board's folder. Every Board has a draft of its own.
   A share never goes there: it opens the last noteflow.
 - Every note directly in a Board can be edited. The editor shows the whole file, frontmatter and
