@@ -204,6 +204,12 @@ dependencies {
 
     debugImplementation(libs.androidx.ui.tooling)
     debugImplementation(libs.androidx.ui.test.manifest)
+
+    // The ktlint CLI asks for a vulnerable logback. Classic and core must stay on one version.
+    constraints {
+        ktlint(libs.tooling.logback.classic)
+        ktlint(libs.tooling.logback.core)
+    }
 }
 
 // AGP resolves its device test runner in the app project, so the plugin constraints in the root
