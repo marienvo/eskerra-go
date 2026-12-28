@@ -25,14 +25,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.eskerra.go.app.LocalShellChromeInsets
 import com.eskerra.go.app.ShellEdgeScrimReveal
 import com.eskerra.go.core.board.BoardNote
 import com.eskerra.go.core.model.NoteId
 import com.eskerra.go.ui.DelayedProgressIndicator
+import com.eskerra.go.ui.PageTitle
 import com.eskerra.go.ui.theme.EskerraChromeTokens
 
 /** The Board itself: every card, in two columns. */
@@ -75,11 +74,9 @@ fun RecentScreen(
             onOpenNote = onOpenNote,
             scrollToTopSignal = scrollToTopSignal,
             header = {
-                Text(
+                PageTitle(
                     text = "Recent",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(vertical = 4.dp).semantics { heading() }
+                    modifier = Modifier.padding(start = 8.dp, top = 5.dp, bottom = 4.dp)
                 )
             }
         )

@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.eskerra.go.app.shellScrollContentPadding
+import com.eskerra.go.ui.PageTitle
 
 @Composable
 fun NotificationListScreen(noteIds: List<String>, onOpenNote: (String) -> Unit) {
@@ -21,7 +22,7 @@ fun NotificationListScreen(noteIds: List<String>, onOpenNote: (String) -> Unit) 
         modifier = Modifier.fillMaxSize().padding(shellScrollContentPadding()),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Notifications", style = MaterialTheme.typography.headlineMedium)
+        PageTitle(text = "Notifications", modifier = Modifier.padding(top = 13.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             items(noteIds, key = { it }) { noteId ->
                 Text(

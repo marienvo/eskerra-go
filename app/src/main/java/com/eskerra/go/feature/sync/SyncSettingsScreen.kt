@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import com.eskerra.go.app.ShellEdgeScrimReveal
 import com.eskerra.go.app.shellScrollContentPadding
 import com.eskerra.go.core.model.R2Jurisdiction
+import com.eskerra.go.ui.PageTitle
 
 /**
  * Merged "Sync settings" screen: the downloaded-binaries tile, the vault R2 + device
@@ -54,7 +55,7 @@ fun SyncSettingsScreen(
             .padding(shellScrollContentPadding()),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(text = "Sync settings", style = MaterialTheme.typography.headlineMedium)
+        PageTitle(text = "Sync settings", modifier = Modifier.padding(top = 13.dp))
         NotificationSettingsSection(
             enabled = notificationsEnabled,
             onEnabledChange = onNotificationsEnabledChange

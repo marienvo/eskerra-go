@@ -27,6 +27,7 @@ import com.eskerra.go.core.model.SyncStatusState
 import com.eskerra.go.core.model.SyncStatusSummary
 import com.eskerra.go.core.model.hasSyncWork
 import com.eskerra.go.ui.DelayedProgressIndicator
+import com.eskerra.go.ui.PageTitle
 
 /**
  * Minimal manual sync screen. Receives state and callbacks only; it does not
@@ -49,10 +50,7 @@ fun SyncScreen(
             .padding(shellScrollContentPadding()),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(
-            text = "Sync status",
-            style = MaterialTheme.typography.headlineMedium
-        )
+        PageTitle(text = "Sync status", modifier = Modifier.padding(top = 13.dp))
 
         when (state) {
             SyncUiState.Loading -> {
@@ -63,7 +61,7 @@ fun SyncScreen(
                     DelayedProgressIndicator()
                     Text(
                         text = "Loading sync status…",
-                        modifier = Modifier.padding(top = 12.dp)
+                        modifier = Modifier.padding(top = 13.dp)
                     )
                 }
             }
@@ -121,7 +119,7 @@ fun SyncScreen(
                     CircularProgressIndicator()
                     Text(
                         text = progressLabel(state.step),
-                        modifier = Modifier.padding(top = 12.dp)
+                        modifier = Modifier.padding(top = 13.dp)
                     )
                 }
             }

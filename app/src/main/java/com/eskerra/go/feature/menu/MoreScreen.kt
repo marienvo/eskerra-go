@@ -24,12 +24,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.eskerra.go.app.ShellEdgeScrimReveal
 import com.eskerra.go.app.shellScrollContentPadding
+import com.eskerra.go.ui.PageTitle
 
 /** One way out of the More page. [tint] colors the icon when it has something to tell. */
 data class MoreTile(
@@ -59,10 +59,9 @@ fun MoreScreen(
             .padding(shellScrollContentPadding()),
         verticalArrangement = Arrangement.spacedBy(TileGap)
     ) {
-        Text(
+        PageTitle(
             text = "More",
-            style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier.padding(bottom = 4.dp).semantics { heading() }
+            modifier = Modifier.padding(start = 8.dp, top = 13.dp, bottom = 4.dp)
         )
         tiles.chunked(COLUMNS).forEach { row ->
             // Tiles side by side are equally high, whatever their text needs.
@@ -101,7 +100,7 @@ private fun RowScope.Tile(tile: MoreTile, onClick: () -> Unit) {
             Text(
                 text = tile.title,
                 style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.padding(top = 12.dp)
+                modifier = Modifier.padding(top = 13.dp)
             )
         }
     }

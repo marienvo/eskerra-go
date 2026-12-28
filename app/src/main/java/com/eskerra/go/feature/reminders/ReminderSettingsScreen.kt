@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.eskerra.go.app.shellScrollContentPadding
+import com.eskerra.go.ui.PageTitle
 
 @Composable
 fun ReminderSettingsScreen(
@@ -39,7 +40,7 @@ fun ReminderSettingsScreen(
             .padding(shellScrollContentPadding()),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Reminder settings", style = MaterialTheme.typography.headlineMedium)
+        PageTitle(text = "Reminder settings", modifier = Modifier.padding(top = 13.dp))
         Text(
             "Repeat the newest available dated note in each folder. Vault notifications and " +
                 "Android notification permission must also be enabled.",
