@@ -2,7 +2,6 @@ package com.eskerra.go.app
 
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Badge
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -48,7 +47,7 @@ internal fun ShellTabBar(
     }
 }
 
-/** Not red: that means the user has to act on the sync. */
+/** Always a number, which keeps it apart from the red dot of the sync on More. */
 @Composable
 private fun InboxBadge(signals: HomeSignals) {
     val inbox = signals.inbox ?: return
@@ -56,8 +55,8 @@ private fun InboxBadge(signals: HomeSignals) {
     val count = inboxCountOf(state)
     val text = inboxBadgeText(count) ?: return
     Badge(
-        containerColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        contentColor = MaterialTheme.colorScheme.surface,
+        containerColor = EskerraChromeTokens.InboxBadge,
+        contentColor = Color.White,
         modifier = Modifier.clearAndSetSemantics {
             contentDescription = if (count == 1) "1 item" else "$count items"
         }

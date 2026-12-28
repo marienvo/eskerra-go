@@ -13,4 +13,7 @@ object EskerraChromeTokens {
     val Subtitle = Color(0xFFB0B0B0)
     val SyncUncertain = Color(0xFFF2C744)
     val SyncActionRequired = Color(0xFFFF5449)
+
+    /** Darker than [SyncActionRequired]: it carries small white digits (contrast 5:1). */
+    val InboxBadge = Color(0xFFD32F2F)
 }
