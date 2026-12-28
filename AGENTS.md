@@ -157,6 +157,25 @@ After a deliberate module split, refresh caps with `./scripts/update-module-budg
 
 Do not rely on CI to catch ktlint or Android lint violations.
 
+### Context efficiency
+
+Command output stays in the context for the rest of the session, so print only what the next step needs.
+
+- Send Gradle, test, and CI output to a log file outside the repository. Print the exit code and the
+  relevant lines, and open the log only where something failed:
+
+  ```bash
+  log="$(mktemp)"
+  ./scripts/gradle.sh :app:testDebugUnitTest >"$log" 2>&1; echo "exit $?"
+  grep -E "FAILED|BUILD|went wrong|^e: " -A5 "$log" | head -40
+  ```
+
+- Never filter away a failure: check the exit code of the command itself, not of the `grep` or `head`
+  after it, and keep the full error message.
+- Search for the symbol or section first, then read that part of the file. Read a whole file when the
+  change depends on all of it, such as a binding spec.
+- Limit long lists with `--limit`, `--jq`, or `head`, and say so when a result was cut off.
+
 ### Android development and device testing
 
 Use [the Android Lab](lab/android/README.md) by default. Start with
