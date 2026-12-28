@@ -45,6 +45,14 @@ source PR head in its write-enabled `workflow_run` context. GitHub's workflow to
 another workflow run for the generated merge, while the automation branch prefix independently
 prevents recursion.
 
+### Held releases
+
+While a Dependabot alert blocks `main` (see [`change-safety.md`](change-safety.md) § Main freeze), the
+release job fails before it creates the bump. The next nightly `Dependency health` run without a
+blocking alert re-runs the held jobs, oldest first. GitHub allows this for 30 days after the merge.
+
+### Writer
+
 The explicit writer is:
 
 ```bash

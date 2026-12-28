@@ -50,6 +50,31 @@ A change that cannot answer "which G is this?" in one type is mis-scoped.
 Red tier and G3 overlap by design: touching a red file is almost always a G3 (or G5)
 change. Risk raises the review bar; it does not forbid the agent from applying the edit.
 
+## Main freeze
+
+The `main-health` commit status fails on every ready PR while `main` is frozen. `main` is frozen while
+the latest finished `Android CI` run on `main` is red, or while a Dependabot alert blocks it. Every
+dependency counts, also build and test tooling:
+
+| Open alert | Effect |
+|---|---|
+| Critical | Blocks immediately |
+| High, open for 3 days or longer | Blocks |
+| High, open for less than 3 days | Listed in the run summary only |
+| Medium, low | Ignored |
+
+The 3 days equal the dependency cooldown in `.github/dependabot.yml`; a test keeps them equal.
+
+- The nightly `Dependency health` run fails while an alert blocks, with or without new commits.
+- Only a fix may merge: give its PR the `fixes-main` label. `main-health` turns green when its `verify`
+  job passes. After adding the label to a PR that already ran, re-run only the `Publish main-health` job.
+- There is no ignore list in the repository. Dismiss an alert that does not apply on GitHub, with a reason.
+- The freeze lifts at the next check that finds no blocking alert: a main push, the nightly run, or a
+  manual run of `Dependency health`. GitHub closes an alert only after the fixed dependencies are submitted.
+- An alert list that cannot be read fails the check; it never counts as "no alerts".
+- `main-health` blocks merging technically only when it is a required status check in the `main` ruleset.
+  It is not one today: the generated release PR gets no statuses and could then no longer merge.
+
 ## Work-order format (delegated task prompt)
 
 Every delegated task states, in order — a field it cannot fill means the task is not ready

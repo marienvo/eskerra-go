@@ -78,6 +78,10 @@ up: `review-markdown-integrity-data-loss-prevention` (any Markdown/vault write p
 `review-state-consistency-coroutine-safety` (ViewModels, `StateFlow`, coroutine races), and
 `review-architecture-drift-responsibility-boundaries` (layer seams, god modules, ownership).
 
+A critical or overdue high Dependabot alert, or a red `main`, freezes merging: only a PR labeled
+`fixes-main` may merge. See `change-safety.md` § Main freeze. New dependency versions must be at least
+3 days old ([`SECURITY.md`](SECURITY.md)).
+
 ## Execution persistence
 
 - An execution request authorizes routine technical decisions, necessary test changes, and revisions to stale plans within the agreed outcome. Continue implementation, tests, and documentation without renewed approval. Ask only for a material product decision, indispensable missing information, or new authority. Planning-only requests and the active interaction mode govern scope.
