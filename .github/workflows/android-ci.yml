@@ -10,8 +10,10 @@ on:
 permissions:
   contents: read
 
+# Only pull requests share a group. Every main commit needs its own finished run: a cancelled one
+# starts no version bump for the pull request it merged.
 concurrency:
-  group: android-ci-${{ github.workflow }}-${{ github.ref }}
+  group: android-ci-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: true
 
 jobs:

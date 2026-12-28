@@ -13,12 +13,13 @@ updates:
     commit-message:
       prefix: "build(deps)"
     groups:
-      gradle-minor-and-patch:
-        update-types: [minor, patch]
+      gradle-patch:
+        update-types: [patch]
     ignore:
-      # Majors such as AGP 9 and JGit 8 need a plan of their own. Alerts still report them.
+      # Patches only. Newer minors depend on each other through the Kotlin, AGP and compile SDK
+      # versions, so those move together in a planned upgrade. Alerts still cover every version.
       - dependency-name: "*"
-        update-types: ["version-update:semver-major"]
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
   - package-ecosystem: github-actions
     directory: /
