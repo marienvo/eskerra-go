@@ -71,7 +71,7 @@ Specs and product boundaries live in [`specs/`](specs/). Agent and project rules
 - JDK 17 language/toolchain target.
 - `minSdk = 26`, `compileSdk = 35`, `targetSdk = 35`.
 - DataStore Preferences for workspace setup persistence.
-- JGit `6.10.0.202406032230-r` for Git operations.
+- JGit `6.10.1.202505221210-r` for Git operations.
 
 JGit is isolated behind `data/git`. Compose screens must not call Git or read
 files directly.
@@ -122,7 +122,7 @@ If the Gradle wrapper JAR is missing in a fresh local checkout, regenerate it
 once with Gradle 8.9+ running on JDK 17:
 
 ```bash
-gradle wrapper --gradle-version 8.11.1
+gradle wrapper --gradle-version 8.14.9
 ```
 
 ---
