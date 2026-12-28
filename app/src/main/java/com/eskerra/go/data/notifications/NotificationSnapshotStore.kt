@@ -295,7 +295,7 @@ class NotificationSnapshotStore(context: Context) :
         db.execSQL(
             "INSERT OR IGNORE INTO $table (workspace, event_key, note_id, type, due_at, message) " +
                 "VALUES (?, ?, ?, ?, ?, ?)",
-            arrayOf(
+            arrayOf<Any?>(
                 workspace,
                 event.key,
                 event.noteId,

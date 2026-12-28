@@ -255,7 +255,7 @@ internal object VaultSearchIndexer {
             )
             VALUES(?, ?, ?, ?, ?, ?, 0, ?)
             """.trimIndent(),
-            arrayOf(
+            arrayOf<Any>(
                 entry.uri,
                 entry.relPath,
                 entry.filename,
@@ -292,7 +292,7 @@ internal object VaultSearchIndexer {
               body_indexed = 1,
               fts_rowid = excluded.fts_rowid
             """.trimIndent(),
-            arrayOf(
+            arrayOf<Any>(
                 entry.uri,
                 entry.relPath,
                 entry.filename,
