@@ -70,7 +70,8 @@ content scrolls. More is not about a workspace, but a title that comes and goes 
 
 ### Editing
 
-Every note can be edited: inbox, Board, dated and week notes, `Today.md` and any other. Of an inbox note
+Every note that opens in the reader can be edited: inbox, Board and dated notes, `Today.md` and any
+other. A week file does not: it opens as that week on Home, which has no editor. Of an inbox note
 the editor hides the `# ` of the title; every other note it shows whole, frontmatter included, and
 changes nothing that was not typed. If such a note changed elsewhere meanwhile, the first save only says
 so; a second one replaces that version. A file that is not valid UTF-8 is never saved over.
