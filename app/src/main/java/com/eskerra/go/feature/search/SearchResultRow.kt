@@ -15,6 +15,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.eskerra.go.core.search.VaultSearchNoteResult
 import com.eskerra.go.core.search.vaultSearchHighlightSegments
+import com.eskerra.go.ui.markdown.VaultMarkdownTokens
 import com.eskerra.go.ui.theme.EskerraChromeTokens
 
 @Composable
@@ -35,7 +36,7 @@ fun SearchResultRow(
             text = titleText,
             query = query,
             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-            highlightColor = MaterialTheme.colorScheme.primary
+            highlightColor = VaultMarkdownTokens.InternalNote
         )
         HighlightedText(
             text = note.relativePath,

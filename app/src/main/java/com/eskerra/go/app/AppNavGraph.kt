@@ -169,8 +169,7 @@ internal fun NavGraphBuilder.sharedDestinations(ctx: AppNavGraphContext) {
         SyncScreen(
             state = ctx.syncState,
             onSyncNow = ctx.appSyncViewModel::syncNow,
-            onRetry = ctx.appSyncViewModel::refreshLocalStatus,
-            onOpenSettings = { ctx.navController.navigate(AppRoute.SYNC_SETTINGS) }
+            onRetry = ctx.appSyncViewModel::refreshLocalStatus
         )
     }
 

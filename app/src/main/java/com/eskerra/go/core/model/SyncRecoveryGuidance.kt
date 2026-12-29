@@ -5,24 +5,19 @@ object SyncRecoveryGuidance {
 
     fun forError(error: SyncError): SyncRecoveryAction = when (error) {
         SyncError.MissingRemoteConfig -> SyncRecoveryAction(
-            hint = "Open Remote sync settings and add a repository URL.",
-            suggestOpenSettings = true
+            hint = "Open Remote sync settings and add a repository URL."
         )
         SyncError.MissingCredential -> SyncRecoveryAction(
-            hint = "Add or replace the access token in sync settings.",
-            suggestOpenSettings = true
+            hint = "Add or replace the access token in sync settings."
         )
         SyncError.InvalidRemoteUri -> SyncRecoveryAction(
-            hint = "Remove any username or password from the remote URL in settings.",
-            suggestOpenSettings = true
+            hint = "Remove any username or password from the remote URL in settings."
         )
         SyncError.UnsupportedRemoteScheme -> SyncRecoveryAction(
-            hint = "Use an https:// remote URL in sync settings.",
-            suggestOpenSettings = true
+            hint = "Use an https:// remote URL in sync settings."
         )
         SyncError.InvalidBranch -> SyncRecoveryAction(
-            hint = "Enter a valid branch name in sync settings.",
-            suggestOpenSettings = true
+            hint = "Enter a valid branch name in sync settings."
         )
         SyncError.WorkspaceUnavailable -> SyncRecoveryAction(
             hint = "The workspace Git data is missing. Restore from backup or set up again.",
@@ -40,19 +35,16 @@ object SyncRecoveryGuidance {
             hint = "Fix unsafe working tree paths with Git on a computer before syncing."
         )
         SyncError.AuthenticationFailed -> SyncRecoveryAction(
-            hint = "The token may be expired or revoked. Update it in sync settings and try again.",
-            suggestOpenSettings = true
+            hint = "The token may be expired or revoked. Update it in sync settings and try again."
         )
         SyncError.RemoteUnavailable -> SyncRecoveryAction(
             hint = "Check your network connection and try again."
         )
         is SyncError.RemoteBranchNotFound -> SyncRecoveryAction(
-            hint = "Confirm the branch exists on the remote or update sync settings.",
-            suggestOpenSettings = true
+            hint = "Confirm the branch exists on the remote or update sync settings."
         )
         is SyncError.LocalBranchNotFound -> SyncRecoveryAction(
-            hint = "Update sync settings or fetch the branch on a computer.",
-            suggestOpenSettings = true
+            hint = "Update sync settings or fetch the branch on a computer."
         )
         SyncError.Diverged -> SyncRecoveryAction(
             hint = "Local and remote histories diverged. Tap Sync to integrate automatically, " +

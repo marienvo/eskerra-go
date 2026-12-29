@@ -15,14 +15,14 @@ private val SourceDarkColorScheme = darkColorScheme(
     onSurface = DarkOnSurface,
     surfaceContainerHigh = DarkSurfaceContainerHigh
 )
-internal val EskerraDarkColorScheme = SourceDarkColorScheme.withBrandRedHue()
+internal val EskerraDarkColorScheme = SourceDarkColorScheme.toGrayscale()
 
 private val SourceLightColorScheme = lightColorScheme(
     primary = SourcePrimary40,
     secondary = SourceSecondary40,
     tertiary = SourceTertiary40
 )
-internal val EskerraLightColorScheme = SourceLightColorScheme.withBrandRedHue()
+internal val EskerraLightColorScheme = SourceLightColorScheme.toGrayscale()
 
 /** Dark-mode-only theme. Chrome/header/modal tokens live in [EskerraChromeTokens] (spec §10). */
 @Composable

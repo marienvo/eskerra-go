@@ -148,8 +148,7 @@ class AppSyncViewModel(
                     status = currentSummary,
                     message = status.reason,
                     recoveryAction = SyncRecoveryAction(
-                        hint = status.reason,
-                        suggestOpenSettings = false
+                        hint = status.reason
                     )
                 )
             }
@@ -161,8 +160,7 @@ class AppSyncViewModel(
                     status = currentSummary,
                     message = status.reason,
                     recoveryAction = SyncRecoveryAction(
-                        hint = status.reason,
-                        suggestOpenSettings = true
+                        hint = status.reason
                     )
                 )
             }
