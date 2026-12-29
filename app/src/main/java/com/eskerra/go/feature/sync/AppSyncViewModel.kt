@@ -36,7 +36,11 @@ class AppSyncViewModel(
     private val refreshDebounceMs: Long = DEFAULT_REFRESH_DEBOUNCE_MS,
     private val clock: () -> Long = System::currentTimeMillis,
     private val coordinator: VaultSyncCoordinator =
-        VaultSyncCoordinator(syncStateRepository, vaultSyncScheduler, clock)
+        VaultSyncCoordinator(
+            { listOf(syncStateRepository).filterNot { config.remoteUri.isNullOrBlank() } },
+            vaultSyncScheduler,
+            clock
+        )
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<SyncUiState>(SyncUiState.Loading)
@@ -238,10 +242,7 @@ class AppSyncViewModel(
     fun syncNow() {
         ensureObservingDurableState()
         viewModelScope.launch {
-            if (config.remoteUri.isNullOrBlank()) {
-                refreshLocalStatusQuietly()
-                return@launch
-            }
+            if (config.remoteUri.isNullOrBlank()) refreshLocalStatusQuietly()
             coordinator.requestNow()
         }
     }
@@ -259,7 +260,6 @@ class AppSyncViewModel(
             if (config.remoteUri.isNullOrBlank()) {
                 _pullRefreshing.value = false
                 refreshLocalStatusQuietly()
-                return@launch
             }
             coordinator.requestNow()
         }
@@ -275,7 +275,10 @@ class AppSyncViewModel(
         onGenerationRequested: (Long) -> Unit = {},
         onUnavailable: () -> Unit = {}
     ) {
-        request(onUnavailable) { coordinator.requestAfterWrite(onGenerationRequested) }
+        // Without a remote the first generation would be that of another repository.
+        val onRequested =
+            if (config.remoteUri.isNullOrBlank()) { _ -> } else onGenerationRequested
+        request(onUnavailable) { coordinator.requestAfterWrite(onRequested) }
     }
 
     fun onEnteredApp() = coordinator.onEnteredApp()
@@ -293,6 +296,8 @@ class AppSyncViewModel(
         ensureObservingDurableState()
         viewModelScope.launch {
             if (config.remoteUri.isNullOrBlank()) {
+                // The other repositories still want theirs.
+                record()
                 refreshLocalStatusQuietly()
                 return@launch
             }
@@ -337,7 +342,8 @@ class AppSyncViewModel(
             buildSafeSyncDiagnostic: suspend (WorkspaceConfig) -> SafeSyncDiagnostic,
             syncStateRepository: SyncStateRepository,
             vaultSyncScheduler: VaultSyncScheduler,
-            readConfig: suspend () -> WorkspaceConfig? = { null }
+            readConfig: suspend () -> WorkspaceConfig? = { null },
+            coordinator: VaultSyncCoordinator
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T = AppSyncViewModel(
@@ -348,7 +354,8 @@ class AppSyncViewModel(
                 buildSafeSyncDiagnostic = buildSafeSyncDiagnostic,
                 syncStateRepository = syncStateRepository,
                 vaultSyncScheduler = vaultSyncScheduler,
-                readConfig = readConfig
+                readConfig = readConfig,
+                coordinator = coordinator
             ) as T
         }
     }

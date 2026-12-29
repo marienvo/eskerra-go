@@ -48,11 +48,9 @@ object PostSyncNotificationRefresh {
                         context.getSharedPreferences(SETTINGS, Context.MODE_PRIVATE)
                             .edit().putBoolean(ENABLED, value).commit()
                     )
-                    if (changed &&
-                        value &&
-                        hasRemote
-                    ) {
-                        runtime.syncStateRepository.markGenerationRequested()
+                    if (changed && value && hasRemote && config != null) {
+                        runtime.syncStates.of(config.relativePath)
+                            .markGenerationRequested()
                     }
                 }
                 if (!value) NotificationAlarmScheduler(context).cancel()
@@ -85,8 +83,13 @@ object PostSyncNotificationRefresh {
     }
 
     suspend fun run(runtime: SyncRuntime, config: WorkspaceConfig, result: SyncResult) {
+        if (result.registryRefreshed) refresh(runtime, config)
+    }
+
+    /** Scans the local files, so it also works offline. Does nothing unless [config] is active. */
+    suspend fun refresh(runtime: SyncRuntime, config: WorkspaceConfig) {
         val context = runtime.context ?: return
-        if (!result.registryRefreshed || !enabled(context)) return
+        if (!enabled(context)) return
         try {
             val mutexStartedAt = SystemClock.elapsedRealtime()
             runtime.gitSyncMutex.mutex.withLock {

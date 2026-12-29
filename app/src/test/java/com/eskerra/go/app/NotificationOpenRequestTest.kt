@@ -86,4 +86,13 @@ class NotificationOpenRequestTest {
         assertEquals("hash", request.anchorFor(other.value))
         assertNull(empty.receive(listOf(note.value)).anchorFor(note.value))
     }
+
+    @Test
+    fun aNotificationOfAnotherRepositoryIsNotAboutThisOne() {
+        val request = empty.receive(listOf(note.value), repository = "workspace")
+
+        assertEquals(true, request.isAbout("workspace"))
+        assertEquals(false, request.isAbout("workspaces/b"))
+        assertEquals(true, empty.receive(listOf(note.value)).isAbout("workspaces/b"))
+    }
 }

@@ -50,7 +50,7 @@ class NotificationDeliveryTest {
             "Lezen"
         )
         try {
-            assertTrue(delivery.deliver(listOf(dated)))
+            assertTrue(delivery.deliver(listOf(dated), "workspace"))
             val single = awaitNotification(manager, "Reflectie")
             assertEquals("Eerste regel", single.extras.getCharSequence(Notification.EXTRA_TEXT))
             assertEquals(
@@ -59,7 +59,7 @@ class NotificationDeliveryTest {
             )
             assertEquals(context.packageName, single.contentIntent.creatorPackage)
 
-            assertTrue(delivery.deliver(listOf(inbox, snooze)))
+            assertTrue(delivery.deliver(listOf(inbox, snooze), "workspace"))
             val bundle = awaitNotification(manager, "2 notifications")
             assertEquals(
                 listOf("Tandarts: Bellen", "Werk: Lezen"),

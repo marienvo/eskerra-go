@@ -9,7 +9,7 @@ import com.eskerra.go.core.repository.LastSyncStatusStore
 /** Persists the latest non-secret sync attempt outcome. */
 class RecordLastSyncAttempt(private val lastSyncStatusStore: LastSyncStatusStore) {
 
-    suspend fun recordSuccess(result: SyncResult) {
+    suspend fun recordSuccess(relativePath: String, result: SyncResult) {
         val outcome = if (result.registryRefreshed) {
             SyncAttemptOutcome.Success
         } else {
@@ -21,6 +21,7 @@ class RecordLastSyncAttempt(private val lastSyncStatusStore: LastSyncStatusStore
             SyncError.RegistryRefreshFailed.categoryName()
         }
         lastSyncStatusStore.saveLastSyncStatus(
+            relativePath,
             LastSyncStatus(
                 attemptedAtEpochMs = System.currentTimeMillis(),
                 outcome = outcome,
@@ -29,8 +30,9 @@ class RecordLastSyncAttempt(private val lastSyncStatusStore: LastSyncStatusStore
         )
     }
 
-    suspend fun recordFailure(error: SyncError) {
+    suspend fun recordFailure(relativePath: String, error: SyncError) {
         lastSyncStatusStore.saveLastSyncStatus(
+            relativePath,
             LastSyncStatus(
                 attemptedAtEpochMs = System.currentTimeMillis(),
                 outcome = SyncAttemptOutcome.Failed,

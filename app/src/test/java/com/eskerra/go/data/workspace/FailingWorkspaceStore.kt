@@ -3,7 +3,8 @@ package com.eskerra.go.data.workspace
 import com.eskerra.go.core.model.WorkspaceConfig
 
 /** [WorkspaceStore] that always fails on save for error-path tests. */
-class FailingWorkspaceStore : WorkspaceStore {
+class FailingWorkspaceStore(private val delegate: FakeWorkspaceStore = FakeWorkspaceStore()) :
+    WorkspaceStore by delegate {
     var readResult: WorkspaceConfig? = null
     var saveFailure: Exception = RuntimeException("metadata save failed")
 

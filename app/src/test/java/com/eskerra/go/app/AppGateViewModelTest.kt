@@ -166,4 +166,51 @@ class AppGateViewModelTest {
         filesDir = filesDir,
         ioDispatcher = testDispatcher
     )
+
+    @Test
+    fun switchTo_showsTheOtherRepositoryAndTellsSoOnce() = runTest {
+        val other = config.copy(name = "Other", relativePath = "workspaces/b")
+        val viewModel = gateOn(config) { Result.success(other) }
+
+        viewModel.switchTo(other.relativePath)
+
+        assertEquals(AppGateState.Ready(other), viewModel.gateState.value)
+        assertEquals(false, viewModel.consumeSwitch(config.relativePath))
+        assertEquals(true, viewModel.consumeSwitch(other.relativePath))
+        assertEquals(false, viewModel.consumeSwitch(other.relativePath))
+    }
+
+    @Test
+    fun aLateUpdateOfThePreviousRepositoryIsIgnored() = runTest {
+        val other = config.copy(name = "Other", relativePath = "workspaces/b")
+        val viewModel = gateOn(config) { Result.success(other) }
+        viewModel.switchTo(other.relativePath)
+
+        viewModel.updateReadyConfig(config.copy(branch = "main"))
+        assertEquals(AppGateState.Ready(other), viewModel.gateState.value)
+
+        viewModel.updateReadyConfig(other.copy(branch = "main"))
+        assertEquals(AppGateState.Ready(other.copy(branch = "main")), viewModel.gateState.value)
+    }
+
+    @Test
+    fun aFailedSwitchKeepsTheCurrentRepository() = runTest {
+        val viewModel = gateOn(config) { Result.failure(IllegalStateException("Damaged.")) }
+
+        viewModel.switchTo("workspaces/b")
+
+        assertEquals(AppGateState.Ready(config), viewModel.gateState.value)
+        assertEquals("Damaged.", viewModel.switchError.value)
+    }
+
+    private fun gateOn(
+        shown: WorkspaceConfig,
+        switch: suspend (String) -> Result<WorkspaceConfig>
+    ) = AppGateViewModel(
+        workspaceStore = FakeWorkspaceStore(),
+        bootCacheStore = FakeBootCacheStore(),
+        filesDir = temp.newFolder("files"),
+        switchRepository = switch,
+        ioDispatcher = testDispatcher
+    ).apply { markReady(shown) }
 }

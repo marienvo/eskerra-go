@@ -54,8 +54,8 @@ tests yet** — a known gap, tracked under Follow-ups in
 ## What not to touch
 
 - **Requests are recorded before the preflight.** A blocked sync stays pending
-  and the worker reports why. A vault with a blank `remoteUri` only refreshes its
-  status.
+  and the worker reports why. A vault with a blank `remoteUri` refreshes its
+  status, and still requests the sync of the other repositories.
 - **Secrets must not leak into displayed state.** `RemoteSyncSettingsUiState`
   exposes `hasStoredCredential`, never the stored token — `replacementToken`
   is write-only input, and `saveSettings()` resets it to `""` from freshly

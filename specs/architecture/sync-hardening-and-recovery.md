@@ -3,6 +3,7 @@
 ## Product rules
 
 - Vault sync (`ManualSyncNow`) commits all safe local working-tree changes, fetches and fast-forwards when behind, and auto-merges divergence with conflict sidecars where the remote remains canonical.
+- Every request is for all repositories with a remote; see [repositories.md](repositories.md#sync).
 - It is triggered by the sync button, every note write, boot, foreground return, leaving the app, and the network coming back. Requests coalesce; automatic requests fail silently to the shell dot. Timing is described under [Delivery](#delivery).
 - Boot sync is deferred until launch has settled and is never on the first-render path. When notifications are enabled, a unique network-constrained WorkManager job requests a vault sync every 15 minutes; Android may delay it. Existing pending work is reconciled instead of duplicated, and blocked sync is not automatically retried.
 - Every JGit mutation shares the process-wide `GitSyncMutex` (see [Locking](#locking)).
@@ -37,7 +38,7 @@ The app writes Inbox notes and notes directly in a Board through its note use ca
 
 ## Sync warnings
 
-One silent notification: ten minutes after leaving the app when something is still not pushed, or at once when sync is blocked while the app is in the background. A successful sync removes it.
+One silent notification: ten minutes after leaving the app when something of the active repository is still not pushed, or at once when its sync is blocked while the app is in the background. A successful sync removes it.
 
 ## Recovery and observability
 

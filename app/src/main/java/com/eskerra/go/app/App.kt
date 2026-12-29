@@ -148,7 +148,8 @@ fun App(
             buildSafeSyncDiagnostic = { cfg -> buildSafeSyncDiagnostic(cfg, filesDir) },
             syncStateRepository = syncStateRepository,
             vaultSyncScheduler = vaultSyncScheduler,
-            readConfig = readConfig
+            readConfig = readConfig,
+            coordinator = LocalRepositories.current.coordinator
         )
     )
     val syncState by appSyncViewModel.uiState.collectAsState()
@@ -204,7 +205,8 @@ fun App(
     )
     AppForegroundSyncEffect(appSyncViewModel)
 
-    val syncIndicator = rememberShellSyncIndicator(appSyncViewModel, currentConfig, filesDir)
+    val syncIndicator =
+        rememberShellSyncIndicator(appSyncViewModel, currentConfig, filesDir, launchSettled)
     val shellInputState = rememberShellInput(
         currentConfig = currentConfig,
         filesDir = filesDir,
@@ -330,5 +332,10 @@ fun App(
     }
 
     OtherRouteReadyEffect(currentRoute, onStartSurfaceReady)
-    NotificationOpenEffect(notificationOpen, launchSettled, noteOpener::openNotification)
+    NotificationOpenEffect(
+        notificationOpen,
+        config.relativePath,
+        launchSettled,
+        noteOpener::openNotification
+    )
 }

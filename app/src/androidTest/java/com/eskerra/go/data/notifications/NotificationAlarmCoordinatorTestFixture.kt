@@ -93,7 +93,7 @@ internal class Fixture(
         gitSyncMutex = mutex,
         notes = notes,
         reminderSettings = settings,
-        delivery = { events ->
+        delivery = { events, _ ->
             deliveries += events
             deliveriesInsideMutex += mutex.mutex.isLocked
             deliverResult

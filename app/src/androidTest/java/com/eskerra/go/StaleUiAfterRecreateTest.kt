@@ -106,10 +106,12 @@ class StaleUiAfterRecreateTest {
     }
 
     private fun sync() = runBlocking {
-        val generation = runtime.syncStateRepository.markGenerationRequested()
+        val generation = runtime.syncStates.of(
+            WorkspacePaths.DEFAULT_RELATIVE_PATH
+        ).markGenerationRequested()
         runtime.vaultSyncScheduler.scheduleSync()
         withTimeout(60_000) {
-            runtime.syncStateRepository.record.first {
+            runtime.syncStates.of(WorkspacePaths.DEFAULT_RELATIVE_PATH).record.first {
                 it.completedGeneration >= generation && it.status is DurableSyncStatus.Synced
             }
         }

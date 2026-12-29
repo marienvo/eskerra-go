@@ -1,5 +1,6 @@
 package com.eskerra.go.core.usecase
 
+import com.eskerra.go.core.model.DurableSyncRecord
 import com.eskerra.go.core.model.DurableSyncStatus
 import com.eskerra.go.core.repository.VaultSyncScheduler
 import com.eskerra.go.data.sync.FakeSyncStateRepository
@@ -15,7 +16,8 @@ class VaultSyncCoordinatorTest {
     private val state = FakeSyncStateRepository()
     private val scheduler = RecordingScheduler()
     private val foreground = AtomicBoolean(true)
-    private val coordinator = VaultSyncCoordinator(state, scheduler, { now }, foreground)
+    private val coordinator =
+        VaultSyncCoordinator({ listOf(state) }, scheduler, { now }, foreground)
 
     @Test
     fun savesShortlyAfterEachOther_onlyMoveTheTimer() = runTest {
@@ -110,4 +112,65 @@ class VaultSyncCoordinatorTest {
         override fun cancelSync() = Unit
         override suspend fun reconcile() = Unit
     }
+
+    @Test
+    fun everyRepositoryIsAskedToSync_andTheCallerGetsTheActiveGeneration() = runTest {
+        val other = FakeSyncStateRepository(DurableSyncRecord(requestedGeneration = 8L))
+        val generations = mutableListOf<Long>()
+
+        coordinatorOf(state, other).requestAfterWrite { generations += it }
+
+        assertEquals(listOf(1L), generations)
+        assertEquals(9L, other.getRecord().requestedGeneration)
+        assertEquals(1, scheduler.debounced.size)
+    }
+
+    @Test
+    fun aRepositoryThatKeepsFailingDoesNotUndoTheBundling() = runTest {
+        val broken = FakeSyncStateRepository()
+        broken.markGenerationRequested(now, 0L)
+        broken.updateStatus(DurableSyncStatus.Blocked("Broken."))
+        now += 600_000L
+
+        coordinatorOf(state, broken).requestAfterWrite()
+
+        assertEquals(0, scheduler.immediate)
+        assertEquals(listOf(30_000L), scheduler.debounced)
+    }
+
+    @Test
+    fun withoutAnyRemoteNothingIsScheduled() = runTest {
+        coordinatorOf().requestNow()
+        coordinatorOf().requestAfterWrite()
+
+        assertEquals(0, scheduler.immediate)
+        assertTrue(scheduler.debounced.isEmpty())
+    }
+
+    @Test
+    fun aBlockedRepositoryDoesNotKeepWorkGoing() = runTest {
+        state.markGenerationRequested(now, 0L)
+        state.updateStatus(DurableSyncStatus.Blocked("Broken."))
+
+        coordinatorOf(state).onSyncFinished()
+
+        assertEquals(0, scheduler.immediate)
+    }
+
+    /** Work queued behind a retry waits for its backoff, which can take hours. */
+    @Test
+    fun aRequestDuringTheSyncIsNotHeldUpByTheRetryOfAnother() = runTest {
+        val offline = FakeSyncStateRepository()
+        offline.markGenerationRequested(now, 0L)
+        offline.updateStatus(DurableSyncStatus.Retrying("offline", now + 600_000L))
+        state.markGenerationRequested(now, 0L)
+
+        coordinatorOf(state, offline).onSyncFinished(retrying = true)
+
+        assertEquals(0, scheduler.immediate)
+        assertEquals(listOf(5_000L), scheduler.debounced)
+    }
+
+    private fun coordinatorOf(vararg states: FakeSyncStateRepository) =
+        VaultSyncCoordinator({ states.toList() }, scheduler, { now }, foreground)
 }

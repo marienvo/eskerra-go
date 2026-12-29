@@ -5,31 +5,40 @@ import com.eskerra.go.core.model.LastSyncStatus
 import com.eskerra.go.core.model.WorkspaceConfig
 import com.eskerra.go.core.repository.BootCacheStore
 import com.eskerra.go.core.repository.LastSyncStatusStore
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 
 /** In-memory [WorkspaceStore], [LastSyncStatusStore], and [BootCacheStore] for JVM tests. */
 class FakeWorkspaceStore :
     WorkspaceStore,
     LastSyncStatusStore,
     BootCacheStore {
-    private var config: WorkspaceConfig? = null
-    private var lastSyncStatus: LastSyncStatus? = null
+    private val stored = MutableStateFlow(StoredRepositories())
+    private val lastSyncStatuses = mutableMapOf<String, LastSyncStatus>()
     private var fingerprint: GateFingerprint? = null
 
-    override suspend fun read(): WorkspaceConfig? = config
+    override val repositories: Flow<StoredRepositories> = stored
 
-    override suspend fun save(config: WorkspaceConfig) {
-        this.config = config
-    }
+    override suspend fun readAll(): StoredRepositories = stored.value
+
+    override suspend fun save(config: WorkspaceConfig) = stored.update { it.saved(config) }
+
+    override suspend fun setActive(relativePath: String) =
+        stored.update { it.activated(relativePath) }
+
+    override suspend fun remove(relativePath: String) = stored.update { it.removed(relativePath) }
 
     override suspend fun clear() {
-        config = null
-        lastSyncStatus = null
+        stored.value = StoredRepositories()
+        lastSyncStatuses.clear()
     }
 
-    override suspend fun readLastSyncStatus(): LastSyncStatus? = lastSyncStatus
+    override suspend fun readLastSyncStatus(relativePath: String): LastSyncStatus? =
+        lastSyncStatuses[relativePath]
 
-    override suspend fun saveLastSyncStatus(status: LastSyncStatus) {
-        lastSyncStatus = status
+    override suspend fun saveLastSyncStatus(relativePath: String, status: LastSyncStatus) {
+        lastSyncStatuses[relativePath] = status
     }
 
     override suspend fun readFingerprint(): GateFingerprint? = fingerprint

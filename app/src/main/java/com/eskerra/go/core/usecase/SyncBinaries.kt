@@ -34,7 +34,9 @@ class SyncBinaries(
         val config = settings.r2 ?: return BinarySyncSummary.NotConfigured
 
         var manifestDirty = false
-        val manifest = repository.readManifest().associateBy { it.relPath }.toMutableMap()
+        val manifest = repository.readManifest(workspaceRoot).associateBy {
+            it.relPath
+        }.toMutableMap()
         var summary: BinarySyncSummary = BinarySyncSummary.Failed("Binaries sync failed.")
         try {
             val remote = repository.listRemoteBinaries(config)
@@ -94,7 +96,7 @@ class SyncBinaries(
         } finally {
             if (manifestDirty) {
                 runCatching {
-                    repository.writeManifest(manifest.values.sortedBy { it.relPath })
+                    repository.writeManifest(workspaceRoot, manifest.values.sortedBy { it.relPath })
                 }.onFailure { writeError ->
                     if (summary is BinarySyncSummary.Completed) {
                         summary = BinarySyncSummary.Failed(

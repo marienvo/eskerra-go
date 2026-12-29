@@ -1,7 +1,7 @@
 package com.eskerra.go.core.model
 
 /**
- * Persisted non-secret metadata for the single configured workspace.
+ * Persisted non-secret metadata for one repository on this device.
  * [relativePath] is always relative to app-private [android.content.Context.filesDir].
  */
 data class WorkspaceConfig(

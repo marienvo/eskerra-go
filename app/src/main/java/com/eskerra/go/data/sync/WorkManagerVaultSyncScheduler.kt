@@ -24,7 +24,7 @@ import kotlinx.coroutines.withContext
 
 class WorkManagerVaultSyncScheduler(
     private val context: Context,
-    private val syncStateRepository: SyncStateRepository,
+    private val syncStates: suspend () -> List<SyncStateRepository>,
     private val enqueueWork: (
         name: String,
         policy: ExistingWorkPolicy,
@@ -134,22 +134,18 @@ class WorkManagerVaultSyncScheduler(
 
     private suspend fun reconcileInternal(background: Boolean) {
         schedulePeriodicSync()
-        val record = syncStateRepository.getRecord()
         val workInfos = getActiveWorkInfos(WORK_NAME_VAULT_SYNC)
         val isWorkerActive = workInfos.any {
             it.state == WorkInfo.State.RUNNING || it.state == WorkInfo.State.ENQUEUED
         }
-        if (!isWorkerActive) {
-            if (record.status is DurableSyncStatus.Running) {
-                syncStateRepository.updateStatus(DurableSyncStatus.Pending)
-                enqueueSync(background)
-            } else if (record.requestedGeneration > record.completedGeneration) {
-                if (record.status !is DurableSyncStatus.Blocked) {
-                    syncStateRepository.updateStatus(DurableSyncStatus.Pending)
-                    enqueueSync(background)
-                }
-            }
+        if (isWorkerActive) return
+        val unfinished = syncStates().filter { state ->
+            val record = state.getRecord()
+            record.status is DurableSyncStatus.Running ||
+                (record.isPending && record.status !is DurableSyncStatus.Blocked)
         }
+        unfinished.forEach { it.updateStatus(DurableSyncStatus.Pending) }
+        if (unfinished.isNotEmpty()) enqueueSync(background)
     }
 
     private fun schedulePeriodicSync() {

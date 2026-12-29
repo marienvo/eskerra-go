@@ -8,8 +8,14 @@ data class NotificationOpenRequest(
     val requestId: Long = 0,
     val handled: Boolean = false,
     /** Line anchor per note in [noteIds], or empty where there is none. */
-    val anchors: List<String> = emptyList()
+    val anchors: List<String> = emptyList(),
+    /** Path of the repository [noteIds] are in; null for a notification of an older version. */
+    val repository: String? = null
 ) {
+    /** The same path can be another note, or none, in another repository. */
+    internal fun isAbout(relativePath: String): Boolean =
+        repository == null || repository == relativePath
+
     internal fun anchorFor(noteId: String): String? =
         anchors.getOrNull(noteIds.indexOf(noteId))?.takeIf { it.isNotEmpty() }
 
@@ -25,11 +31,17 @@ data class NotificationOpenRequest(
     /** An intent without notes (launcher, share) must not displace a pending tap. */
     internal fun receive(
         noteIds: List<String>,
-        anchors: List<String> = emptyList()
+        anchors: List<String> = emptyList(),
+        repository: String? = null
     ): NotificationOpenRequest = if (noteIds.isEmpty()) {
         this
     } else {
-        NotificationOpenRequest(noteIds, requestId + 1, anchors = anchors)
+        NotificationOpenRequest(
+            noteIds,
+            requestId + 1,
+            anchors = anchors,
+            repository = repository
+        )
     }
 
     companion object {
@@ -43,13 +55,14 @@ data class NotificationOpenRequest(
             saved: NotificationOpenRequest?,
             intentNoteIds: List<String>,
             fromHistory: Boolean,
-            intentAnchors: List<String> = emptyList()
+            intentAnchors: List<String> = emptyList(),
+            intentRepository: String? = null
         ): NotificationOpenRequest {
             val empty = NotificationOpenRequest(emptyList())
             return when {
                 recreated -> saved ?: empty
                 fromHistory -> empty
-                else -> empty.receive(intentNoteIds, intentAnchors)
+                else -> empty.receive(intentNoteIds, intentAnchors, intentRepository)
             }
         }
     }

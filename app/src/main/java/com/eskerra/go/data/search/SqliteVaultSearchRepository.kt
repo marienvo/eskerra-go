@@ -114,6 +114,15 @@ class SqliteVaultSearchRepository(private val appContext: Context) : VaultSearch
             }.mapFailure()
         }
 
+    /** Deletes the index of a repository that is being removed. */
+    suspend fun forget(config: WorkspaceConfig, filesDir: File) = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val workspace = WorkspacePaths.resolve(filesDir, config.relativePath).getOrThrow()
+            if (openWorkspaceKey == workspace.canonicalPath) closeHelper()
+            deleteIndexDatabaseFiles(VaultSearchPathHasher.indexDatabaseFile(filesDir, workspace))
+        }
+    }
+
     private fun runMaintainLocked(config: WorkspaceConfig, filesDir: File) {
         val workspace = resolveWorkspace(config, filesDir).getOrThrow()
         val helper = openDatabase(config, filesDir)

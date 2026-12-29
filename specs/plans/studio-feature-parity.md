@@ -39,7 +39,7 @@ Studio capabilities Go lacks or may lack (from the notebox audit 2026-07-11 + sp
 | Audiobook player | planned (m4b plan) | planned | **C for contract, P for UI** | **Verified** planned-only both sides | after P1a (m4b plan Phase 3; P1b already done) |
 | Calendar/ICS pipeline | full | none authored on Go; git sync delivers generated content | **P (low)** | **P0** — confirm rendering of generated Today content | P3 — consumer side only |
 | Reminders | Linux daemon | none | **D for the daemon**; Android-native reminders would be a *new feature plan*, not parity | Verified | not scheduled |
-| Multi-workspace, SSH remotes, scheduled background sync, editor megafeatures (tables UI, frontmatter UI, date tokens) | — | — | **D** | Verified (listed in `app-contract.md` §out of scope) | documented in app-contract; revisit only on explicit product decision |
+| SSH remotes, scheduled background sync, editor megafeatures (tables UI, frontmatter UI, date tokens) | — | — | **D** | Verified (listed in `app-contract.md` §out of scope) | documented in app-contract; revisit only on explicit product decision |
 
 ## 4. Phases
 

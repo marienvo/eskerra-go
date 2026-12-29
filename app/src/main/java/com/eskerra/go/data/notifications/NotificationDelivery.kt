@@ -15,11 +15,12 @@ import com.eskerra.go.core.notifications.ReminderCandidates
 import java.time.ZoneId
 
 fun interface NotificationEventDelivery {
-    fun deliver(events: List<NotificationEvent>): Boolean
+    /** [repository] is the path of the repository the [events] are about. */
+    fun deliver(events: List<NotificationEvent>, repository: String): Boolean
 }
 
 class NotificationDelivery(private val context: Context) : NotificationEventDelivery {
-    override fun deliver(events: List<NotificationEvent>): Boolean {
+    override fun deliver(events: List<NotificationEvent>, repository: String): Boolean {
         if (events.isEmpty()) return true
         val manager = NotificationManagerCompat.from(context)
         if (!manager.areNotificationsEnabled()) return false
@@ -37,6 +38,7 @@ class NotificationDelivery(private val context: Context) : NotificationEventDeli
         val noteIds = events.map { it.noteId }.distinct()
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(EXTRA_REPOSITORY, repository)
             putStringArrayListExtra(EXTRA_NOTE_IDS, ArrayList(noteIds))
             putStringArrayListExtra(EXTRA_NOTE_ANCHORS, ArrayList(anchorsFor(noteIds, events)))
         }
@@ -92,7 +94,8 @@ class NotificationDelivery(private val context: Context) : NotificationEventDeli
                 .firstNotNullOfOrNull(ReminderCandidates::anchorOf)
                 .orEmpty()
         }
-        private const val CHANNEL_ID = "vault_events"
+        const val EXTRA_REPOSITORY = "com.eskerra.go.extra.NOTIFICATION_REPOSITORY"
+        internal const val CHANNEL_ID = "vault_events"
         private const val NOTIFICATION_ID = 4200
     }
 }

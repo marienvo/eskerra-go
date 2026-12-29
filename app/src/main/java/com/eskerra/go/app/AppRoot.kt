@@ -14,11 +14,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.eskerra.go.core.repository.ActiveTodayHubStore
 import com.eskerra.go.core.repository.BootCacheStore
 import com.eskerra.go.core.repository.LinkPreviewRepository
 import com.eskerra.go.core.repository.MarkdownRenderSettingsRepository
-import com.eskerra.go.core.repository.SyncStateRepository
 import com.eskerra.go.core.repository.TodayHubSnapshotStore
 import com.eskerra.go.core.repository.VaultSyncScheduler
 import com.eskerra.go.core.usecase.BuildSafeSyncDiagnostic
@@ -57,10 +55,7 @@ import com.eskerra.go.core.usecase.UpdateSyncToken
 import com.eskerra.go.core.usecase.WarmNote
 import com.eskerra.go.data.notes.ParsedMarkdownCache
 import com.eskerra.go.data.vault.FileMarkdownRenderSettingsRepository
-import com.eskerra.go.data.workspace.WorkspaceSetupCompletion
 import com.eskerra.go.data.workspace.WorkspaceStore
-import com.eskerra.go.feature.setup.WorkspaceSetupScreen
-import com.eskerra.go.feature.setup.WorkspaceSetupViewModel
 import com.eskerra.go.feature.todayhub.TodayHubUiState
 import com.eskerra.go.ui.markdown.LocalParsedMarkdownCache
 import com.eskerra.go.ui.theme.EskerraGoTheme
@@ -74,7 +69,7 @@ import java.io.File
 fun AppRoot(
     workspaceStore: WorkspaceStore,
     bootCacheStore: BootCacheStore,
-    setupCompletion: WorkspaceSetupCompletion,
+    repositories: RepositoryUseCases,
     filesDir: File,
     parsedMarkdownCache: ParsedMarkdownCache,
     renderSettingsRepository: MarkdownRenderSettingsRepository =
@@ -93,13 +88,11 @@ fun AppRoot(
     loadGitStatusSummary: LoadGitStatusSummary,
     loadTodayHub: LoadTodayHub,
     loadTodayHubRow: LoadTodayHubRow,
-    activeTodayHubStore: ActiveTodayHubStore,
     todayHubSnapshotStore: TodayHubSnapshotStore,
     loadSyncStatus: LoadSyncStatus,
     refreshRemoteSyncStatus: RefreshRemoteSyncStatus,
     buildSyncPreflight: BuildSyncPreflight,
     buildSafeSyncDiagnostic: BuildSafeSyncDiagnostic,
-    syncStateRepository: SyncStateRepository,
     vaultSyncScheduler: VaultSyncScheduler,
     loadRemoteSyncSettings: LoadRemoteSyncSettings,
     saveRemoteSyncSettings: SaveRemoteSyncSettings,
@@ -135,12 +128,17 @@ fun AppRoot(
                     factory = AppGateViewModel.factory(
                         workspaceStore = workspaceStore,
                         bootCacheStore = bootCacheStore,
-                        filesDir = filesDir
+                        filesDir = filesDir,
+                        switchRepository = { repositories.switch(it, filesDir) }
                     )
                 )
                 val gateState by gateViewModel.gateState.collectAsState()
-                var startSurfaceReady by remember { mutableStateOf(false) }
-                var todayHubUiState by remember { mutableStateOf<TodayHubUiState?>(null) }
+                // Of the repository on display: another one settles anew.
+                val shownPath = (gateState as? AppGateState.Ready)?.config?.relativePath
+                var startSurfaceReady by remember(shownPath) { mutableStateOf(false) }
+                var todayHubUiState by remember(shownPath) {
+                    mutableStateOf<TodayHubUiState?>(null)
+                }
                 val launchSettled = isLaunchSettled(
                     gateState,
                     startSurfaceReady,
@@ -152,6 +150,13 @@ fun AppRoot(
                     startSurfaceReady = startSurfaceReady,
                     todayHubUiState = todayHubUiState,
                     onLaunchSettled = onLaunchSettled
+                )
+
+                AfterSwitchEffects(
+                    gateViewModel,
+                    launchSettled,
+                    (gateState as? AppGateState.Ready)?.config,
+                    repositories.refreshNotifications
                 )
 
                 when (val gate = gateState) {
@@ -166,36 +171,20 @@ fun AppRoot(
                         }
                         ExitWarningBackHandler()
 
-                        val setupViewModel: WorkspaceSetupViewModel = viewModel(
-                            factory = WorkspaceSetupViewModel.factory(
-                                setupCompletion = setupCompletion,
-                                filesDir = filesDir,
-                                recoveryMessage = gate.recoveryMessage
-                            )
-                        )
-                        val uiState = setupViewModel.uiState
-
-                        WorkspaceSetupScreen(
-                            state = uiState,
-                            onNameChange = setupViewModel::onNameChange,
-                            onBranchChange = setupViewModel::onBranchChange,
-                            onRemoteUriChange = setupViewModel::onRemoteUriChange,
-                            onCredentialChange = setupViewModel::onCredentialChange,
-                            onModeChange = setupViewModel::onModeChange,
-                            onSubmit = {
-                                setupViewModel.submit { config ->
-                                    gateViewModel.markReady(config)
-                                }
-                            }
-                        )
+                        AppSetupRoute(repositories, gateViewModel, filesDir, gate.recoveryMessage)
                     }
 
-                    is AppGateState.Ready -> ProvideMarkdownRenderSettings(
-                        renderSettingsRepository,
-                        gate.config,
-                        filesDir,
-                        linkPreviewRepository
-                    ) {
+                    is AppGateState.Ready -> ActiveRepository(
+                        repositories = repositories,
+                        config = gate.config,
+                        filesDir = filesDir,
+                        renderSettingsRepository = renderSettingsRepository,
+                        linkPreviewRepository = linkPreviewRepository,
+                        onSwitch = gateViewModel::switchTo,
+                        onLeft = {
+                            notePrefetchScheduler.submit(gate.config, filesDir, emptyList())
+                        }
+                    ) { activeTodayHubStore, syncStateRepository ->
                         App(
                             config = gate.config,
                             filesDir = filesDir,

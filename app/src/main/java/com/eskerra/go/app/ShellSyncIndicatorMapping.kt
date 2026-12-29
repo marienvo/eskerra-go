@@ -17,13 +17,15 @@ import java.io.File
 import java.text.DateFormat
 import java.util.Date
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flowOf
 
 /** Maps the durable sync record and the network state to the shell's indicator. */
 @Composable
 internal fun rememberShellSyncIndicator(
     appSyncViewModel: AppSyncViewModel,
     config: WorkspaceConfig,
-    filesDir: File
+    filesDir: File,
+    launchSettled: Boolean
 ): ShellSyncIndicatorState? {
     val observers = LocalSyncObservers.current
     val record = appSyncViewModel.durableSyncRecord.collectAsState(initial = null).value
@@ -44,6 +46,15 @@ internal fun rememberShellSyncIndicator(
         }
     }
 
+    val useCases = LocalRepositories.current
+    val statuses by remember(useCases, online, launchSettled) {
+        if (launchSettled) {
+            repositoryStatuses(useCases.stored, { useCases.syncStateOf(it).record }, online)
+        } else {
+            flowOf(emptyList())
+        }
+    }.collectAsState(initial = emptyList())
+
     if (record == null) return null
     val situation = syncSituation(
         record = record,
@@ -52,21 +63,27 @@ internal fun rememberShellSyncIndicator(
         // The record can be newer than the last tick.
         nowEpochMs = maxOf(now, System.currentTimeMillis())
     )
-    return ShellSyncIndicatorState(situation) { observers.unpushed.count(config, filesDir) }
+    return ShellSyncIndicatorState(situation, statuses) {
+        observers.unpushed.count(config, filesDir)
+    }
 }
 
-/** The sync in one line. [notes] is the number of notes not on the remote, when known. */
+/**
+ * The sync in one line. [notes] is the number of notes not on the remote, when known. [hint] tells
+ * what a tap does, for a line that leads to the solution.
+ */
 internal fun syncLineText(
     situation: SyncSituation,
     notes: Int?,
-    formatTime: (Long) -> String = ::formatSyncTime
+    formatTime: (Long) -> String = ::formatSyncTime,
+    hint: Boolean = true
 ): String {
     val pending = notes?.takeIf { it > 0 }
     val noun = if (pending == 1) "note" else "notes"
     fun lastSynced(at: Long) = if (at > 0L) " Last synced ${formatTime(at)}" else ""
     return when (situation) {
         SyncSituation.NotSetUp -> "Sync not set up"
-        is SyncSituation.ActionRequired -> actionText(situation.reason)
+        is SyncSituation.ActionRequired -> actionText(situation.reason, hint)
         is SyncSituation.Offline -> if (pending != null) {
             "Offline. $pending $noun not pushed"
         } else {
@@ -92,10 +109,11 @@ internal fun syncLineText(
     }
 }
 
-private fun actionText(reason: String): String = when (reason) {
-    SyncError.AuthenticationFailed.message() -> "Access token rejected. Tap to fix"
-    SyncError.MissingCredential.message() -> "No access token. Tap to fix"
-    else -> "$reason Tap for details"
+private fun actionText(reason: String, hint: Boolean): String = when (reason) {
+    SyncError.AuthenticationFailed.message() ->
+        "Access token rejected" + if (hint) ". Tap to fix" else ""
+    SyncError.MissingCredential.message() -> "No access token" + if (hint) ". Tap to fix" else ""
+    else -> reason + if (hint) " Tap for details" else ""
 }
 
 /** Token problems are fixed in the settings; everything else is explained on the status screen. */

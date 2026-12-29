@@ -255,15 +255,9 @@ class RemoteSyncSettingsRepositoryTest {
             filesDir = filesDir
         ).getOrThrow()
 
-        val failingStore = object : WorkspaceStore {
-            override suspend fun read(): WorkspaceConfig? = workspaceStore.read()
-
+        val failingStore = object : WorkspaceStore by workspaceStore {
             override suspend fun save(config: WorkspaceConfig): Unit =
                 throw RuntimeException("metadata save failed")
-
-            override suspend fun clear() {
-                workspaceStore.clear()
-            }
         }
         val result = repository(failingStore).saveSettings(
             config = saved,

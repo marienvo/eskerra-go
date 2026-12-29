@@ -158,6 +158,24 @@ internal fun NavGraphBuilder.sharedDestinations(ctx: AppNavGraphContext) {
         )
     }
 
+    opaqueComposable(AppRoute.REPOSITORIES) {
+        AppRepositoriesRoute(
+            syncIndicator = ctx.syncIndicator,
+            filesDir = ctx.filesDir,
+            onAdd = { ctx.navController.navigate(AppRoute.ADD_REPOSITORY) }
+        )
+    }
+
+    opaqueComposable(AppRoute.ADD_REPOSITORY) {
+        AppAddRepositoryRoute(
+            filesDir = ctx.filesDir,
+            requestSync = ctx.appSyncViewModel::requestAutoSync,
+            onAdded = {
+                ctx.navController.popBackStack(AppRoute.ADD_REPOSITORY, inclusive = true)
+            }
+        )
+    }
+
     opaqueComposable(AppRoute.SEARCH) {
         AppSearchRoute(
             noteOpener = ctx.noteOpener,

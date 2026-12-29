@@ -20,9 +20,9 @@ class LastSyncStatusStoreTest {
 
     @Test
     fun saveLastSyncStatus_persistsOnlySafeFields() = runTest {
-        record.recordFailure(SyncError.AuthenticationFailed)
+        record.recordFailure(PATH, SyncError.AuthenticationFailed)
 
-        val saved = store.readLastSyncStatus()
+        val saved = store.readLastSyncStatus(PATH)
 
         assertTrue(saved != null)
         assertEquals(SyncAttemptOutcome.Failed, saved!!.outcome)
@@ -33,6 +33,7 @@ class LastSyncStatusStoreTest {
     @Test
     fun partialSuccess_persistsPartialOutcome() = runTest {
         record.recordSuccess(
+            PATH,
             SyncResult(
                 status = SyncStatusSummary(
                     state = SyncStatusState.Clean,
@@ -50,7 +51,7 @@ class LastSyncStatusStoreTest {
             )
         )
 
-        val saved = store.readLastSyncStatus()
+        val saved = store.readLastSyncStatus(PATH)
 
         assertEquals(SyncAttemptOutcome.PartialSuccess, saved?.outcome)
         assertEquals("RegistryRefreshFailed", saved?.errorCategory)
@@ -59,6 +60,7 @@ class LastSyncStatusStoreTest {
     @Test
     fun success_clearsErrorCategory() = runTest {
         record.recordSuccess(
+            PATH,
             SyncResult(
                 status = SyncStatusSummary(
                     state = SyncStatusState.Clean,
@@ -76,7 +78,7 @@ class LastSyncStatusStoreTest {
             )
         )
 
-        val saved = store.readLastSyncStatus()
+        val saved = store.readLastSyncStatus(PATH)
 
         assertEquals(SyncAttemptOutcome.Success, saved?.outcome)
         assertNull(saved?.errorCategory)
@@ -84,11 +86,15 @@ class LastSyncStatusStoreTest {
 
     @Test
     fun savedFields_doNotContainTokenLikeSecrets() = runTest {
-        record.recordFailure(SyncError.AuthenticationFailed)
+        record.recordFailure(PATH, SyncError.AuthenticationFailed)
 
-        val json = store.readLastSyncStatus().toString()
+        val json = store.readLastSyncStatus(PATH).toString()
 
         assertFalse(json.contains("token", ignoreCase = true))
         assertFalse(json.contains("password", ignoreCase = true))
+    }
+
+    private companion object {
+        const val PATH = WorkspacePaths.DEFAULT_RELATIVE_PATH
     }
 }

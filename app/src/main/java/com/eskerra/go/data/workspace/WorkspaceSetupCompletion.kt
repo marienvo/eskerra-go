@@ -3,6 +3,9 @@ package com.eskerra.go.data.workspace
 import com.eskerra.go.core.model.WorkspaceConfig
 import com.eskerra.go.data.credentials.CredentialStore
 import com.eskerra.go.data.git.GitSyncMutex
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Completes Git setup and persists workspace metadata plus optional credentials.
@@ -15,15 +18,20 @@ interface WorkspaceSetupCompletion {
         branch: String,
         remoteUri: String?,
         credential: String?,
-        filesDir: java.io.File
+        filesDir: File
     ): Result<WorkspaceConfig>
 }
 
+/**
+ * With [addsRepository] the files go to a new directory that nothing else knows until it is saved,
+ * so only saving takes the locks: a long clone must not hold up saving notes in the active one.
+ */
 class DefaultWorkspaceSetupCompletion(
     private val setupRepository: WorkspaceSetupRepository,
     private val workspaceStore: WorkspaceStore,
     private val credentialStore: CredentialStore,
-    private val gitSyncMutex: GitSyncMutex = GitSyncMutex()
+    private val gitSyncMutex: GitSyncMutex = GitSyncMutex(),
+    private val addsRepository: Boolean = false
 ) : WorkspaceSetupCompletion {
 
     override suspend fun completeAndPersist(
@@ -32,17 +40,41 @@ class DefaultWorkspaceSetupCompletion(
         branch: String,
         remoteUri: String?,
         credential: String?,
-        filesDir: java.io.File
-    ): Result<WorkspaceConfig> = gitSyncMutex.exclusive {
-        val config = setupRepository.completeSetup(
-            mode = mode,
-            name = name,
-            branch = branch,
-            remoteUri = remoteUri,
-            credential = credential,
-            filesDir = filesDir
-        ).getOrElse { return@exclusive Result.failure(it) }
+        filesDir: File
+    ): Result<WorkspaceConfig> {
+        suspend fun setUp() =
+            setupRepository.completeSetup(mode, name, branch, remoteUri, credential, filesDir)
 
+        suspend fun save(result: Result<WorkspaceConfig>) =
+            result.fold({ persist(mode, it, credential, filesDir) }, { Result.failure(it) })
+
+        return if (addsRepository) {
+            removeAbandonedDirectories(filesDir)
+            val result = setUp()
+            gitSyncMutex.exclusive { save(result) }
+        } else {
+            gitSyncMutex.exclusive { save(setUp()) }
+        }
+    }
+
+    /** What an interrupted clone or removal left behind. */
+    private suspend fun removeAbandonedDirectories(filesDir: File) = withContext(Dispatchers.IO) {
+        val stored = workspaceStore.readAll()
+        File(filesDir, WorkspacePaths.ADDED_DIRECTORY).listFiles().orEmpty()
+            .map { "${WorkspacePaths.ADDED_DIRECTORY}/${it.name}" }
+            .filter { stored.find(it) == null }
+            .forEach {
+                credentialStore.clear(it)
+                WorkspacePaths.removeWorkspaceDirectory(filesDir, it)
+            }
+    }
+
+    private suspend fun persist(
+        mode: WorkspaceSetupMode,
+        config: WorkspaceConfig,
+        credential: String?,
+        filesDir: File
+    ): Result<WorkspaceConfig> {
         val trimmedCredential = if (mode == WorkspaceSetupMode.Clone) {
             credential?.trim().orEmpty()
         } else {
@@ -52,7 +84,7 @@ class DefaultWorkspaceSetupCompletion(
         if (trimmedCredential.isNotEmpty()) {
             credentialStore.saveToken(config.relativePath, trimmedCredential).getOrElse { _ ->
                 rollbackWorkspace(filesDir, config)
-                return@exclusive Result.failure(
+                return Result.failure(
                     WorkspaceSetupException(WorkspaceSetupError.CredentialSaveFailed)
                 )
             }
@@ -60,13 +92,13 @@ class DefaultWorkspaceSetupCompletion(
         } else {
             credentialStore.clear(config.relativePath).getOrElse { _ ->
                 rollbackWorkspace(filesDir, config)
-                return@exclusive Result.failure(
+                return Result.failure(
                     WorkspaceSetupException(WorkspaceSetupError.CredentialSaveFailed)
                 )
             }
         }
 
-        try {
+        return try {
             workspaceStore.save(config)
             Result.success(config)
         } catch (error: Exception) {
@@ -78,7 +110,7 @@ class DefaultWorkspaceSetupCompletion(
     }
 
     private suspend fun rollbackAfterMetadataSaveFailure(
-        filesDir: java.io.File,
+        filesDir: File,
         config: WorkspaceConfig,
         credentialWasSaved: Boolean
     ) {
@@ -88,7 +120,7 @@ class DefaultWorkspaceSetupCompletion(
         rollbackWorkspace(filesDir, config)
     }
 
-    private fun rollbackWorkspace(filesDir: java.io.File, config: WorkspaceConfig) {
+    private fun rollbackWorkspace(filesDir: File, config: WorkspaceConfig) {
         WorkspacePaths.removeWorkspaceDirectory(filesDir, config.relativePath)
     }
 }

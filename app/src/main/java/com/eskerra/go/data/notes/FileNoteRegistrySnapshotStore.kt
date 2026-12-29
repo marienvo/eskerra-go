@@ -4,6 +4,7 @@ import com.eskerra.go.core.model.NoteRegistry
 import com.eskerra.go.core.model.WorkspaceConfig
 import com.eskerra.go.core.repository.NoteRegistrySnapshotStore
 import com.eskerra.go.data.workspace.GateFingerprintComputer
+import com.eskerra.go.data.workspace.WorkspacePaths
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -13,7 +14,7 @@ class FileNoteRegistrySnapshotStore : NoteRegistrySnapshotStore {
 
     override suspend fun read(config: WorkspaceConfig, filesDir: File): NoteRegistry? =
         withContext(Dispatchers.IO) {
-            val snapshotFile = snapshotFile(filesDir)
+            val snapshotFile = snapshotFile(config, filesDir)
             if (!snapshotFile.isFile) {
                 return@withContext null
             }
@@ -27,7 +28,7 @@ class FileNoteRegistrySnapshotStore : NoteRegistrySnapshotStore {
 
     override suspend fun save(config: WorkspaceConfig, filesDir: File, registry: NoteRegistry) =
         withContext(Dispatchers.IO) {
-            val snapshotFile = snapshotFile(filesDir)
+            val snapshotFile = snapshotFile(config, filesDir)
             snapshotFile.parentFile?.mkdirs()
             snapshotFile.writeText(
                 NoteRegistrySnapshotCodec.encode(
@@ -40,7 +41,7 @@ class FileNoteRegistrySnapshotStore : NoteRegistrySnapshotStore {
 
     override suspend fun clear(config: WorkspaceConfig, filesDir: File) {
         withContext(Dispatchers.IO) {
-            val snapshotFile = snapshotFile(filesDir)
+            val snapshotFile = snapshotFile(config, filesDir)
             if (!snapshotFile.isFile) {
                 return@withContext
             }
@@ -54,11 +55,12 @@ class FileNoteRegistrySnapshotStore : NoteRegistrySnapshotStore {
         }
     }
 
-    private fun snapshotFile(filesDir: File): File =
-        File(File(filesDir, CACHE_DIR), SNAPSHOT_FILE_NAME)
+    private fun snapshotFile(config: WorkspaceConfig, filesDir: File): File = File(
+        WorkspacePaths.snapshotDirectory(filesDir, config.relativePath),
+        SNAPSHOT_FILE_NAME
+    )
 
     companion object {
-        private const val CACHE_DIR = "cache"
         internal const val SNAPSHOT_FILE_NAME = "note_registry_snapshot.json"
     }
 }

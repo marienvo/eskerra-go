@@ -4,7 +4,7 @@ Product behavior and boundaries for the native Android app. Non-obvious rules th
 
 ## Core capabilities
 
-- Git-first workspace setup (one workspace per install).
+- Git-first setup of one or more repositories, one of them active; see [repositories.md](repositories.md).
 - Clone from `file://` or sanitized `https://` remotes; vault sync for HTTPS remotes only.
 - Inbox page listing markdown files; create and edit inbox notes and notes directly in a Board; other notes read-only.
 - Boards (folders with a `.board` marker) as card overviews; see [boards.md](boards.md).
@@ -29,7 +29,7 @@ out above it. The active tab is bright, with a filled icon and a bold name; the 
 - **Inbox** opens the inbox page or returns to it. Its badge counts the rows, up to "99+"; there is
   none when the inbox is empty or not read yet. After a start straight into a note it waits for the
   first visit to Home or the inbox.
-- **More** is a page of tiles: how the sync stands, sync settings and reminder settings.
+- **More** is a page of tiles: how the sync stands, repositories, sync settings and reminder settings.
   The first one leads to the sync status, or to the settings when the problem is solved there. It carries the [sync dot](#shell-sync-indicator).
   At its bottom is the [search bar](#search-entry). The screens behind the tiles have a Back button.
 - **Recent** on a Board lists the notes opened last. See [boards.md](boards.md).
@@ -225,6 +225,9 @@ and the first tile on More spells it out ([SyncDot.kt](app/src/main/java/com/esk
 | Something open, within that margin | none |
 | Everything confirmed | none |
 
+The dot shows the worst of all repositories; the first tile is about the active one, and the
+Repositories tile about the others.
+
 No dot means: equal to GitHub at the last check, whose time that tile shows. Opening the app requests a
 check, so a failed fetch turns yellow even with nothing to push. Loading spinners elsewhere appear
 only after 300 ms.
@@ -235,7 +238,6 @@ Configured sync branch, local checkout, and `origin/<branch>` must stay aligned 
 
 ## Explicitly out of scope
 
-- Multi-workspace support.
 - Automatic merge/rebase/conflict-resolution UI.
 - SSH remotes.
 - iOS.

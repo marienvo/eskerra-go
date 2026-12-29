@@ -2,8 +2,8 @@
 
 ## Purpose
 
-First-run workspace creation: the screen the app gate shows while
-`AppGateState` is `NeedsSetup`. The user picks a mode — initialize a new local
+Creation of a repository, the first one or another: the screen the app gate shows while
+`AppGateState` is `NeedsSetup`, and behind More → Repositories → Add. The user picks a mode — initialize a new local
 workspace or clone a remote — and on success the gate advances to `Ready`.
 The slice collects and validates *input only*; creating the repo, storing the
 token, and persisting metadata all live in `data/workspace` behind

@@ -1,8 +1,8 @@
 package com.eskerra.go.data.sync
 
 import android.content.Context
+import com.eskerra.go.core.model.WorkspaceConfig
 import com.eskerra.go.core.repository.BootCacheStore
-import com.eskerra.go.core.repository.SyncStateRepository
 import com.eskerra.go.core.repository.VaultSyncScheduler
 import com.eskerra.go.core.usecase.BuildSafeSyncDiagnostic
 import com.eskerra.go.core.usecase.BuildSyncPreflight
@@ -53,7 +53,7 @@ class SyncRuntime(
     val bootCacheStore: BootCacheStore,
     val credentialStore: CredentialStore,
     val gitSyncMutex: GitSyncMutex,
-    val syncStateRepository: SyncStateRepository,
+    val syncStates: RepositorySyncStates,
     val remoteSyncRepository: JGitRemoteSyncRepository,
     val noteRegistryRepository: CoalescingNoteRegistryRepository,
     val noteRegistryCache: NoteRegistryCache,
@@ -70,7 +70,7 @@ class SyncRuntime(
 ) {
     val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    val coordinator by lazy { VaultSyncCoordinator(syncStateRepository, vaultSyncScheduler) }
+    val coordinator by lazy { VaultSyncCoordinator(syncStates::syncable, vaultSyncScheduler) }
 
     companion object {
         fun create(context: Context, filesDir: File = context.filesDir): SyncRuntime {
@@ -80,7 +80,12 @@ class SyncRuntime(
                 tokenCipher = AndroidKeystoreTokenCipher()
             )
             val gitSyncMutex = GitSyncMutex()
-            val syncStateRepository = DataStoreSyncStateRepository(context)
+            val syncStates = RepositorySyncStates(workspaceStore) { relativePath ->
+                DataStoreSyncStateRepository(context, relativePath)
+            }
+            val isActive: suspend (WorkspaceConfig) -> Boolean = { config ->
+                workspaceStore.read()?.relativePath == config.relativePath
+            }
 
             val gitRepository = JGitWorkspaceRepository()
             val remoteSyncRepository = JGitRemoteSyncRepository(gitRepository)
@@ -126,14 +131,19 @@ class SyncRuntime(
                 reconcileWorkspaceSyncBranch = reconcileWorkspaceSyncBranch,
                 gitSyncMutex = gitSyncMutex,
                 recordLocalChanges = { config, paths ->
-                    PostSyncNotificationRefresh.recordLocalChanges(context, config, paths)
+                    if (isActive(config)) {
+                        PostSyncNotificationRefresh.recordLocalChanges(context, config, paths)
+                    }
                 },
-                isCurrentWorkspace = { config -> workspaceStore.read() == config }
+                isCurrentWorkspace = { config ->
+                    workspaceStore.readAll().find(config.relativePath) == config
+                },
+                isActive = isActive
             )
 
             val vaultSyncScheduler = WorkManagerVaultSyncScheduler(
                 context = context,
-                syncStateRepository = syncStateRepository
+                syncStates = syncStates::syncable
             )
             val notificationAlarmCoordinator = NotificationAlarmCoordinator(
                 context = context,
@@ -154,7 +164,7 @@ class SyncRuntime(
                 bootCacheStore = workspaceStore,
                 credentialStore = credentialStore,
                 gitSyncMutex = gitSyncMutex,
-                syncStateRepository = syncStateRepository,
+                syncStates = syncStates,
                 remoteSyncRepository = remoteSyncRepository,
                 noteRegistryRepository = noteRegistryRepository,
                 noteRegistryCache = noteRegistryCache,

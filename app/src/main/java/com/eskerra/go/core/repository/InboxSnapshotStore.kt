@@ -11,6 +11,4 @@ interface InboxSnapshotStore {
     suspend fun save(config: WorkspaceConfig, filesDir: File, summaries: List<NoteSummary>)
 
     suspend fun clear(config: WorkspaceConfig, filesDir: File)
-
-    suspend fun clearAll(filesDir: File)
 }
