@@ -11,6 +11,8 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.eskerra.go.EskerraGoApplication
 import com.eskerra.go.MainActivity
+import com.eskerra.go.app.RepositoryViewModelStores
+import com.eskerra.go.data.workspace.WorkspacePaths
 import com.eskerra.go.feature.todayhub.TodayHubViewModel
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.runBlocking
@@ -31,8 +33,14 @@ abstract class NoteflowPerfTest {
     @After
     fun clear() = runBlocking { app.syncRuntime.workspaceStore.clear() }
 
+    /** The ViewModels of the one repository that these tests set up. */
+    protected fun repositoryViewModels(activity: MainActivity): ViewModelProvider {
+        val stores = ViewModelProvider(activity)[RepositoryViewModelStores::class.java]
+        return ViewModelProvider(stores.ownerOf(WorkspacePaths.DEFAULT_RELATIVE_PATH))
+    }
+
     protected fun hubViewModel(activity: MainActivity): TodayHubViewModel =
-        ViewModelProvider(activity)["today-hub:", TodayHubViewModel::class.java]
+        repositoryViewModels(activity)["today-hub:", TodayHubViewModel::class.java]
 
     protected fun withApp(block: (MainActivity) -> Unit) {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
