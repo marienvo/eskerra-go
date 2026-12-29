@@ -15,7 +15,6 @@ import com.eskerra.go.core.usecase.ClearRemoteSyncSettings
 import com.eskerra.go.core.usecase.DeleteInboxNotes
 import com.eskerra.go.core.usecase.EnsureDeviceInstanceId
 import com.eskerra.go.core.usecase.LoadDownloadedBinaries
-import com.eskerra.go.core.usecase.LoadEditableNote
 import com.eskerra.go.core.usecase.LoadGitStatusSummary
 import com.eskerra.go.core.usecase.LoadInboxSummariesCached
 import com.eskerra.go.core.usecase.LoadLocalSettings
@@ -27,7 +26,6 @@ import com.eskerra.go.core.usecase.MaintainVaultSearchIndex
 import com.eskerra.go.core.usecase.NotePrefetchScheduler
 import com.eskerra.go.core.usecase.RepairVaultSearchIndex
 import com.eskerra.go.core.usecase.SaveLocalSettings
-import com.eskerra.go.core.usecase.SaveNote
 import com.eskerra.go.core.usecase.SaveRemoteSyncSettings
 import com.eskerra.go.core.usecase.SaveVaultSettings
 import com.eskerra.go.core.usecase.SearchVault
@@ -81,8 +79,7 @@ internal data class AppNavGraphContext(
     val notePrefetchScheduler: NotePrefetchScheduler,
     val deleteInboxNotes: DeleteInboxNotes,
     val inboxWrites: InboxWrites,
-    val loadEditableNote: LoadEditableNote,
-    val saveNote: SaveNote,
+    val noteEditing: NoteEditing,
     val warmNote: WarmNote,
     val setDatedNoteReadStatus: SetDatedNoteReadStatus,
     val loadGitStatusSummary: LoadGitStatusSummary,

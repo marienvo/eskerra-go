@@ -42,6 +42,9 @@ class NoteEditorViewModel(
     private val _discardedEvents = Channel<Unit>(Channel.BUFFERED)
     val discardedEvents = _discardedEvents.receiveAsFlow()
 
+    private val _deletedEvents = Channel<Unit>(Channel.BUFFERED)
+    val deletedEvents = _deletedEvents.receiveAsFlow()
+
     private var loadJob: Job? = null
     private var drafts = EditorDrafts(null, noteId)
     private var draftsAttached = false
@@ -74,7 +77,7 @@ class NoteEditorViewModel(
 
     fun updateDraft(draft: String) {
         val current = _uiState.value
-        if (current !is NoteEditorUiState.Content || current.isSaving) {
+        if (current !is NoteEditorUiState.Content || current.isBusy) {
             return
         }
         _uiState.value = current.copy(
@@ -89,7 +92,7 @@ class NoteEditorViewModel(
     /** Saves, then asks to be closed. Until it is, the state stays put, so that nothing moves. */
     fun save(beforeClosing: suspend () -> Unit = {}) {
         val current = _uiState.value
-        if (current !is NoteEditorUiState.Content || current.isSaving) {
+        if (current !is NoteEditorUiState.Content || current.isBusy) {
             return
         }
 
@@ -133,11 +136,37 @@ class NoteEditorViewModel(
     /** Drops the unsaved text, so that no draft brings it back, and then asks to be closed. */
     fun discard() {
         val current = _uiState.value
-        if (current !is NoteEditorUiState.Content || current.isSaving) return
+        if (current !is NoteEditorUiState.Content || current.isBusy) return
         _uiState.value = unchangedContent(current.note)
         viewModelScope.launch {
             drafts.clear()
             _discardedEvents.trySend(Unit)
+        }
+    }
+
+    /**
+     * Deletes the note with [deleteNote], unsaved text included, and then asks to be closed. The state stays busy
+     * until then, so that no save brings the note back.
+     */
+    fun delete(deleteNote: suspend () -> Result<Unit>) {
+        val current = _uiState.value
+        if (current !is NoteEditorUiState.Content || current.isBusy) return
+        _uiState.value = current.copy(isDeleting = true, saveMessage = null, errorMessage = null)
+        viewModelScope.launch {
+            deleteNote().fold(
+                onSuccess = {
+                    drafts.clear()
+                    loadJob?.cancel()
+                    _deletedEvents.trySend(Unit)
+                },
+                onFailure = { error ->
+                    val failed = _uiState.value as? NoteEditorUiState.Content ?: current
+                    _uiState.value = failed.copy(
+                        isDeleting = false,
+                        errorMessage = mapDeleteFailure(error)
+                    )
+                }
+            )
         }
     }
 
@@ -147,7 +176,7 @@ class NoteEditorViewModel(
      */
     fun saveOnLeave() {
         val current = _uiState.value
-        if (current !is NoteEditorUiState.Content || current.isSaving) {
+        if (current !is NoteEditorUiState.Content || current.isBusy) {
             return
         }
         _uiState.value = current.copy(isSaving = true)
@@ -204,6 +233,7 @@ class NoteEditorViewModel(
     companion object {
         const val LOAD_ERROR_MESSAGE = "Could not open this note."
         const val SAVE_ERROR_MESSAGE = "Could not save this note."
+        const val DELETE_ERROR_MESSAGE = "Could not delete this note."
         const val REGISTRY_REFRESH_ERROR_MESSAGE = "Note saved, but the list could not refresh."
         const val WORKSPACE_UNAVAILABLE_MESSAGE = "Workspace is not available."
         const val WORKSPACE_MISSING_MESSAGE = "Workspace files are missing."

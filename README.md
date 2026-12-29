@@ -25,7 +25,7 @@ Native Android app for the Eskerra Markdown vault. Core note workflows and the E
 **Implemented:**
 
 - Compose shell, workspace setup, inbox/reader/wiki navigation, Today Hub
-- Inbox note create/delete, and editing of any note, with Git dirty status
+- Inbox and Board note create, edit and delete of any note, with Git dirty status
 - Full-text vault search (SQLite FTS5)
 - Manual HTTPS remote sync (all local vault changes; fast-forward or auto-merge with conflict sidecars)
 - Vault settings UI including Cloudflare R2 credentials

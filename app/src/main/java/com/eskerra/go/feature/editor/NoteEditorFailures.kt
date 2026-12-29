@@ -4,6 +4,8 @@ import com.eskerra.go.core.model.CreateNoteError
 import com.eskerra.go.core.model.CreateNoteException
 import com.eskerra.go.core.model.NoteContentError
 import com.eskerra.go.core.model.NoteContentException
+import com.eskerra.go.core.model.NoteWriteError
+import com.eskerra.go.core.model.NoteWriteException
 import com.eskerra.go.core.model.SaveNoteError
 import com.eskerra.go.core.model.SaveNoteException
 
@@ -38,6 +40,13 @@ internal fun mapSaveFailure(error: Throwable): String {
         is SaveNoteError.WriteFailed, null -> NoteEditorViewModel.SAVE_ERROR_MESSAGE
     }
 }
+
+internal fun mapDeleteFailure(error: Throwable): String =
+    when ((error as? NoteWriteException)?.error) {
+        NoteWriteError.InvalidWorkspacePath -> NoteEditorViewModel.WORKSPACE_UNAVAILABLE_MESSAGE
+        NoteWriteError.WorkspaceMissing -> NoteEditorViewModel.WORKSPACE_MISSING_MESSAGE
+        else -> NoteEditorViewModel.DELETE_ERROR_MESSAGE
+    }
 
 internal fun mapCreateFailure(error: Throwable): String {
     val createError = (error as? CreateNoteException)?.error

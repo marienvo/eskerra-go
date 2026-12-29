@@ -13,6 +13,7 @@ itself — that lives in `core/usecase` + `data/notes`.
   save via callbacks.
 - `LeaveEditorDialog.kt` — Back (button or system) and a workspace switch on
   unsaved text ask to save, discard or stay.
+- `DeleteNoteDialog.kt` — asks before the note is deleted.
 - `EditorExit.kt` — where a workspace switch leads once that is answered.
 - `NoteTextField.kt` — the borderless, screen-filling text field. It holds only
   the cursor and selection, and keeps the cursor above the keyboard. A save locks

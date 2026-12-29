@@ -2,6 +2,7 @@ package com.eskerra.go.feature.editor
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -14,17 +15,21 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.eskerra.go.app.LocalShellChromeInsets
+import com.eskerra.go.app.ShellCornerButton
 import com.eskerra.go.feature.todayhub.WorkspaceHeaderSpace
 import com.eskerra.go.feature.todayhub.workspaceHeaderTopPadding
 import com.eskerra.go.ui.DelayedProgressIndicator
@@ -42,24 +47,51 @@ fun NoteEditorScreen(
     onSave: () -> Unit,
     onRetry: () -> Unit,
     onDiscard: () -> Unit,
+    onDelete: () -> Unit,
     modifier: Modifier = Modifier,
     exit: EditorExit = remember { EditorExit() }
 ) {
     val leave = rememberLeaveEditor(state, exit, onBack, onSave, onDiscard)
-    Column(modifier = modifier.fillMaxSize()) {
-        Box(Modifier.padding(top = workspaceHeaderTopPadding())) {
-            WorkspaceHeaderSpace()
-            IconButton(
-                onClick = leave,
-                modifier = Modifier.align(Alignment.CenterStart).padding(start = 16.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back",
-                    tint = MaterialTheme.colorScheme.onSurface
-                )
-            }
-        }
+    Box(modifier.fillMaxSize()) {
+        NoteEditorBody(state, exit, onDraftChange, onSave, onRetry)
+        ShellCornerButton(
+            Alignment.TopStart,
+            Icons.AutoMirrored.Filled.ArrowBack,
+            "Back",
+            leave
+        )
+        if (state is NoteEditorUiState.Content) DeleteButton(state, onDelete)
+    }
+}
+
+@Composable
+private fun BoxScope.DeleteButton(state: NoteEditorUiState.Content, onDelete: () -> Unit) {
+    var asking by rememberSaveable { mutableStateOf(false) }
+    ShellCornerButton(Alignment.TopEnd, Icons.Filled.DeleteOutline, "Delete") {
+        asking = !state.isBusy
+    }
+    if (!asking) return
+    DeleteNoteDialog(
+        title = state.note.title,
+        hasUnsavedText = state.hasUnsavedText,
+        onDelete = {
+            asking = false
+            onDelete()
+        },
+        onCancel = { asking = false }
+    )
+}
+
+@Composable
+private fun NoteEditorBody(
+    state: NoteEditorUiState,
+    exit: EditorExit,
+    onDraftChange: (String) -> Unit,
+    onSave: () -> Unit,
+    onRetry: () -> Unit
+) {
+    Column(Modifier.fillMaxSize()) {
+        Box(Modifier.padding(top = workspaceHeaderTopPadding())) { WorkspaceHeaderSpace() }
 
         when (state) {
             NoteEditorUiState.Loading -> EditorLoading()
@@ -67,8 +99,8 @@ fun NoteEditorScreen(
                 state = state,
                 onDraftChange = onDraftChange,
                 onSave = {
-                    // A tap while saving must not drop where that save leads.
-                    if (!state.isSaving) {
+                    // A tap while busy must not drop where that save leads.
+                    if (!state.isBusy) {
                         // Not an answer to a question asked earlier.
                         exit.forget()
                         onSave()
@@ -125,13 +157,13 @@ private fun EditorContent(
         NoteTextField(
             text = state.draftMarkdown,
             onTextChange = onDraftChange,
-            locked = state.isSaving,
+            locked = state.isBusy,
             modifier = Modifier.weight(1f).fillMaxWidth()
         )
 
         EditorSaveBar(
             buttonText = if (slowSave) "Saving…" else "Save",
-            enabled = !slowSave && state.isDirty,
+            enabled = !slowSave && !state.isDeleting && state.isDirty,
             message = state.errorMessage ?: state.saveMessage,
             messageIsError = state.errorMessage != null,
             onSave = onSave

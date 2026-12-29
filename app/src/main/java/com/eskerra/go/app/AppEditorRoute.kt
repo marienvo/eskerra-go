@@ -6,8 +6,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraphBuilder
+import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
+import com.eskerra.go.core.model.NoteId
 import com.eskerra.go.data.notes.FileDraftStore
 import com.eskerra.go.feature.editor.EditorExit
 import com.eskerra.go.feature.editor.NoteEditorScreen
@@ -28,8 +30,8 @@ internal fun NavGraphBuilder.editorGraph(ctx: AppNavGraphContext) {
                 config = ctx.currentConfig,
                 filesDir = ctx.filesDir,
                 noteId = noteId,
-                loadEditableNote = ctx.loadEditableNote,
-                saveNote = ctx.saveNote,
+                loadEditableNote = ctx.noteEditing.load,
+                saveNote = ctx.noteEditing.save,
                 loadGitStatusSummary = ctx.loadGitStatusSummary
             )
         )
@@ -39,29 +41,15 @@ internal fun NavGraphBuilder.editorGraph(ctx: AppNavGraphContext) {
         val exit = remember(editorViewModel) { EditorExit() }
         AppLeftEffect(editorViewModel, editorViewModel::saveOnLeave)
         CollectEvents(editorViewModel.autoSavedEvents) {
-            ctx.markInboxNotesChanged()
-            ctx.appSyncViewModel.requestSyncAfterWrite()
+            ctx.noteWritten(noteId)
             ctx.navController.markNoteReaderChanged(noteId)
-            ctx.scope.touchVaultSearchPathsAsync(
-                ctx.touchVaultSearchPaths,
-                ctx.currentConfig,
-                ctx.filesDir,
-                listOf(noteId.value)
-            )
         }
         val editorState by editorViewModel.uiState.collectAsState()
         StartSurfaceReadyEffect(editorState !is NoteEditorUiState.Loading, ctx.onStartSurfaceReady)
 
         LaunchedEffect(editorViewModel) {
             editorViewModel.noteSavedEvents.collect {
-                ctx.markInboxNotesChanged()
-                ctx.appSyncViewModel.requestSyncAfterWrite()
-                ctx.scope.touchVaultSearchPathsAsync(
-                    ctx.touchVaultSearchPaths,
-                    ctx.currentConfig,
-                    ctx.filesDir,
-                    listOf(noteId.value)
-                )
+                ctx.noteWritten(noteId)
                 ctx.navController.markNoteReaderChanged(noteId)
                 if (exit.proceed()) return@collect
                 ctx.navController.navigate(AppRoute.note(noteId)) {
@@ -75,6 +63,11 @@ internal fun NavGraphBuilder.editorGraph(ctx: AppNavGraphContext) {
             if (!exit.proceed()) ctx.navController.popBackStack()
         }
 
+        CollectEvents(editorViewModel.deletedEvents) {
+            ctx.noteWritten(noteId)
+            ctx.navController.leaveDeletedNote()
+        }
+
         NoteEditorScreen(
             state = editorState,
             exit = exit,
@@ -86,7 +79,35 @@ internal fun NavGraphBuilder.editorGraph(ctx: AppNavGraphContext) {
                 )
             },
             onRetry = editorViewModel::retry,
-            onDiscard = editorViewModel::discard
+            onDiscard = editorViewModel::discard,
+            onDelete = {
+                editorViewModel.delete {
+                    ctx.noteEditing.delete(ctx.currentConfig, ctx.filesDir, noteId)
+                }
+            }
         )
+    }
+}
+
+/** The note's file changed or went: the lists, the search index and the remote must follow. */
+private fun AppNavGraphContext.noteWritten(noteId: NoteId) {
+    markInboxNotesChanged()
+    appSyncViewModel.requestSyncAfterWrite()
+    scope.touchVaultSearchPathsAsync(
+        touchVaultSearchPaths,
+        currentConfig,
+        filesDir,
+        listOf(noteId.value)
+    )
+}
+
+/** Closes the editor and the reader it was opened from, in one step. */
+private fun NavHostController.leaveDeletedNote() {
+    val below = previousBackStackEntry?.destination
+    if (below?.route == AppRoute.NOTE_PATTERN) {
+        // The topmost one, however it was opened: a notification's reader has another route.
+        popBackStack(below.id, inclusive = true)
+    } else {
+        popBackStack()
     }
 }

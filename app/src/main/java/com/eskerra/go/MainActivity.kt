@@ -24,12 +24,14 @@ import com.eskerra.go.app.AppRoot
 import com.eskerra.go.app.InboxWrites
 import com.eskerra.go.app.LocalBoardUseCases
 import com.eskerra.go.app.LocalSyncObservers
+import com.eskerra.go.app.NoteEditing
 import com.eskerra.go.app.NotificationOpenState
 import com.eskerra.go.app.ShareIntake
 import com.eskerra.go.app.SyncObservers
 import com.eskerra.go.core.usecase.ClearRemoteSyncSettings
 import com.eskerra.go.core.usecase.CreateInboxNote
 import com.eskerra.go.core.usecase.DeleteInboxNotes
+import com.eskerra.go.core.usecase.DeleteNote
 import com.eskerra.go.core.usecase.EnsureDeviceInstanceId
 import com.eskerra.go.core.usecase.FetchSharedPageTitle
 import com.eskerra.go.core.usecase.LoadEditableNote
@@ -158,14 +160,10 @@ class MainActivity : ComponentActivity() {
             writeRepository = noteWriteRepository,
             registryCache = noteRegistryCache
         )
-        val loadEditableNote = LoadEditableNote(
-            registryCache = noteRegistryCache,
-            contentRepository = noteContentCache
-        )
-        val saveNote = SaveNote(
-            writeRepository = noteWriteRepository,
-            registryCache = noteRegistryCache,
-            contentCache = noteContentCache
+        val noteEditing = NoteEditing(
+            load = LoadEditableNote(noteRegistryCache, noteContentCache),
+            save = SaveNote(noteWriteRepository, noteRegistryCache, noteContentCache),
+            delete = DeleteNote(noteWriteRepository, noteRegistryCache, noteContentCache)
         )
         val setDatedNoteReadStatus = SetDatedNoteReadStatus(
             repository = noteWriteRepository,
@@ -280,8 +278,7 @@ class MainActivity : ComponentActivity() {
                         markInboxEntriesDone,
                         moveInboxNotes
                     ),
-                    loadEditableNote = loadEditableNote,
-                    saveNote = saveNote,
+                    noteEditing = noteEditing,
                     setDatedNoteReadStatus = setDatedNoteReadStatus,
                     loadGitStatusSummary = loadGitStatusSummary,
                     loadTodayHub = loadTodayHub,

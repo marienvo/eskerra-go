@@ -17,6 +17,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -80,6 +81,34 @@ class ManualSyncConcurrentSaveTest {
         assertEquals("second", File(cloneRemote(setup, "after-push"), "Inbox/second.md").readText())
     }
 
+    @Test
+    fun aDeletedNoteOutsideTheInbox_isDeletedOnTheRemote() = runTest {
+        val setup = clonedWorkspace()
+        save(setup, "Projects/plan.md", "plan")
+        syncWith()(setup.config, setup.filesDir).getOrThrow()
+        delete(setup, "Projects/plan.md")
+
+        assertTrue(syncWith()(setup.config, setup.filesDir).getOrThrow().pushed)
+
+        val remote = cloneRemote(setup, "after-delete")
+        assertFalse(File(remote, "Projects/plan.md").exists())
+        assertTrue(File(remote, "Inbox/shared.md").exists())
+    }
+
+    @Test
+    fun aNoteChangedElsewhereMeanwhile_comesBackInsteadOfBeingLost() = runTest {
+        val setup = clonedWorkspace()
+        pushFromElsewhere(setup, "Inbox/shared.md", "from elsewhere")
+        delete(setup, "Inbox/shared.md")
+
+        val result = syncWith()(setup.config, setup.filesDir).getOrThrow()
+
+        assertEquals("from elsewhere", File(setup.workspaceDir, "Inbox/shared.md").readText())
+        assertTrue(result.conflictCopies.isEmpty())
+        val remote = cloneRemote(setup, "after-conflict")
+        assertEquals("from elsewhere", File(remote, "Inbox/shared.md").readText())
+    }
+
     private fun syncWith(duringFetch: () -> Unit = {}, duringPush: () -> Unit = {}): ManualSyncNow {
         var fetched = false
         val remoteSync = object : RemoteSyncRepository by jgit {
@@ -109,6 +138,10 @@ class ManualSyncConcurrentSaveTest {
         withTimeout(5_000) {
             writes.write(setup.config, setup.filesDir, NotePath(path), text).getOrThrow()
         }
+    }
+
+    private fun delete(setup: Setup, path: String) = runBlocking {
+        writes.delete(setup.config, setup.filesDir, NotePath(path)).getOrThrow()
     }
 
     private fun pushFromElsewhere(setup: Setup, path: String, text: String) {
