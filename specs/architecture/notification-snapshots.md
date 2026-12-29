@@ -8,6 +8,8 @@ The snapshot and pending queue are stored transactionally outside the vault. Dat
 
 Date-token reminder parsing follows the desktop live date-token grammar; date-only reminders use 09:00 in the device time zone. Per-note parsing is cached by a SHA-256 hash of decoded note content and time zone. Every scan reads each note to verify its hash, including rewrites that preserve size and mtime. The scan reuses those same contents for dated-note registration and to extract inbox and snooze previews. A date-token reminder shows its source line with live tokens and leading Markdown markers removed, followed by the local time. A token-only line puts the time in the title. A cache format change regenerates previews on the next ordinary scan while retaining occurrence identity and deadlines. No Markdown is modified.
 
+Only the active [repository](repositories.md) notifies. Switching clears the queue and baseline of the previous one, its alarm and what is on display.
+
 ## Dated-note daily reminders
 
 Daily repetition is enabled by default at **07:00 local time** and is stored per device in **Reminder settings** under the More tab. Its switch controls only repetition, not first notifications. Repetition runs only while vault notifications and Android notification permission are enabled. Changing the switch or local time reconciles the alarm through an application-scoped IO operation, so leaving the screen cannot cancel rescheduling.
@@ -29,5 +31,7 @@ Deliverable queued occurrences are acknowledged only after Android accepts their
 Sync and scanning share the Git mutex to avoid capturing partially integrated or locally written notes. The first scan reads every indexed note and `.flow` discovery walks the vault; later scans still read note content and perform marker discovery, but reuse unchanged date-token parses. Neither scan is on the first-render path. Debug builds emit `BootTrace` breadcrumbs for notification scan duration, scan mutex hold time and atomic first/daily delivery mutex time; cold-start input-ready remains the first-screen measurement. Measure first-frame time, scan duration, number of notes reread, mutex hold duration and battery/network use on representative vaults before release.
 
 ## Opening a tapped notification
+
+A notification names its repository; a tap on one of another repository than the active one only opens the app.
 
 Each tap opens its note once. The request and whether it was handled travel in the Activity's saved state; after recreation or process death that state wins over the launch intent, and a relaunch from Recents ignores the intent's notes. An intent without notes does not displace a pending tap. Navigation waits for launch settlement (see [boot-optimization.md](boot-optimization.md)). The header switches to the workspace that owns a dated or inbox note as the note opens, judged from its path; this also holds for a note picked from a grouped notification. When no hub is loaded yet, the `.flow` markers are discovered first. A root `Inbox/` note belongs to a root `.flow`; without one the active workspace stays.

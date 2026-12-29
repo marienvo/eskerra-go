@@ -101,7 +101,6 @@ result stays inside it, so a write can never escape the workspace directory.
 - HTTPS/SSH transport (only `file://` is exercised).
 - Conflict resolution and non-fast-forward merges.
 - Background sync, sync scheduler, background worker.
-- Multi-workspace support.
 - A typed error model / `GitError` hierarchy (using `Result<T>` for now).
 - Any UI, debug screen, Room, or DataStore integration.
 

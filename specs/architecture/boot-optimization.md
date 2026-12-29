@@ -128,6 +128,7 @@ Implementation:
 - [MainActivity.kt](app/src/main/java/com/eskerra/go/MainActivity.kt) — `setKeepOnScreenCondition` releases at the input-ready trace mark; setup still releases through launch settlement.
 - [TodayHubViewModel.restoreSnapshot()](app/src/main/java/com/eskerra/go/feature/todayhub/TodayHubViewModel.kt) paints a persisted Today Hub snapshot even when the note registry has not restored yet; it uses an empty temporary registry until background revalidation supplies link-resolution data. A notification's resolved hub selection queues until `AppTodayHubEffects` starts the deferred refresh after settlement and a frame; a later selection cancels the older default load, so notification activation adds no pre-settlement registry or marker scan and cannot be overwritten by that older load.
 - The Today Hub snapshot is keyed by workspace identity (path, setup time, branch), not by Git HEAD: every write and sync commits, and the snapshot names the workspace in the header before any refresh. The header ([WorkspaceHeaderState](app/src/main/java/com/eskerra/go/feature/todayhub/WorkspaceHeaderState.kt)) is held apart from the hub's loading state and is not blanked once known. Before the first snapshot exists (first start after setup, or after a snapshot key change) it is empty until the first load.
+- Snapshots are kept per repository. The only cost of several repositories before settlement is decoding their list; the sync state of the others is read after it.
 - Gate `Loading` renders an empty surface (no spinner); splash covers it.
 - Shell sync FAB maps `SyncUiState.Loading` to no indicator (quiet shell refresh per [sync-hardening-and-recovery.md](sync-hardening-and-recovery.md)).
 - Inbox background rescan uses debounced `showRefreshIndicator` (~300ms) so fast cache-hit refreshes stay silent. “No reflow” holds only when the relevant snapshots exist.
@@ -135,4 +136,3 @@ Implementation:
 ## Out of scope
 
 - Periodic WorkManager sync is scheduled after launch settlement and must not delay first render.
-- Multi-workspace snapshot keys

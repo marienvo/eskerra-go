@@ -39,7 +39,7 @@ Specs and product boundaries live in [`specs/`](specs/). Agent and project rules
 
 ## Product scope
 
-- Git-first setup for one workspace.
+- One or more Git repositories on the device: one active, all synced.
 - Clone from `file://` or sanitized `https://` remotes; manual vault sync for HTTPS.
 - Read, write (inbox and Board notes), commit all safe local changes, fetch, integrate (fast-forward or auto-merge), and push.
 - Inbox list from markdown files; Today Hub; vault search.
@@ -55,7 +55,6 @@ Specs and product boundaries live in [`specs/`](specs/). Agent and project rules
 
 **Out of scope:**
 
-- Multi-workspace support.
 - Automatic merge/rebase/conflict-resolution UI.
 - WorkManager/AlarmManager scheduled background sync.
 - SSH remotes.
@@ -267,7 +266,6 @@ This is a short summary, not legal advice. For exact terms, read
 ## Known limitations
 
 - Android only; iOS is not a target.
-- One workspace per install.
 - Manual inbox sync and podcast auto-sync use fast-forward-only integration; diverged histories require manual Git repair outside the app.
 - Podcast tab rebuild in progress (stub UI until feature phases land).
 - Manual HTTPS sync should be validated on a disposable private repo before use on a valuable vault (see
