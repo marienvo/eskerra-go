@@ -23,7 +23,6 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.eskerra.go.core.model.R2Jurisdiction
 
-internal val AccentBlue = Color(0xFF3B82F6)
 private val MutedText = Color(0xFFCFCFCF)
 
 @Composable
@@ -121,7 +120,7 @@ internal fun R2AndDeviceSection(
         modifier = Modifier.fillMaxWidth()
     )
 
-    state.statusMessage?.let { Text(text = it, color = AccentBlue) }
+    state.statusMessage?.let { Text(text = it, color = MaterialTheme.colorScheme.primary) }
     state.errorMessage?.let { Text(text = it, color = MaterialTheme.colorScheme.error) }
 
     Button(onClick = onSave, modifier = Modifier.fillMaxWidth(), enabled = !busy) {
@@ -241,17 +240,17 @@ private fun JurisdictionChips(
             Surface(
                 onClick = { if (enabled) onSelect(jurisdiction) },
                 shape = MaterialTheme.shapes.small,
-                color = if (isSelected) Color(0x263B82F6) else Color.Transparent,
+                color = if (isSelected) Color(0x26FFFFFF) else Color.Transparent,
                 border = BorderStroke(
                     width = 1.dp,
-                    color = if (isSelected) AccentBlue else Color(0x1FFFFFFF)
+                    color = if (isSelected) MaterialTheme.colorScheme.primary else Color(0x1FFFFFFF)
                 )
             ) {
                 Text(
                     text = jurisdiction.label(),
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                     style = MaterialTheme.typography.labelMedium,
-                    color = if (isSelected) AccentBlue else MutedText
+                    color = if (isSelected) MaterialTheme.colorScheme.onSurface else MutedText
                 )
             }
         }

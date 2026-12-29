@@ -3,15 +3,15 @@ package com.eskerra.go.ui.theme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class BrandHueTest {
+class GrayscaleTest {
     @Test
-    fun withBrandRedHue_preservesSaturationBrightnessAndAlpha() {
+    fun toGray_preservesLuminanceAndAlpha() {
         val sources = listOf(
             Color(0xFFD0BCFF),
             Color(0xFFCCC2DC),
@@ -22,47 +22,46 @@ class BrandHueTest {
         )
 
         for (source in sources) {
-            val shifted = source.withBrandRedHue()
-            assertEquals(maxChannel(source), maxChannel(shifted), CHANNEL_TOLERANCE)
-            assertEquals(minChannel(source), minChannel(shifted), CHANNEL_TOLERANCE)
-            assertEquals(source.alpha, shifted.alpha, CHANNEL_TOLERANCE)
-            assertBrandRedOrNeutral(shifted)
+            val gray = source.toGray()
+            assertGray(gray)
+            assertEquals(source.luminance(), gray.luminance(), LUMINANCE_TOLERANCE)
+            assertEquals(source.alpha, gray.alpha, 0f)
         }
     }
 
     @Test
-    fun colorSchemes_haveNoPurpleMaterialRoles() {
+    fun toGray_leavesAGrayAsItIs() {
+        for (gray in listOf(DarkBackground, DarkSurface, DarkSurfaceContainerHigh)) {
+            assertEquals(gray.toArgb(), gray.toGray().toArgb())
+        }
+    }
+
+    @Test
+    fun colorSchemes_areGray() {
         for (scheme in listOf(EskerraDarkColorScheme, EskerraLightColorScheme)) {
-            brandRoles(scheme).forEach(::assertBrandRedOrNeutral)
+            neutralRoles(scheme).forEach(::assertGray)
         }
     }
 
     @Test
-    fun darkTheme_matchesBrandCursorAndNoteInputSurface() {
-        assertEquals(0xFFFFBCBC.toInt(), EskerraDarkColorScheme.primary.toArgb())
-        assertEquals(
-            0xFF312B2B.toInt(),
-            EskerraDarkColorScheme.surfaceColorAtElevation(3.dp).toArgb()
-        )
+    fun raisedSurfaces_areGray() {
+        assertGray(EskerraDarkColorScheme.surfaceColorAtElevation(3.dp))
     }
 
     @Test
-    fun semanticErrorPalette_isNotHueShifted() {
+    fun errorPalette_keepsItsColor() {
         assertEquals(0xFFF2B8B5.toInt(), EskerraDarkColorScheme.error.toArgb())
         assertEquals(0xFFB3261E.toInt(), EskerraLightColorScheme.error.toArgb())
     }
 
-    private fun assertBrandRedOrNeutral(color: Color) {
-        val maximum = maxChannel(color)
-        val minimum = minChannel(color)
-        if (maximum - minimum <= CHANNEL_TOLERANCE) return
-        assertEquals(maximum, color.red, CHANNEL_TOLERANCE)
-        assertEquals(minimum, color.green, CHANNEL_TOLERANCE)
-        assertEquals(minimum, color.blue, CHANNEL_TOLERANCE)
-        assertTrue(color.red > color.green)
+    private fun assertGray(color: Color) {
+        val argb = color.toArgb()
+        val red = argb shr 16 and 0xFF
+        assertEquals(red, argb shr 8 and 0xFF)
+        assertEquals(red, argb and 0xFF)
     }
 
-    private fun brandRoles(scheme: ColorScheme): List<Color> = listOf(
+    private fun neutralRoles(scheme: ColorScheme): List<Color> = listOf(
         scheme.primary,
         scheme.onPrimary,
         scheme.primaryContainer,
@@ -96,11 +95,8 @@ class BrandHueTest {
         scheme.surfaceContainerLowest
     )
 
-    private fun maxChannel(color: Color): Float = maxOf(color.red, color.green, color.blue)
-
-    private fun minChannel(color: Color): Float = minOf(color.red, color.green, color.blue)
-
     private companion object {
-        const val CHANNEL_TOLERANCE = 0.000_001f
+        /** Half a step of an 8-bit channel, where it is largest: near white. */
+        const val LUMINANCE_TOLERANCE = 0.005f
     }
 }

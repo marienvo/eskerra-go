@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import com.eskerra.go.core.model.NoteId
 import com.eskerra.go.core.todayhub.TodayHubDatedLink
 import com.eskerra.go.core.todayhub.TodayHubDiscovery
+import com.eskerra.go.ui.markdown.VaultMarkdownTokens
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -42,7 +43,7 @@ fun DatedFolderLinks(links: List<TodayHubDatedLink>, current: NoteId?, onOpen: (
                 contentDescription =
                     if (link.isIncomplete) "${link.folder}, unfinished" else link.folder
             }
-            val accent = MaterialTheme.colorScheme.primary
+            val dot = VaultMarkdownTokens.InternalNote
             val open = current == link.noteId
             val here = current != null &&
                 TodayHubDiscovery.directoryOf(current.value) ==
@@ -51,7 +52,7 @@ fun DatedFolderLinks(links: List<TodayHubDatedLink>, current: NoteId?, onOpen: (
                 text = buildAnnotatedString {
                     append(link.folder)
                     if (link.isIncomplete) {
-                        withStyle(SpanStyle(color = accent)) { append(" •") }
+                        withStyle(SpanStyle(color = dot)) { append(" •") }
                     }
                 },
                 style = MaterialTheme.typography.bodyMedium,
