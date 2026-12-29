@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
@@ -19,7 +18,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.unit.dp
 
 /**
  * The screen that is really composed; the back stack is a few frames ahead of it. [ShellScreen]
@@ -46,7 +44,8 @@ internal class ShellScreenChrome(
 internal val LocalShellScreenChrome = compositionLocalOf<ShellScreenChrome?> { null }
 
 /**
- * One destination with the chrome that belongs to it: edge scrims, workspace title and Back.
+ * One destination with the chrome that belongs to it: edge scrims, workspace title, Back and the
+ * screen's own [ShellTopAction].
  * Drawn here rather than in [AppShell], they reach the display in the same frame as [content],
  * however long that takes to compose. A screen that is being left keeps what it had.
  */
@@ -59,6 +58,7 @@ internal fun ShellScreen(entryId: String, route: String?, content: @Composable (
     }
     val isCurrent = chrome.currentEntryId == entryId
     val scrim = remember { ShellEdgeScrimController() }
+    val actions = remember { ShellTopActions() }
     val kept = remember { KeptChrome() }
     val title = if (isCurrent || !kept.isSet) chrome.titleOf(route) else kept.title
     val bottom = kept.bottom.takeUnless { isCurrent } ?: chrome.bottomOf(route)
@@ -74,6 +74,7 @@ internal fun ShellScreen(entryId: String, route: String?, content: @Composable (
 
     CompositionLocalProvider(
         LocalShellEdgeScrim provides scrim,
+        LocalShellTopActions provides actions,
         LocalShellChromeInsets provides rememberShellChromeInsets(bottom)
     ) {
         Box(Modifier.fillMaxSize()) {
@@ -81,7 +82,10 @@ internal fun ShellScreen(entryId: String, route: String?, content: @Composable (
             ShellTopChrome(
                 title = title,
                 // A second tap must not leave the screen below as well.
-                onBack = { if (isCurrent) chrome.onBack() }.takeIf { AppRoute.hasBackButton(route) }
+                onBack = { if (isCurrent) chrome.onBack() }
+                    .takeIf { AppRoute.hasBackButton(route) },
+                actions = actions,
+                onAction = { if (isCurrent) actions.onClick() }
             )
         }
     }
@@ -89,8 +93,14 @@ internal fun ShellScreen(entryId: String, route: String?, content: @Composable (
 
 /** Composed after the content, so that a selection there replaces it in the same frame. */
 @Composable
-private fun BoxScope.ShellTopChrome(title: ShellTitle?, onBack: (() -> Unit)?) {
+private fun BoxScope.ShellTopChrome(
+    title: ShellTitle?,
+    onBack: (() -> Unit)?,
+    actions: ShellTopActions,
+    onAction: () -> Unit
+) {
     if (LocalShellChromeCover.current.covered) return
+    val action = actions.shown
     if (title != null) {
         ShellWorkspaceTitle(
             title = title,
@@ -101,16 +111,14 @@ private fun BoxScope.ShellTopChrome(title: ShellTitle?, onBack: (() -> Unit)?) {
         )
     }
     if (onBack != null) {
-        ShellChromeButton(
-            onClick = onBack,
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .statusBarsPadding()
-                .padding(start = 16.dp, top = ShellChromeButtonTop)
-        ) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-        }
+        ShellCornerButton(
+            Alignment.TopStart,
+            Icons.AutoMirrored.Filled.ArrowBack,
+            "Back",
+            onBack
+        )
     }
+    action?.let { ShellCornerButton(Alignment.TopEnd, it.icon, it.description, onAction) }
 }
 
 /**

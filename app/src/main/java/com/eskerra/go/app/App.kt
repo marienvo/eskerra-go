@@ -28,7 +28,6 @@ import com.eskerra.go.core.usecase.CreateInboxNote
 import com.eskerra.go.core.usecase.DeleteInboxNotes
 import com.eskerra.go.core.usecase.EnsureDeviceInstanceId
 import com.eskerra.go.core.usecase.LoadDownloadedBinaries
-import com.eskerra.go.core.usecase.LoadEditableNote
 import com.eskerra.go.core.usecase.LoadGitStatusSummary
 import com.eskerra.go.core.usecase.LoadInboxSummariesCached
 import com.eskerra.go.core.usecase.LoadLocalSettings
@@ -45,7 +44,6 @@ import com.eskerra.go.core.usecase.RefreshRemoteSyncStatus
 import com.eskerra.go.core.usecase.RepairVaultSearchIndex
 import com.eskerra.go.core.usecase.ReportWeeklyPerformance
 import com.eskerra.go.core.usecase.SaveLocalSettings
-import com.eskerra.go.core.usecase.SaveNote
 import com.eskerra.go.core.usecase.SaveRemoteSyncSettings
 import com.eskerra.go.core.usecase.SaveVaultSettings
 import com.eskerra.go.core.usecase.SearchVault
@@ -78,8 +76,7 @@ fun App(
     createInboxNote: CreateInboxNote,
     deleteInboxNotes: DeleteInboxNotes,
     inboxWrites: InboxWrites,
-    loadEditableNote: LoadEditableNote,
-    saveNote: SaveNote,
+    noteEditing: NoteEditing,
     setDatedNoteReadStatus: SetDatedNoteReadStatus,
     loadGitStatusSummary: LoadGitStatusSummary,
     loadTodayHub: LoadTodayHub,
@@ -277,8 +274,7 @@ fun App(
             notePrefetchScheduler = notePrefetchScheduler,
             deleteInboxNotes = deleteInboxNotes,
             inboxWrites = inboxWrites,
-            loadEditableNote = loadEditableNote,
-            saveNote = saveNote,
+            noteEditing = noteEditing,
             warmNote = warmNote,
             setDatedNoteReadStatus = setDatedNoteReadStatus,
             loadGitStatusSummary = loadGitStatusSummary,

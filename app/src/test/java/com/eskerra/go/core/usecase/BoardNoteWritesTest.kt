@@ -9,12 +9,9 @@ import com.eskerra.go.core.repository.RecentNotesStore
 import com.eskerra.go.data.board.FileBoardRepository
 import com.eskerra.go.data.git.JGitNoteCommitTimes
 import com.eskerra.go.data.git.JGitWorkspaceRepository
-import com.eskerra.go.data.notes.FileNoteContentRepository
 import com.eskerra.go.data.notes.FileNoteRegistryRepository
 import com.eskerra.go.data.notes.FileNoteWriteRepository
-import com.eskerra.go.data.notes.NoteContentCache
 import com.eskerra.go.data.notes.NoteRegistryCache
-import com.eskerra.go.data.notes.ParsedMarkdownCache
 import com.eskerra.go.data.workspace.WorkspacePaths
 import java.io.File
 import kotlinx.coroutines.flow.Flow
@@ -40,10 +37,9 @@ class BoardNoteWritesTest {
     private val boards = FileBoardRepository(JGitNoteCommitTimes())
     private val writes = FileNoteWriteRepository(JGitWorkspaceRepository())
     private val registry = NoteRegistryCache(FileNoteRegistryRepository())
-    private val editability = NoteEditability(boards)
+    private val boardOf = BoardOfNote(boards)
     private val create = CreateBoardNote(boards, writes, registry)
-    private val load = LoadEditableNote(registry, FileNoteContentRepository(), editability)
-    private val save = SaveNote(writes, registry, editability = editability)
+    private val save = SaveNote(writes, registry)
 
     private lateinit var filesDir: File
     private lateinit var vault: File
@@ -66,7 +62,6 @@ class BoardNoteWritesTest {
         assertEquals("Topics/Ideas/My idea.md", note.path.value)
         assertEquals("# My idea\n\nBody", File(vault, note.path.value).readText())
         assertFalse(note.isInbox)
-        assertTrue(note.canEdit)
         assertEquals(ORDER, File(vault, "Topics/Ideas/.board").readText())
     }
 
@@ -89,38 +84,6 @@ class BoardNoteWritesTest {
     }
 
     @Test
-    fun onlyNotesDirectlyOnABoardAreEditable() = runTest {
-        write("Topics/Ideas/Card.md", "# Card")
-        write("Topics/Ideas/Sub/Deep.md", "# Deep")
-        write("Topics/Plain.md", "# Plain")
-        suspend fun canEdit(path: String) =
-            load(config, filesDir, NoteId(path)).getOrThrow().canEdit
-
-        assertTrue(canEdit("Topics/Ideas/Card.md"))
-        assertFalse(canEdit("Topics/Ideas/Sub/Deep.md"))
-        assertFalse(canEdit("Topics/Plain.md"))
-        val refused = save(config, filesDir, NoteId("Topics/Plain.md"), "# Other")
-        assertEquals(SaveNoteError.ReadOnlyNote, refused.saveError())
-        assertEquals("# Plain", File(vault, "Topics/Plain.md").readText())
-    }
-
-    @Test
-    fun theReaderOffersToEditACard_alsoInItsFirstPicture() = runTest {
-        write("Topics/Ideas/Card.md", "# Card")
-        write("Topics/Plain.md", "# Plain")
-        val content = NoteContentCache(FileNoteContentRepository())
-        val warm = WarmNote(content, ParsedMarkdownCache(), editability = editability)
-        val read = LoadNoteForReading(registry, content, editability = editability)
-        registry.refresh(config, filesDir)
-
-        listOf("Topics/Ideas/Card.md" to true, "Topics/Plain.md" to false).forEach { (path, edit) ->
-            warm(config, filesDir, NoteId(path))
-            assertEquals(path, edit, read.peek(config, NoteId(path))?.canEdit)
-            assertEquals(path, edit, read(config, filesDir, NoteId(path)).getOrThrow().canEdit)
-        }
-    }
-
-    @Test
     fun aSaveDoesNotReplaceAVersionItHasNotSeen() = runTest {
         val id = NoteId("Topics/Ideas/Card.md")
         write(id.value, "# From Studio")
@@ -135,7 +98,7 @@ class BoardNoteWritesTest {
     fun onlyTheCardsOfABoardAreRemembered() = runTest {
         val opened = mutableListOf<Pair<String, NoteId>>()
         val record = RecordOpenedNote(
-            editability,
+            boardOf,
             object : RecentNotesStore {
                 override fun recent(
                     config: WorkspaceConfig,

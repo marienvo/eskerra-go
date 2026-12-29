@@ -24,12 +24,14 @@ import com.eskerra.go.app.AppRoot
 import com.eskerra.go.app.InboxWrites
 import com.eskerra.go.app.LocalBoardUseCases
 import com.eskerra.go.app.LocalSyncObservers
+import com.eskerra.go.app.NoteEditing
 import com.eskerra.go.app.NotificationOpenState
 import com.eskerra.go.app.ShareIntake
 import com.eskerra.go.app.SyncObservers
 import com.eskerra.go.core.usecase.ClearRemoteSyncSettings
 import com.eskerra.go.core.usecase.CreateInboxNote
 import com.eskerra.go.core.usecase.DeleteInboxNotes
+import com.eskerra.go.core.usecase.DeleteNote
 import com.eskerra.go.core.usecase.EnsureDeviceInstanceId
 import com.eskerra.go.core.usecase.FetchSharedPageTitle
 import com.eskerra.go.core.usecase.LoadEditableNote
@@ -45,7 +47,6 @@ import com.eskerra.go.core.usecase.LoadVaultSettings
 import com.eskerra.go.core.usecase.MaintainVaultSearchIndex
 import com.eskerra.go.core.usecase.MarkInboxEntriesDone
 import com.eskerra.go.core.usecase.MoveInboxNotes
-import com.eskerra.go.core.usecase.NoteEditability
 import com.eskerra.go.core.usecase.NotePrefetchScheduler
 import com.eskerra.go.core.usecase.RepairVaultSearchIndex
 import com.eskerra.go.core.usecase.SaveLocalSettings
@@ -126,16 +127,13 @@ class MainActivity : ComponentActivity() {
             registryUpdates = noteRegistryCache.registry
         )
         val boardRepository = FileBoardRepository(JGitNoteCommitTimes())
-        val editability = NoteEditability(boardRepository)
         val loadNoteForReading = LoadNoteForReading(
             registryCache = noteRegistryCache,
-            contentRepository = noteContentCache,
-            editability = editability
+            contentRepository = noteContentCache
         )
         val warmNote = WarmNote(
             contentCache = noteContentCache,
             parsedMarkdownCache = parsedMarkdownCache,
-            editability = editability,
             onWarmed = { warmedNoteId, contentMs, parseMs, loaded ->
                 NoteNavTrace.log(
                     "warm.done",
@@ -162,16 +160,10 @@ class MainActivity : ComponentActivity() {
             writeRepository = noteWriteRepository,
             registryCache = noteRegistryCache
         )
-        val loadEditableNote = LoadEditableNote(
-            registryCache = noteRegistryCache,
-            contentRepository = noteContentCache,
-            editability = editability
-        )
-        val saveNote = SaveNote(
-            writeRepository = noteWriteRepository,
-            registryCache = noteRegistryCache,
-            contentCache = noteContentCache,
-            editability = editability
+        val noteEditing = NoteEditing(
+            load = LoadEditableNote(noteRegistryCache, noteContentCache),
+            save = SaveNote(noteWriteRepository, noteRegistryCache, noteContentCache),
+            delete = DeleteNote(noteWriteRepository, noteRegistryCache, noteContentCache)
         )
         val setDatedNoteReadStatus = SetDatedNoteReadStatus(
             repository = noteWriteRepository,
@@ -286,8 +278,7 @@ class MainActivity : ComponentActivity() {
                         markInboxEntriesDone,
                         moveInboxNotes
                     ),
-                    loadEditableNote = loadEditableNote,
-                    saveNote = saveNote,
+                    noteEditing = noteEditing,
                     setDatedNoteReadStatus = setDatedNoteReadStatus,
                     loadGitStatusSummary = loadGitStatusSummary,
                     loadTodayHub = loadTodayHub,

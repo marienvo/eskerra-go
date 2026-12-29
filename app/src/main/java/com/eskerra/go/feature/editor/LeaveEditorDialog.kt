@@ -16,7 +16,7 @@ import com.eskerra.go.app.HoldLeaving
 /**
  * What leaving the editor does: go at once when nothing would be lost, otherwise ask. Handles the
  * system Back and the shell's title, whose destination waits in [exit] for the answer, and returns
- * the action for the Back button. While a save runs, leaving does nothing.
+ * the action for the Back button. While a save or delete runs, leaving does nothing.
  */
 @Composable
 internal fun rememberLeaveEditor(
@@ -28,7 +28,7 @@ internal fun rememberLeaveEditor(
 ): () -> Unit {
     val content = state as? NoteEditorUiState.Content
     val unsaved = content?.hasUnsavedText == true
-    val saving = content?.isSaving == true
+    val busy = content?.isBusy == true
     var asking by rememberSaveable { mutableStateOf(false) }
 
     // Saved in the meantime, by leaving the app: the question no longer applies.
@@ -41,7 +41,7 @@ internal fun rememberLeaveEditor(
     }
     val back = {
         when {
-            saving -> Unit
+            busy -> Unit
             unsaved -> {
                 exit.forget()
                 asking = true
@@ -49,10 +49,10 @@ internal fun rememberLeaveEditor(
             else -> onLeave()
         }
     }
-    BackHandler(enabled = unsaved || saving) { back() }
+    BackHandler(enabled = unsaved || busy) { back() }
     HoldLeaving { proceed ->
         when {
-            saving -> Unit
+            busy -> Unit
             unsaved -> {
                 exit.holdFor(proceed)
                 asking = true
@@ -60,7 +60,7 @@ internal fun rememberLeaveEditor(
             else -> proceed()
         }
     }
-    if (asking && unsaved && !saving) {
+    if (asking && unsaved && !busy) {
         AlertDialog(
             onDismissRequest = stay,
             title = { Text("Save changes?") },

@@ -29,9 +29,7 @@ their notes. It never writes the marker.
 - The compose pill, "New board note...", is on the Board, on Recent and in notes. It works like the
   inbox pill and writes a note directly in the Board's folder. Every Board has a draft of its own.
   A share never goes there: it opens the last noteflow.
-- Every note directly in a Board can be edited. The editor shows the whole file, frontmatter and
-  `# ` included, and changes nothing that was not typed. If the note changed elsewhere meanwhile, the
-  first save only says so; a second one replaces that version.
+- Its notes are edited like any other: see "Editing" in [app-contract.md](app-contract.md).
 - An open Board follows the note registry and reloads after a sync. The reload is needed because a
   new `customOrder` changes no note. A Board that is not shown reads nothing.
 - The app starts on the Board that was active. If that Board is gone, it opens the last noteflow.

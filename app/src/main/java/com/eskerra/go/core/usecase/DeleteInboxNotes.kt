@@ -74,6 +74,7 @@ class DeleteInboxNotes(
                     NoteWriteError.WorkspaceMissing ->
                         DeleteInboxNoteError.WorkspaceMissing
                     NoteWriteError.InvalidNotePath,
+                    NoteWriteError.NotUtf8,
                     is NoteWriteError.WriteFailed,
                     is NoteWriteError.DeleteFailed ->
                         DeleteInboxNoteError.DeleteFailed(

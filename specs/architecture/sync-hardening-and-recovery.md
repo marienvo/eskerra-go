@@ -12,7 +12,7 @@
 
 ## Write boundary
 
-The app writes Inbox notes and notes directly in a Board through its note use cases. A Board note is saved only over the version the editor opened, unless the user saves again after a warning. A dedicated dated-note use case may also add or remove `✅` in the first H1 to toggle read status; it re-reads the latest file while holding `GitSyncMutex`, preserves every other source character, and triggers the normal full sync after the local write. Other vault content is read-only in the UI; remote integration may update it during vault sync. Vault sync stages all safe changes and never has a special channel for individual generated files.
+The app creates notes in an inbox or a Board, and edits or deletes any note in the registry, through its note use cases. Outside the inbox a note is saved only over the version the editor opened, unless the user saves again after a warning; a file that is not valid UTF-8 is refused, as writing back the decoded text would damage it. A dedicated dated-note use case may also add or remove `✅` in the first H1 to toggle read status; it re-reads the latest file while holding `GitSyncMutex`, preserves every other source character, and triggers the normal full sync after the local write. Vault content that is not a note is read-only in the UI; remote integration may update it during vault sync. Vault sync stages all safe changes and never has a special channel for individual generated files.
 
 ## Delivery
 
@@ -42,6 +42,7 @@ One silent notification: ten minutes after leaving the app when something of the
 
 ## Recovery and observability
 
+- A note deleted here but changed on the remote comes back with the remote version, without a sidecar.
 - Divergent Markdown changes create conflict sidecars; the canonical file stays remote-authoritative.
 - A registry refresh failure after successful Git work is a partial success: local notes remain available and UI shows a warning.
 - Persist only the latest sync attempt with a safe error category. Diagnostics may include sanitized host, branch, counts and outcome, never tokens, credential URLs, headers, raw exceptions or absolute paths.

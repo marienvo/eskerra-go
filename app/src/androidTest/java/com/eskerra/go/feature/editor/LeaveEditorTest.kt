@@ -25,7 +25,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Switching workspace is a way out of the editor: it asks what Back asks. */
+/** The ways out of the editor: a workspace switch asks what Back asks, and Delete asks first. */
 @RunWith(AndroidJUnit4::class)
 class LeaveEditorTest {
     @get:Rule
@@ -120,6 +120,46 @@ class LeaveEditorTest {
         assertCalls()
     }
 
+    @Test
+    fun deleteAsksFirst_andCancelKeepsTheNote() {
+        state = content(unsaved = false)
+        show()
+
+        compose.onNodeWithContentDescription("Delete").performClick()
+        compose.onNodeWithText("Delete this note?").assertIsDisplayed()
+        compose.onNodeWithText(LOST, substring = true).assertDoesNotExist()
+        answer("Cancel")
+
+        compose.onNodeWithText("Delete this note?").assertDoesNotExist()
+        assertCalls()
+    }
+
+    @Test
+    fun deleteWarnsAboutUnsavedText_andDeletesOnce() {
+        show()
+
+        compose.onNodeWithContentDescription("Delete").performClick()
+        compose.onNodeWithText(LOST, substring = true).assertIsDisplayed()
+        answer("Delete")
+
+        compose.onNodeWithText("Delete this note?").assertDoesNotExist()
+        assertCalls("delete")
+    }
+
+    @Test
+    fun whileDeletingNothingElseStarts() {
+        state = content(unsaved = true).copy(isDeleting = true)
+        show()
+
+        switch()
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNodeWithContentDescription("Delete").performClick()
+
+        compose.onNodeWithText(QUESTION).assertDoesNotExist()
+        compose.onNodeWithText("Delete this note?").assertDoesNotExist()
+        assertCalls()
+    }
+
     private fun switch() = compose.runOnIdle { guard.leave { calls += "switch" } }
 
     /** The dialog's button; "Save" is also the name of the editor's own. */
@@ -142,6 +182,7 @@ class LeaveEditorTest {
                     onSave = { calls += "save" },
                     onRetry = {},
                     onDiscard = { calls += "discard" },
+                    onDelete = { calls += "delete" },
                     exit = exit
                 )
             }
@@ -154,8 +195,7 @@ class LeaveEditorTest {
             path = NotePath("Work/a.md"),
             title = "A",
             markdown = "# A",
-            isInbox = false,
-            canEdit = true
+            isInbox = false
         ),
         draftMarkdown = if (unsaved) "# A changed" else "# A",
         isDirty = unsaved,
@@ -167,5 +207,6 @@ class LeaveEditorTest {
 
     private companion object {
         const val QUESTION = "Save changes?"
+        const val LOST = "Your unsaved changes will be lost too."
     }
 }

@@ -5,6 +5,8 @@ import com.eskerra.go.core.model.NoteIndexError
 import com.eskerra.go.core.model.NoteIndexException
 import com.eskerra.go.core.model.NoteRegistry
 import com.eskerra.go.core.model.NoteSummary
+import com.eskerra.go.core.model.SaveNoteError
+import com.eskerra.go.core.model.SaveNoteException
 import com.eskerra.go.core.model.WorkspaceConfig
 import com.eskerra.go.core.repository.NoteRegistryRepository
 import com.eskerra.go.core.usecase.LoadEditableNote
@@ -55,34 +57,11 @@ class NoteEditorErrorMappingTest {
     }
 
     @Test
-    fun readOnlySaveRejectionMapsToExplicitMessage() = runTest {
-        val noteId = NoteId("Inbox/Editable.md")
-        val inboxSummary = NoteSummary(noteId, "Editable", "", isInbox = true)
-        val readOnlySummary = inboxSummary.copy(isInbox = false)
-        val loadRegistry = FakeNoteRegistryRepository.withInboxNotes(inboxSummary)
-        val saveRegistry = CountingRegistryRepository(
-            responses = listOf(Result.success(NoteRegistry.fromNotes(listOf(readOnlySummary))))
+    fun aRefusedFileThatIsNotUtf8SaysWhy() {
+        assertEquals(
+            NoteEditorViewModel.NOT_UTF8_MESSAGE,
+            mapSaveFailure(SaveNoteException(SaveNoteError.NotUtf8))
         )
-        val content = FakeNoteContentRepository.withContent(noteId, "# Editable")
-        val viewModel = NoteEditorViewModel(
-            config = config,
-            filesDir = temp.newFolder("files"),
-            noteId = noteId,
-            loadEditableNote = LoadEditableNote(NoteRegistryCache(loadRegistry), content),
-            saveNote = SaveNote(
-                writeRepository = FakeNoteWriteRepository(),
-                registryCache = NoteRegistryCache(saveRegistry)
-            ),
-            loadGitStatusSummary = loadGitStatusSummary()
-        )
-
-        viewModel.updateDraft("Editable\n\nChanged")
-        viewModel.save()
-        advanceUntilIdle()
-
-        val state = viewModel.uiState.value as NoteEditorUiState.Content
-        assertEquals("This note is read-only.", state.errorMessage)
-        assertEquals("Editable\n\nChanged", state.draftMarkdown)
     }
 
     @Test

@@ -31,7 +31,7 @@ class NavigationFlickerTest : NoteflowPerfTest() {
                     recorder.back(activity, index, "note-to-home"),
                     recorder.tap(index, "home-to-inbox") { clickableWithText("Inbox") },
                     recorder.tap(index, "inbox-to-note") { clickableWithText(inbox) },
-                    recorder.tap(index, "note-to-editor") { clickableWithText("Edit") },
+                    recorder.tap(index, "note-to-editor") { iconButton("Edit") },
                     recorder.back(activity, index, "editor-to-note"),
                     recorder.back(activity, index, "note-to-inbox"),
                     recorder.tap(index, "select", AccessibilityNodeInfo.ACTION_LONG_CLICK) {

@@ -10,6 +10,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.selection.DisableSelection
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -27,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.eskerra.go.app.LocalShellChromeInsets
 import com.eskerra.go.app.ShellEdgeScrimReveal
 import com.eskerra.go.app.ShellReadingBottomSpace
+import com.eskerra.go.app.ShellTopAction
 import com.eskerra.go.core.markdown.LazyNoteBlocks
 import com.eskerra.go.core.markdown.PreparedMarkdown
 import com.eskerra.go.core.markdown.PreparedSegment
@@ -47,6 +50,7 @@ import com.eskerra.go.ui.markdown.vaultMarkdownComponents
 import com.eskerra.go.ui.markdown.vaultMarkdownTypography
 import com.eskerra.go.ui.selection.LocalNewInboxNoteFromLink
 import com.eskerra.go.ui.selection.NoteSelectionContainer
+import com.mikepenz.markdown.compose.components.MarkdownComponents
 import com.mikepenz.markdown.m3.markdownColor
 import java.io.File
 import kotlinx.coroutines.flow.debounce
@@ -82,7 +86,6 @@ fun NoteScreen(
             is NoteReaderUiState.Content -> NoteReaderContent(
                 title = state.title,
                 path = state.path,
-                canEdit = state.canEdit,
                 markdown = state.document.content.markdown,
                 readStatusMutationInProgress = state.readStatusMutationInProgress,
                 readStatusMessage = state.readStatusMessage,
@@ -95,7 +98,10 @@ fun NoteScreen(
                 onOpenExternalUrl = onOpenExternalUrl,
                 onAmbiguousWikiLink = onAmbiguousWikiLink,
                 onNoteNotFound = onNoteNotFound,
-                workspaceRoot = workspaceRoot,
+                components = vaultMarkdownComponents(
+                    workspaceRoot,
+                    state.document.note.id
+                ),
                 onViewportChanged = onViewportChanged
             )
             NoteReaderUiState.NotFound -> NoteReaderMessage(
@@ -127,8 +133,8 @@ private fun NoteReaderLoading() {
 }
 
 /**
- * A note's title and body, with Edit below the body for editable notes, all in one [LazyColumn] so
- * they scroll together under the floating back button — but only nearby items are
+ * A note's title and body, all in one [LazyColumn] so they scroll together under the floating Back
+ * and Edit buttons — but only nearby items are
  * composed. [LazyNoteBlocks.split] breaks the pre-parsed body into small segments (splitting a long
  * bullet list into chunks), which is what actually shrinks first-frame cost for a long note: no
  * amount of caching helps once the whole body has to be composed and laid out in one non-lazy
@@ -139,7 +145,6 @@ private fun NoteReaderLoading() {
 private fun NoteReaderContent(
     title: String,
     path: String,
-    canEdit: Boolean,
     markdown: String,
     readStatusMutationInProgress: Boolean,
     readStatusMessage: String?,
@@ -152,9 +157,10 @@ private fun NoteReaderContent(
     onOpenExternalUrl: (String) -> Unit,
     onAmbiguousWikiLink: (List<NoteId>, String) -> Unit,
     onNoteNotFound: (String) -> Unit,
-    workspaceRoot: File?,
+    components: MarkdownComponents,
     onViewportChanged: (visibleStartOffset: Int, visibleEndOffset: Int) -> Unit
 ) {
+    ShellTopAction(Icons.Filled.Edit, "Edit", onEdit)
     val datedHeader = LocalDatedHeader.current
     val chrome = LocalShellChromeInsets.current
     val headerTopPadding = workspaceHeaderTopPadding()
@@ -210,7 +216,6 @@ private fun NoteReaderContent(
         sourceNoteId,
         preserveLineBreaks = false
     )
-    val components = vaultMarkdownComponents(workspaceRoot, sourceNoteId)
     val blankLine = blankLineGap()
 
     NoteSelectionContainer {
@@ -268,18 +273,6 @@ private fun NoteReaderContent(
                             IndexCard(segment, registry, onOpenInternalNote, line)
                         }
                     )
-                }
-            }
-            if (canEdit) {
-                item(key = "edit") {
-                    DisableSelection {
-                        Button(
-                            onClick = onEdit,
-                            modifier = Modifier.padding(bottom = 12.dp)
-                        ) {
-                            Text("Edit")
-                        }
-                    }
                 }
             }
         }

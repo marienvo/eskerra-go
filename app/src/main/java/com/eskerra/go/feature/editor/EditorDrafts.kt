@@ -28,8 +28,7 @@ internal fun unchangedContent(note: EditableNote) = NoteEditorUiState.Content(
 
 /** Whether leaving now would lose something. Text typed and undone does not count. */
 internal val NoteEditorUiState.Content.hasUnsavedText: Boolean
-    get() = note.canEdit &&
-        isDirty &&
+    get() = isDirty &&
         draftMarkdown != persistedMarkdownToDraft(note.markdown, note.isInbox)
 
 /** The unsaved text of one note in the editor. */
@@ -70,7 +69,7 @@ internal class EditorDrafts(private val store: DraftStore?, noteId: NoteId) {
     suspend fun restore(note: EditableNote): NoteEditorUiState.Content? {
         outdated = false
         val draft = store?.read(key) ?: return null
-        if (!note.canEdit || draftMarkdownToPersisted(draft.text, note.isInbox) == note.markdown) {
+        if (draftMarkdownToPersisted(draft.text, note.isInbox) == note.markdown) {
             clear()
             return null
         }

@@ -80,7 +80,6 @@ class NoteEditorViewModelTest {
         val state = viewModel.uiState.value as NoteEditorUiState.Content
         assertEquals("First\n\nBody", state.draftMarkdown)
         assertFalse(state.isDirty)
-        assertTrue(state.note.canEdit)
     }
 
     @Test
@@ -218,7 +217,7 @@ class NoteEditorViewModelTest {
     }
 
     @Test
-    fun readOnlyStateForNonInboxNote() = runTest {
+    fun aNoteOutsideTheInboxIsEditedAsMarkdown() = runTest {
         val noteId = NoteId("Projects/Plan.md")
         val registry = FakeNoteRegistryRepository.withInboxNotes(
             NoteSummary(noteId, "Plan", "", isInbox = false)
@@ -226,8 +225,11 @@ class NoteEditorViewModelTest {
         val content = FakeNoteContentRepository.withContent(noteId, "# Plan")
         val viewModel = editorViewModel(noteId, registry, content)
 
+        viewModel.updateDraft("# Plan\n\nMore")
+
         val state = viewModel.uiState.value as NoteEditorUiState.Content
-        assertFalse(state.note.canEdit)
+        assertEquals("# Plan\n\nMore", state.draftMarkdown)
+        assertTrue(state.hasUnsavedText)
     }
 
     @Test

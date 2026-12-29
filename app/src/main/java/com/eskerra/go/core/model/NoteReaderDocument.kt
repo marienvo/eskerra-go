@@ -8,6 +8,5 @@ package com.eskerra.go.core.model
 data class NoteReaderDocument(
     val note: NoteSummary,
     val content: NoteContent,
-    val registry: NoteRegistry,
-    val canEdit: Boolean = note.isInbox
+    val registry: NoteRegistry
 )

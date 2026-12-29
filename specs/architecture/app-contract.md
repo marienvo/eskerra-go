@@ -6,7 +6,7 @@ Product behavior and boundaries for the native Android app. Non-obvious rules th
 
 - Git-first setup of one or more repositories, one of them active; see [repositories.md](repositories.md).
 - Clone from `file://` or sanitized `https://` remotes; vault sync for HTTPS remotes only.
-- Inbox page listing markdown files; create and edit inbox notes and notes directly in a Board; other notes read-only.
+- Inbox page listing markdown files; create notes in an inbox or a Board; edit and delete every note.
 - Boards (folders with a `.board` marker) as card overviews; see [boards.md](boards.md).
 - Markdown reader with clickable wiki links (title or filename stem, case-insensitive; path-like targets stay case-sensitive).
 - Full-text vault search (SQLite FTS5).
@@ -57,7 +57,9 @@ content scrolls. More is not about a workspace, but a title that comes and goes 
   inbox from the top; a Board, and the name of the current noteflow, lead to Home.
 - In the editor each of these is a way out, so with unsaved text it asks what
   [Back](#leaving-the-editor) asks.
-- Title, Back and edge fades belong to the screen and are drawn with it (`ShellScreen`), so opening
+- Opposite Back, in the same round style, a note has Edit and the
+  editor has Delete.
+- Title, Back, Edit, Delete and edge fades belong to the screen and are drawn with it (`ShellScreen`), so opening
   or leaving a screen is one change of picture. Only the tab bar and the compose pill stay put.
 - Content fades into the page behind the title, in one long curve without a solid bar or an edge.
   The fade stretches with the first 32 dp of scrolling, so at rest nothing on the page is dimmed.
@@ -66,12 +68,24 @@ content scrolls. More is not about a workspace, but a title that comes and goes 
   An inbox selection brings its own solid bars instead.
 - A notification, and a link to a week file, activate the noteflow they belong to.
 
+### Editing
+
+Every note that opens in the reader can be edited: inbox, Board and dated notes, `Today.md` and any
+other. A week file does not: it opens as that week on Home, which has no editor. Of an inbox note
+the editor hides the `# ` of the title; every other note it shows whole, frontmatter included, and
+changes nothing that was not typed. If such a note changed elsewhere meanwhile, the first save only says
+so; a second one replaces that version. A file that is not valid UTF-8 is never saved over.
+
+**Delete** always asks first, and says so when unsaved text goes too. It removes the file and its draft
+and leads to the screen the note was opened from. A failed delete stays in the editor with the text.
+The next sync deletes the note on the remote; if it was changed there meanwhile, that version comes back.
+
 ### Leaving the editor
 
 With unsaved text, Back (button or system) and the workspace title ask "Save changes?": Save, Discard
 (drops the text and its draft) or Cancel. After Save or Discard the user ends up where they were
 going; if saving fails they stay, and the switch is forgotten. Without changes leaving is immediate,
-and while a save runs it does nothing. The editor has no tab bar.
+and while a save or delete runs it does nothing. The editor has no tab bar.
 
 Saving is one change of picture: from the editor to the note with its new text. Until then the
 editor does not move: the keyboard stays up, no message appears, and the button says "Saving…" only
@@ -179,8 +193,8 @@ rows offers **Mark done**; a selection holds only one of the two kinds. Marking 
 `# <file name> ✅` below any frontmatter. It refuses a note that changed since it was listed, and one
 with a Setext title.
 
-Marking an action or reminder done strikes its token as `@~~…~~` in the note that holds it, whether
-or not that note is editable, and changes no other byte. The token is found again by its line, then
+Marking an action or reminder done strikes its token as `@~~…~~` in the note that holds it
+and changes no other byte. The token is found again by its line, then
 by its position among equal tokens; if that is not certain, nothing is written and the row stays
 selected. All marks in one note are one write under the shared Git mutex. Order: oldest first; a missing time
 sorts on top; then file name (numeric, ignoring case) and path. A row shows the title, a snippet
@@ -196,7 +210,7 @@ All JGit mutations share one process-wide mutex. Details: [sync-hardening-and-re
 
 | Channel | Trigger | Staged paths | Integration | Push |
 | --- | --- | --- | --- | --- |
-| Vault sync | User taps sync, **any note write** (inbox create, editor save, inbox delete), **boot**, **foreground return**, **leaving the app**, or **network restored** | All safe local changes | FF when behind; auto-merge on divergence | Yes, with retry |
+| Vault sync | User taps sync, **any note write** (inbox create, editor save, any delete), **boot**, **foreground return**, **leaving the app**, or **network restored** | All safe local changes | FF when behind; auto-merge on divergence | Yes, with retry |
 
 **Sync moments.** App boot and every foreground return start a vault sync at once, the same code
 path as the button, with coalescing so rapid triggers collapse to one follow-up. Note writes are

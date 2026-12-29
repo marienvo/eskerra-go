@@ -15,14 +15,13 @@ import com.eskerra.go.core.repository.NoteWriteRepository
 import java.io.File
 
 /**
- * Validates editability, writes markdown, and updates that note in the registry. It does not read Git status:
+ * Writes markdown and updates that note in the registry. It does not read Git status:
  * that walks the whole working tree, and the caller leaves the editor as soon as this returns.
  */
 class SaveNote(
     private val writeRepository: NoteWriteRepository,
     private val registryCache: NoteRegistryCachePort,
-    private val contentCache: NoteContentCachePort? = null,
-    private val editability: NoteEditability = NoteEditability()
+    private val contentCache: NoteContentCachePort? = null
 ) {
 
     suspend operator fun invoke(
@@ -56,10 +55,6 @@ class SaveNote(
         val summary = registry.notes.find { it.id == noteId }
             ?: return Result.failure(SaveNoteException(SaveNoteError.NotFound))
 
-        if (!editability.canEdit(config, filesDir, summary)) {
-            return Result.failure(SaveNoteException(SaveNoteError.ReadOnlyNote))
-        }
-
         if (expectedMarkdown == null) {
             writeRepository.write(config, filesDir, notePath, markdown).getOrElse { error ->
                 return Result.failure(mapWriteFailure(error))
@@ -87,8 +82,7 @@ class SaveNote(
                     path = notePath,
                     title = saved.title,
                     markdown = markdown,
-                    isInbox = saved.isInbox,
-                    canEdit = true
+                    isInbox = saved.isInbox
                 )
             )
         )
@@ -104,6 +98,8 @@ class SaveNote(
                         SaveNoteError.WorkspaceMissing
                     NoteWriteError.InvalidNotePath ->
                         SaveNoteError.InvalidNoteId
+                    NoteWriteError.NotUtf8 ->
+                        SaveNoteError.NotUtf8
                     is NoteWriteError.WriteFailed ->
                         SaveNoteError.WriteFailed(error.error.detail)
                     is NoteWriteError.DeleteFailed ->
