@@ -50,6 +50,13 @@ abstract class NoteflowPerfTest {
     protected fun clickableWithText(text: String): AccessibilityNodeInfo =
         node("clickable '$text'") { it.isClickable && !it.isEditable && it.says(text) }
 
+    protected fun iconButton(description: String): AccessibilityNodeInfo =
+        node("button '$description'") { it.isClickable && it.isDescribedAs(description) }
+
+    private fun AccessibilityNodeInfo.isDescribedAs(wanted: String): Boolean =
+        contentDescription?.toString() == wanted ||
+            (0 until childCount).any { getChild(it)?.isDescribedAs(wanted) == true }
+
     /** Compose exposes a link inside a text as a bare clickable child. */
     protected fun linkInTheNoteflow(): AccessibilityNodeInfo = node("a link in the noteflow") {
         it.isClickable &&

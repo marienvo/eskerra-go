@@ -57,7 +57,8 @@ content scrolls. More is not about a workspace, but a title that comes and goes 
   inbox from the top; a Board, and the name of the current noteflow, lead to Home.
 - In the editor each of these is a way out, so with unsaved text it asks what
   [Back](#leaving-the-editor) asks.
-- Title, Back and edge fades belong to the screen and are drawn with it (`ShellScreen`), so opening
+- Opposite Back, in the same round style, an editable note has Edit.
+- Title, Back, Edit and edge fades belong to the screen and are drawn with it (`ShellScreen`), so opening
   or leaving a screen is one change of picture. Only the tab bar and the compose pill stay put.
 - Content fades into the page behind the title, in one long curve without a solid bar or an edge.
   The fade stretches with the first 32 dp of scrolling, so at rest nothing on the page is dimmed.
