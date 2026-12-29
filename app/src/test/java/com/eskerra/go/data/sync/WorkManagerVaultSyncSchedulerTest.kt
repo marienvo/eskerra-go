@@ -21,7 +21,7 @@ class WorkManagerVaultSyncSchedulerTest {
         val repo = FakeSyncStateRepository()
         val scheduler = WorkManagerVaultSyncScheduler(
             context = object : android.content.ContextWrapper(null) {},
-            syncStateRepository = repo,
+            syncStates = { listOf(repo) },
             enqueueWork = { name, policy, request ->
                 capturedWorkName = name
                 capturedPolicy = policy
@@ -45,7 +45,7 @@ class WorkManagerVaultSyncSchedulerTest {
 
         val scheduler = WorkManagerVaultSyncScheduler(
             context = object : android.content.ContextWrapper(null) {},
-            syncStateRepository = repo,
+            syncStates = { listOf(repo) },
             enqueueWork = { _, _, _ -> enqueued = true },
             periodicEnabled = { true },
             enqueuePeriodicWork = {},
@@ -63,7 +63,7 @@ class WorkManagerVaultSyncSchedulerTest {
         var captured: OneTimeWorkRequest? = null
         val scheduler = WorkManagerVaultSyncScheduler(
             context = object : android.content.ContextWrapper(null) {},
-            syncStateRepository = FakeSyncStateRepository(),
+            syncStates = { listOf(FakeSyncStateRepository()) },
             enqueueWork = { _, _, request -> captured = request }
         )
         scheduler.scheduleBackgroundSync()
@@ -75,7 +75,7 @@ class WorkManagerVaultSyncSchedulerTest {
         var cancelled = false
         val scheduler = WorkManagerVaultSyncScheduler(
             context = object : android.content.ContextWrapper(null) {},
-            syncStateRepository = FakeSyncStateRepository(),
+            syncStates = { listOf(FakeSyncStateRepository()) },
             periodicEnabled = { false },
             cancelPeriodicWork = { cancelled = true },
             getActiveWorkInfos = { emptyList() }
@@ -89,7 +89,7 @@ class WorkManagerVaultSyncSchedulerTest {
         var captured: PeriodicWorkRequest? = null
         val scheduler = WorkManagerVaultSyncScheduler(
             context = object : android.content.ContextWrapper(null) {},
-            syncStateRepository = FakeSyncStateRepository(),
+            syncStates = { listOf(FakeSyncStateRepository()) },
             periodicEnabled = { true },
             enqueuePeriodicWork = { captured = it },
             getActiveWorkInfos = { emptyList() }

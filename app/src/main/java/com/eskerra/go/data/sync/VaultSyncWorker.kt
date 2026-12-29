@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
+import com.eskerra.go.core.model.DurableSyncRecord
 import com.eskerra.go.core.model.DurableSyncStatus
 import com.eskerra.go.core.model.SyncError
 import com.eskerra.go.core.model.SyncException
@@ -54,11 +55,11 @@ class VaultSyncWorker(context: Context, params: WorkerParameters) :
             ) -> kotlin.Result<SyncResult> = { config, filesDir, onProgress ->
                 syncRuntime.manualSyncNow(config, filesDir, onProgress)
             }
-        ): Result = coroutineScope {
-            val currentRecord = syncRuntime.syncStateRepository.getRecord()
-            if (!currentRecord.isPending && currentRecord.status is DurableSyncStatus.Synced) {
-                return@coroutineScope Result.success()
+        ): Result {
+            val waiting = syncRuntime.workspaceStore.readAll().activeFirst.filter { config ->
+                needsSync(syncRuntime.syncStates.of(config.relativePath).getRecord())
             }
+            if (waiting.isEmpty()) return Result.success()
 
             syncRuntime.context?.let { ctx ->
                 runCatching {
@@ -71,38 +72,76 @@ class VaultSyncWorker(context: Context, params: WorkerParameters) :
                 }
             }
 
-            val snapshotGeneration = currentRecord.requestedGeneration
-            val config = syncRuntime.workspaceStore.read()
-            if (config == null || config.remoteUri.isNullOrBlank()) {
+            // One after the other, and one that fails never keeps the next from its turn.
+            val outcomes = waiting.mapNotNull { (_, relativePath) ->
+                // Its settings may have changed, or it may be gone, since the previous one began.
+                syncRuntime.workspaceStore.readAll().find(relativePath)?.let { config ->
+                    syncRepository(syncRuntime, config, attempt, background, syncRunner)
+                }
+            }
+            val retrying = Outcome.Retry in outcomes
+            // If newer generations arrived while syncing, trigger next round
+            if (retrying || Outcome.Done in outcomes) {
+                syncRuntime.coordinator.onSyncFinished(retrying)
+            }
+            return when {
+                retrying -> Result.retry()
+                // A failed worker takes the work queued behind it along, also that of others.
+                Outcome.Done in outcomes || outcomes.isEmpty() -> Result.success()
+                else -> Result.failure()
+            }
+        }
+
+        private enum class Outcome { Done, Retry, Failed }
+
+        /** A blocked repository waits for the user; a new request takes the block away. */
+        private fun needsSync(record: DurableSyncRecord): Boolean =
+            record.status !is DurableSyncStatus.Blocked &&
+                (record.isPending || record.status !is DurableSyncStatus.Synced)
+
+        private suspend fun syncRepository(
+            syncRuntime: SyncRuntime,
+            config: WorkspaceConfig,
+            attempt: Int,
+            background: Boolean,
+            syncRunner: suspend (
+                WorkspaceConfig,
+                File,
+                (SyncProgressStep) -> Unit
+            ) -> kotlin.Result<SyncResult>
+        ): Outcome = coroutineScope {
+            val state = syncRuntime.syncStates.of(config.relativePath)
+            val snapshotGeneration = state.getRecord().requestedGeneration
+            if (!config.hasRemote) {
                 if (background) {
-                    syncRuntime.syncStateRepository.markGenerationCompleted(
+                    state.markGenerationCompleted(
                         snapshotGeneration,
                         System.currentTimeMillis(),
                         confirmed = false
                     )
-                    return@coroutineScope Result.success()
+                    return@coroutineScope Outcome.Done
                 }
                 val error = SyncError.MissingRemoteConfig
-                syncRuntime.syncStateRepository.updateStatus(
+                state.updateStatus(
                     DurableSyncStatus.Blocked(error.message())
                 )
-                syncRuntime.recordLastSyncAttempt.recordFailure(error)
-                return@coroutineScope Result.failure()
+                syncRuntime.recordLastSyncAttempt.recordFailure(config.relativePath, error)
+                return@coroutineScope Outcome.Failed
             }
 
             val preflight = syncRuntime.buildSyncPreflight(config, syncRuntime.filesDir)
             if (!preflight.canSync) {
                 val error = SyncError.UnsafeLocalPath
-                syncRuntime.syncStateRepository.updateStatus(
+                state.updateStatus(
                     DurableSyncStatus.Blocked(error.message())
                 )
-                syncRuntime.recordLastSyncAttempt.recordFailure(error)
-                return@coroutineScope Result.failure()
+                syncRuntime.recordLastSyncAttempt.recordFailure(config.relativePath, error)
+                return@coroutineScope Outcome.Failed
             }
 
             try {
                 val startedAt = System.currentTimeMillis()
-                syncRuntime.syncStateRepository.updateStatus(
+                state.updateStatus(
                     DurableSyncStatus.Running(
                         step = SyncProgressStep.ValidatingWorkspace.name,
                         startedAtEpochMs = startedAt
@@ -114,66 +153,73 @@ class VaultSyncWorker(context: Context, params: WorkerParameters) :
                     syncRuntime.filesDir
                 ) { step ->
                     launch {
-                        syncRuntime.syncStateRepository.updateRunningStep(step.name)
+                        state.updateRunningStep(step.name)
                     }
                 }
 
                 syncResult.fold(
                     onSuccess = { result: SyncResult ->
-                        syncRuntime.recordLastSyncAttempt.recordSuccess(result)
+                        syncRuntime.recordLastSyncAttempt.recordSuccess(config.relativePath, result)
                         val completedAt = System.currentTimeMillis()
-                        syncRuntime.syncStateRepository.markGenerationCompleted(
+                        state.markGenerationCompleted(
                             snapshot = snapshotGeneration,
                             completedAtEpochMs = completedAt
                         )
 
-                        syncRuntime.context?.let(SyncAttentionNotifier::cancel)
+                        if (isActive(syncRuntime, config)) {
+                            syncRuntime.context?.let(SyncAttentionNotifier::cancel)
+                        }
 
                         PostSyncNotificationRefresh.run(
                             syncRuntime,
                             result.updatedConfig ?: config,
                             result
                         )
-
-                        // If newer generations arrived while syncing, trigger next round
-                        syncRuntime.coordinator.onSyncFinished()
-                        Result.success()
+                        Outcome.Done
                     },
                     onFailure = { throwable ->
                         val syncError = when (throwable) {
                             is SyncException -> throwable.error
                             else -> SyncError.GitFailed(throwable.message ?: "Sync failed.")
                         }
-                        syncRuntime.recordLastSyncAttempt.recordFailure(syncError)
+                        syncRuntime.recordLastSyncAttempt.recordFailure(
+                            config.relativePath,
+                            syncError
+                        )
 
                         // A network problem solves itself, so it never ends in Blocked.
                         val retry = isTransient(syncError) &&
                             (syncError !is SyncError.GitFailed || attempt < MAX_RETRY_ATTEMPTS)
                         if (retry) {
                             val backoffMs = calculateBackoffMs(attempt)
-                            syncRuntime.syncStateRepository.updateStatus(
+                            state.updateStatus(
                                 DurableSyncStatus.Retrying(
                                     reason = syncError.message(),
                                     nextAttemptAtEpochMs = System.currentTimeMillis() + backoffMs
                                 )
                             )
-                            Result.retry()
+                            Outcome.Retry
                         } else {
-                            syncRuntime.syncStateRepository.updateStatus(
+                            state.updateStatus(
                                 DurableSyncStatus.Blocked(reason = syncError.message())
                             )
-                            warnIfAway(syncRuntime, syncError)
-                            Result.failure()
+                            if (isActive(syncRuntime, config)) {
+                                warnIfAway(syncRuntime, syncError)
+                            }
+                            Outcome.Failed
                         }
                     }
                 )
             } catch (e: CancellationException) {
                 withContext(NonCancellable) {
-                    syncRuntime.syncStateRepository.updateStatus(DurableSyncStatus.Pending)
+                    state.updateStatus(DurableSyncStatus.Pending)
                 }
                 throw e
             }
         }
+
+        private suspend fun isActive(syncRuntime: SyncRuntime, config: WorkspaceConfig) =
+            syncRuntime.workspaceStore.read()?.relativePath == config.relativePath
 
         /** A blocker does not solve itself, so it is not left until the next visit. */
         private fun warnIfAway(syncRuntime: SyncRuntime, error: SyncError) {

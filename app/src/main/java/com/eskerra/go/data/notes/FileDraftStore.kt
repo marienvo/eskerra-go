@@ -42,6 +42,10 @@ class FileDraftStore(filesDir: File, config: WorkspaceConfig) : DraftStore {
         withContext(Dispatchers.IO) { file(key).delete() }
     }
 
+    suspend fun forgetAll() {
+        withContext(Dispatchers.IO) { directory.deleteRecursively() }
+    }
+
     private fun file(key: String) = File(directory, hash(key))
 
     private fun hash(value: String): String = MessageDigest.getInstance("SHA-256")

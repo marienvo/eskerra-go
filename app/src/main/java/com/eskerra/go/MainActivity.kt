@@ -300,7 +300,7 @@ class MainActivity : ComponentActivity() {
                     refreshRemoteSyncStatus = refreshRemoteSyncStatus,
                     buildSyncPreflight = buildSyncPreflight,
                     buildSafeSyncDiagnostic = buildSafeSyncDiagnostic,
-                    syncStateRepository = syncRuntime.syncStateRepository,
+                    syncStateRepository = syncRuntime.syncStates.of("workspace"),
                     vaultSyncScheduler = syncRuntime.vaultSyncScheduler,
                     loadRemoteSyncSettings = loadRemoteSyncSettings,
                     saveRemoteSyncSettings = saveRemoteSyncSettings,

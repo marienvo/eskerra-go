@@ -166,9 +166,10 @@ private class FakeBinaryRepo(
         localSizes.remove(relPath)
     }
 
-    override suspend fun readManifest(): List<BinaryManifestEntry> = manifest.toList()
+    override suspend fun readManifest(workspaceRoot: File): List<BinaryManifestEntry> =
+        manifest.toList()
 
-    override suspend fun writeManifest(entries: List<BinaryManifestEntry>) {
+    override suspend fun writeManifest(workspaceRoot: File, entries: List<BinaryManifestEntry>) {
         if (failWriteManifest) {
             throw IllegalStateException("Manifest write failed")
         }

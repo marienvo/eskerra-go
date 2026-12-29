@@ -12,6 +12,8 @@ class BinaryManifestStoreTest {
     @get:Rule
     val temp = TemporaryFolder()
 
+    private val root = java.io.File("workspace")
+
     @Test
     fun `round-trips entries`() {
         val store = BinaryManifestStore(temp.newFolder("files"))
@@ -20,15 +22,15 @@ class BinaryManifestStoreTest {
             BinaryManifestEntry("b.bin", "binaries/b.bin", 200, "e2")
         )
 
-        store.write(entries)
+        store.write(root, entries)
 
-        assertEquals(entries, store.read())
+        assertEquals(entries, store.read(root))
     }
 
     @Test
     fun `missing file reads as empty`() {
         val store = BinaryManifestStore(temp.newFolder("files"))
-        assertTrue(store.read().isEmpty())
+        assertTrue(store.read(root).isEmpty())
     }
 
     @Test
@@ -36,6 +38,17 @@ class BinaryManifestStoreTest {
         val dir = temp.newFolder("files")
         val store = BinaryManifestStore(dir)
         java.io.File(dir, "binaries-manifest.json").writeText("{ not json")
-        assertTrue(store.read().isEmpty())
+        assertTrue(store.read(root).isEmpty())
+    }
+
+    @Test
+    fun `every repository has its own manifest`() {
+        val store = BinaryManifestStore(temp.newFolder("files"))
+        val added = java.io.File("workspaces/b")
+        store.write(root, listOf(BinaryManifestEntry("a.bin", "binaries/a.bin", 1, "e")))
+
+        assertTrue(store.read(added).isEmpty())
+        store.write(added, emptyList())
+        assertEquals(1, store.read(root).size)
     }
 }

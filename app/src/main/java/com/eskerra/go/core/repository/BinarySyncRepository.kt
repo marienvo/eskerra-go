@@ -28,10 +28,10 @@ interface BinarySyncRepository {
     suspend fun deleteLocalBinary(workspaceRoot: File, relPath: String)
 
     /** Reads the persisted download manifest (empty when absent or unreadable). */
-    suspend fun readManifest(): List<BinaryManifestEntry>
+    suspend fun readManifest(workspaceRoot: File): List<BinaryManifestEntry>
 
     /** Overwrites the persisted download manifest. */
-    suspend fun writeManifest(entries: List<BinaryManifestEntry>)
+    suspend fun writeManifest(workspaceRoot: File, entries: List<BinaryManifestEntry>)
 
     /** On-disk size of `<workspaceRoot>/<relPath>`, or null when the file is missing. */
     fun localSize(workspaceRoot: File, relPath: String): Long?

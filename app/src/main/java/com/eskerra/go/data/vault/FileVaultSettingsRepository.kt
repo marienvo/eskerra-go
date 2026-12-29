@@ -14,6 +14,7 @@ import com.eskerra.go.core.repository.VaultSettingsRepository
 import com.eskerra.go.core.vault.EskerraSettingsCodec
 import com.eskerra.go.core.vault.R2Settings
 import com.eskerra.go.core.vault.VaultLayout
+import com.eskerra.go.data.workspace.WorkspacePaths
 import java.io.File
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -28,7 +29,16 @@ private val Context.vaultSharedDataStore: DataStore<Preferences> by preferencesD
     name = "vault_shared_settings"
 )
 
-private val SHARED_JSON_KEY = stringPreferencesKey("shared_settings_json")
+/**
+ * Per repository: this fallback can hold R2 credentials, and a save that finds them may write them
+ * to the repository's own shared settings file.
+ */
+private fun sharedJsonKey(workspaceRoot: File) = stringPreferencesKey(
+    WorkspacePaths.scopedKey(
+        "shared_settings_json",
+        WorkspacePaths.relativePathOf(workspaceRoot)
+    )
+)
 
 private const val LEGACY_DISPLAY_NAME_KEY = "displayName"
 
@@ -71,7 +81,7 @@ class FileVaultSettingsRepository(
                 else -> null
             }
         }
-        return fromFile ?: loadFromDataStore()
+        return fromFile ?: loadFromDataStore(workspaceRoot)
     }
 
     override suspend fun saveShared(workspaceRoot: File, settings: EskerraSettings): Result<Unit> {
@@ -88,7 +98,7 @@ class FileVaultSettingsRepository(
                 null
             }
         }
-        return fileResult ?: saveToDataStore(settings)
+        return fileResult ?: saveToDataStore(workspaceRoot, settings)
     }
 
     private suspend fun readSharedFile(sharedFile: File): Result<EskerraSettings> {
@@ -151,8 +161,8 @@ class FileVaultSettingsRepository(
         runCatching { sharedFile.writeText(EskerraSettingsCodec.serialize(settings)) }
     }
 
-    private suspend fun loadFromDataStore(): Result<EskerraSettings> {
-        val json = dataStore.data.map { prefs -> prefs[SHARED_JSON_KEY] }.first()
+    private suspend fun loadFromDataStore(workspaceRoot: File): Result<EskerraSettings> {
+        val json = dataStore.data.map { prefs -> prefs[sharedJsonKey(workspaceRoot)] }.first()
         if (json.isNullOrBlank()) return Result.success(EskerraSettings())
         return EskerraSettingsCodec.parse(json)
     }
@@ -170,12 +180,19 @@ class FileVaultSettingsRepository(
         )
     }
 
-    private suspend fun saveToDataStore(settings: EskerraSettings): Result<Unit> = runCatching {
+    private suspend fun saveToDataStore(
+        workspaceRoot: File,
+        settings: EskerraSettings
+    ): Result<Unit> = runCatching {
         val json = EskerraSettingsCodec.serialize(settings)
-        dataStore.edit { prefs -> prefs[SHARED_JSON_KEY] = json }
+        dataStore.edit { prefs -> prefs[sharedJsonKey(workspaceRoot)] = json }
         Unit
     }.mapFailure {
         VaultSettingsException(VaultSettingsError.IoError("Failed to save settings."))
+    }
+
+    suspend fun forget(workspaceRoot: File) {
+        dataStore.edit { it.remove(sharedJsonKey(workspaceRoot)) }
     }
 
     private fun migrateNoteboxIfNeeded(workspaceRoot: File) {

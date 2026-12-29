@@ -1,14 +1,44 @@
 package com.eskerra.go.data.workspace
 
+import com.eskerra.go.core.model.WorkspaceConfig
 import java.io.File
+import java.util.UUID
 
 /**
- * Path helpers for the fixed single-workspace directory under app-private storage.
+ * Path helpers for the repository directories under app-private storage.
  * Mirrors Step 2 writeFile path-safety rules at the workspace root level.
  */
 object WorkspacePaths {
 
+    /** The first repository. It keeps this path, and the unscoped keys and files that go with it. */
     const val DEFAULT_RELATIVE_PATH = "workspace"
+
+    /** Holds every further repository, each in a directory of its own. */
+    const val ADDED_DIRECTORY = "workspaces"
+
+    private const val SNAPSHOT_DIRECTORY = "cache"
+
+    fun newRelativePath(): String = "$ADDED_DIRECTORY/${UUID.randomUUID()}"
+
+    fun isAdded(relativePath: String): Boolean = relativePath.startsWith("$ADDED_DIRECTORY/")
+
+    /** The [WorkspaceConfig.relativePath] of a repository, from the directory it lives in. */
+    fun relativePathOf(workspaceRoot: File): String =
+        if (workspaceRoot.absoluteFile.parentFile?.name == ADDED_DIRECTORY) {
+            "$ADDED_DIRECTORY/${workspaceRoot.name}"
+        } else {
+            DEFAULT_RELATIVE_PATH
+        }
+
+    /** The name of a stored value that every repository has one of. */
+    fun scopedKey(key: String, relativePath: String): String =
+        if (isAdded(relativePath)) "$relativePath:$key" else key
+
+    /** Where the snapshots of one repository are kept, outside its own directory. */
+    fun snapshotDirectory(filesDir: File, relativePath: String): File {
+        val root = File(filesDir, SNAPSHOT_DIRECTORY)
+        return if (isAdded(relativePath)) File(root, relativePath) else root
+    }
 
     fun validateRelativePath(relativePath: String): Result<Unit> {
         if (relativePath.isBlank()) {

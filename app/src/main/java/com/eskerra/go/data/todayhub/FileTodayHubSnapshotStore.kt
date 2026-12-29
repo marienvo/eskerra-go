@@ -9,6 +9,7 @@ import com.eskerra.go.core.todayhub.TodayHubFrontmatter
 import com.eskerra.go.core.todayhub.TodayHubRef
 import com.eskerra.go.core.todayhub.TodayHubRow
 import com.eskerra.go.core.todayhub.TodayHubSnapshot
+import com.eskerra.go.data.workspace.WorkspacePaths
 import java.io.File
 import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
@@ -19,7 +20,7 @@ class FileTodayHubSnapshotStore : TodayHubSnapshotStore {
 
     override suspend fun read(config: WorkspaceConfig, filesDir: File): TodayHubSnapshot? =
         withContext(Dispatchers.IO) {
-            val snapshotFile = snapshotFile(filesDir)
+            val snapshotFile = snapshotFile(config, filesDir)
             if (!snapshotFile.isFile) {
                 return@withContext null
             }
@@ -33,7 +34,7 @@ class FileTodayHubSnapshotStore : TodayHubSnapshotStore {
 
     override suspend fun save(config: WorkspaceConfig, filesDir: File, snapshot: TodayHubSnapshot) {
         withContext(Dispatchers.IO) {
-            val snapshotFile = snapshotFile(filesDir)
+            val snapshotFile = snapshotFile(config, filesDir)
             snapshotFile.parentFile?.mkdirs()
             snapshotFile.writeText(
                 TodayHubSnapshotCodec.encode(
@@ -47,7 +48,7 @@ class FileTodayHubSnapshotStore : TodayHubSnapshotStore {
 
     override suspend fun clear(config: WorkspaceConfig, filesDir: File) {
         withContext(Dispatchers.IO) {
-            val snapshotFile = snapshotFile(filesDir)
+            val snapshotFile = snapshotFile(config, filesDir)
             if (!snapshotFile.isFile) {
                 return@withContext
             }
@@ -72,11 +73,12 @@ class FileTodayHubSnapshotStore : TodayHubSnapshotStore {
         return GateFingerprint(digest.joinToString("") { "%02x".format(it) })
     }
 
-    private fun snapshotFile(filesDir: File): File =
-        File(File(filesDir, CACHE_DIR), SNAPSHOT_FILE_NAME)
+    private fun snapshotFile(config: WorkspaceConfig, filesDir: File): File = File(
+        WorkspacePaths.snapshotDirectory(filesDir, config.relativePath),
+        SNAPSHOT_FILE_NAME
+    )
 
     companion object {
-        private const val CACHE_DIR = "cache"
         private const val SNAPSHOT_FILE_NAME = "today_hub_snapshot.json"
     }
 }

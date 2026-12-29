@@ -11,7 +11,7 @@ class PeriodicVaultSyncWorkerTest {
     fun syncedStateRequestsNewGeneration() = runTest {
         val state = FakeSyncStateRepository()
         val scheduler = CountingScheduler()
-        requestPeriodicSync(state, scheduler)
+        requestPeriodicSync(listOf(state), scheduler)
         assertEquals(1L, state.getRecord().requestedGeneration)
         assertEquals(1, scheduler.reconciliations)
     }
@@ -21,7 +21,7 @@ class PeriodicVaultSyncWorkerTest {
         val state = FakeSyncStateRepository()
         state.markGenerationRequested()
         val scheduler = CountingScheduler()
-        requestPeriodicSync(state, scheduler)
+        requestPeriodicSync(listOf(state), scheduler)
         assertEquals(1L, state.getRecord().requestedGeneration)
         assertEquals(1, scheduler.reconciliations)
     }
@@ -31,7 +31,7 @@ class PeriodicVaultSyncWorkerTest {
         val state = FakeSyncStateRepository()
         state.updateStatus(DurableSyncStatus.Blocked("manual intervention"))
         val scheduler = CountingScheduler()
-        requestPeriodicSync(state, scheduler)
+        requestPeriodicSync(listOf(state), scheduler)
         assertEquals(0L, state.getRecord().requestedGeneration)
         assertEquals(0, scheduler.reconciliations)
     }

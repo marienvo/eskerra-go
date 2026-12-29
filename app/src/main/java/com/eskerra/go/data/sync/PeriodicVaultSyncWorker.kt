@@ -15,19 +15,17 @@ class PeriodicVaultSyncWorker(context: Context, params: WorkerParameters) :
         if (!PostSyncNotificationRefresh.enabled(applicationContext)) return Result.success()
         val runtime = (applicationContext as? SyncRuntimeProvider)?.syncRuntime
             ?: return Result.failure()
-        val config = runtime.workspaceStore.read() ?: return Result.success()
-        if (config.remoteUri.isNullOrBlank()) return Result.success()
-        requestPeriodicSync(runtime.syncStateRepository, runtime.vaultSyncScheduler)
+        requestPeriodicSync(runtime.syncStates.syncable(), runtime.vaultSyncScheduler)
         return Result.success()
     }
 }
 
 internal suspend fun requestPeriodicSync(
-    state: SyncStateRepository,
+    states: List<SyncStateRepository>,
     scheduler: VaultSyncScheduler
 ) {
-    val record = state.getRecord()
-    if (record.status is DurableSyncStatus.Blocked) return
-    if (!record.isPending) state.markGenerationRequested()
+    val retryable = states.filter { it.getRecord().status !is DurableSyncStatus.Blocked }
+    if (retryable.isEmpty()) return
+    retryable.forEach { if (!it.getRecord().isPending) it.markGenerationRequested() }
     scheduler.reconcileBackground()
 }

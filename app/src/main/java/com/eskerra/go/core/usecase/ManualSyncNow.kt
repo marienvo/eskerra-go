@@ -49,7 +49,10 @@ class ManualSyncNow(
     private val zoneId: ZoneId = ZoneId.systemDefault(),
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val recordLocalChanges: suspend (WorkspaceConfig, Set<String>) -> Unit = { _, _ -> },
-    private val isCurrentWorkspace: suspend (WorkspaceConfig) -> Boolean = { true }
+    /** Whether [WorkspaceConfig] is still how that repository is set up on this device. */
+    private val isCurrentWorkspace: suspend (WorkspaceConfig) -> Boolean = { true },
+    /** Only the active repository is on display; the caches are about no other one. */
+    private val isActive: suspend (WorkspaceConfig) -> Boolean = { true }
 ) {
 
     private val commitLocalChanges =
@@ -193,10 +196,11 @@ class ManualSyncNow(
         }
 
         onProgress(SyncProgressStep.RefreshingNotes)
-        contentCache?.evictAll()
+        val active = isActive(config)
+        if (active) contentCache?.evictAll()
         // The registry stays readable meanwhile. Pulled files have a new file time, so the
         // incremental scan reads them; dropping the rest would make every reader wait for it.
-        val registryRefreshed = registryCache.refresh(config, filesDir).isSuccess
+        val registryRefreshed = !active || registryCache.refresh(config, filesDir).isSuccess
 
         onProgress(SyncProgressStep.Complete)
         val status = loadSyncStatus(config, filesDir)

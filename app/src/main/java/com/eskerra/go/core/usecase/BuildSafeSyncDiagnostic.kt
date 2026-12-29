@@ -19,7 +19,7 @@ class BuildSafeSyncDiagnostic(
     suspend operator fun invoke(config: WorkspaceConfig, filesDir: File): SafeSyncDiagnostic =
         withContext(dispatcher) {
             val preflight = buildSyncPreflight(config, filesDir)
-            val lastSync = lastSyncStatusStore.readLastSyncStatus()
+            val lastSync = lastSyncStatusStore.readLastSyncStatus(config.relativePath)
             SafeSyncDiagnostic(
                 branch = config.branch.takeIf { it.isNotBlank() },
                 sanitizedRemote = RemoteUriDisplay.sanitize(config.remoteUri),

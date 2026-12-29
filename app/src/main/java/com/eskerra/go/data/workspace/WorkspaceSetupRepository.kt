@@ -19,8 +19,11 @@ interface WorkspaceSetupRepository {
     ): Result<WorkspaceConfig>
 }
 
-class DefaultWorkspaceSetupRepository(private val gitRepository: WorkspaceGitRepository) :
-    WorkspaceSetupRepository {
+class DefaultWorkspaceSetupRepository(
+    private val gitRepository: WorkspaceGitRepository,
+    /** Where the repository goes. */
+    private val target: suspend () -> String = { WorkspacePaths.DEFAULT_RELATIVE_PATH }
+) : WorkspaceSetupRepository {
 
     override suspend fun completeSetup(
         mode: WorkspaceSetupMode,
@@ -36,10 +39,8 @@ class DefaultWorkspaceSetupRepository(private val gitRepository: WorkspaceGitRep
                 WorkspaceSetupException(WorkspaceSetupError.BlankName)
             )
         }
-        val workspaceDirResult = WorkspacePaths.resolve(
-            filesDir,
-            WorkspacePaths.DEFAULT_RELATIVE_PATH
-        )
+        val relativePath = target()
+        val workspaceDirResult = WorkspacePaths.resolve(filesDir, relativePath)
         val workspaceDir = workspaceDirResult.getOrElse { _ ->
             return@withContext Result.failure(
                 WorkspaceSetupException(WorkspaceSetupError.StorageFailed)
@@ -60,7 +61,7 @@ class DefaultWorkspaceSetupRepository(private val gitRepository: WorkspaceGitRep
                 )
             }
             WorkspaceSetupMode.InitializeLocal -> completeInit(trimmedName, workspaceDir)
-        }
+        }.map { it.copy(relativePath = relativePath) }
     }
 
     private fun completeClone(

@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -55,6 +56,7 @@ import com.eskerra.go.core.usecase.TestRemoteConnection
 import com.eskerra.go.core.usecase.TouchVaultSearchPaths
 import com.eskerra.go.core.usecase.UpdateSyncToken
 import com.eskerra.go.core.usecase.WarmNote
+import com.eskerra.go.data.sync.SyncRuntimeProvider
 import com.eskerra.go.data.workspace.WorkspacePaths
 import com.eskerra.go.feature.sync.AppSyncViewModel
 import com.eskerra.go.feature.todayhub.TodayHubUiState
@@ -138,6 +140,8 @@ fun App(
         navController.markInboxNotesChanged()
         inboxRefreshSignal++
     }
+    val syncRuntime =
+        (LocalContext.current.applicationContext as SyncRuntimeProvider).syncRuntime
     val appSyncViewModel: AppSyncViewModel = viewModel(
         key = currentConfig.syncViewModelKey(),
         factory = AppSyncViewModel.factory(
@@ -148,7 +152,8 @@ fun App(
             buildSafeSyncDiagnostic = { cfg -> buildSafeSyncDiagnostic(cfg, filesDir) },
             syncStateRepository = syncStateRepository,
             vaultSyncScheduler = vaultSyncScheduler,
-            readConfig = readConfig
+            readConfig = readConfig,
+            coordinator = syncRuntime.coordinator
         )
     )
     val syncState by appSyncViewModel.uiState.collectAsState()
@@ -330,5 +335,10 @@ fun App(
     }
 
     OtherRouteReadyEffect(currentRoute, onStartSurfaceReady)
-    NotificationOpenEffect(notificationOpen, launchSettled, noteOpener::openNotification)
+    NotificationOpenEffect(
+        notificationOpen,
+        config.relativePath,
+        launchSettled,
+        noteOpener::openNotification
+    )
 }

@@ -186,4 +186,19 @@ class FileVaultSettingsRepositoryTest {
         accessKeyId = "key",
         secretAccessKey = "secret"
     )
+
+    /** A save writes what it finds to the repository's own file, which is pushed. */
+    @Test
+    fun `settings of one repository never show in another`() = testScope.runTest {
+        val first = workspaceRoot()
+        val second = File(tmp.newFolder("workspaces"), "b").apply { mkdirs() }
+        val repository = repo()
+        repository.saveShared(first, EskerraSettings(r2 = r2())).getOrThrow()
+
+        assertNull(repository.loadShared(second).getOrThrow().r2)
+        assertNotNull(repository.loadShared(first).getOrThrow().r2)
+
+        repository.forget(second)
+        assertNotNull(repository.loadShared(first).getOrThrow().r2)
+    }
 }

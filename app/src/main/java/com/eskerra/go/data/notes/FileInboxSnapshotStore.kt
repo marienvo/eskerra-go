@@ -5,6 +5,7 @@ import com.eskerra.go.core.model.NoteSummary
 import com.eskerra.go.core.model.WorkspaceConfig
 import com.eskerra.go.core.repository.InboxSnapshotStore
 import com.eskerra.go.data.workspace.GateFingerprintComputer
+import com.eskerra.go.data.workspace.WorkspacePaths
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -14,7 +15,7 @@ class FileInboxSnapshotStore : InboxSnapshotStore {
 
     override suspend fun read(config: WorkspaceConfig, filesDir: File): List<NoteSummary>? =
         withContext(Dispatchers.IO) {
-            val snapshotFile = snapshotFile(filesDir)
+            val snapshotFile = snapshotFile(config, filesDir)
             if (!snapshotFile.isFile) {
                 return@withContext null
             }
@@ -31,7 +32,7 @@ class FileInboxSnapshotStore : InboxSnapshotStore {
         filesDir: File,
         summaries: List<NoteSummary>
     ) = withContext(Dispatchers.IO) {
-        val snapshotFile = snapshotFile(filesDir)
+        val snapshotFile = snapshotFile(config, filesDir)
         snapshotFile.parentFile?.mkdirs()
         snapshotFile.writeText(
             InboxSnapshotCodec.encode(
@@ -44,7 +45,7 @@ class FileInboxSnapshotStore : InboxSnapshotStore {
 
     override suspend fun clear(config: WorkspaceConfig, filesDir: File) {
         withContext(Dispatchers.IO) {
-            val snapshotFile = snapshotFile(filesDir)
+            val snapshotFile = snapshotFile(config, filesDir)
             if (!snapshotFile.isFile) {
                 return@withContext
             }
@@ -58,17 +59,12 @@ class FileInboxSnapshotStore : InboxSnapshotStore {
         }
     }
 
-    override suspend fun clearAll(filesDir: File) {
-        withContext(Dispatchers.IO) {
-            snapshotFile(filesDir).delete()
-        }
-    }
-
-    private fun snapshotFile(filesDir: File): File =
-        File(File(filesDir, CACHE_DIR), SNAPSHOT_FILE_NAME)
+    private fun snapshotFile(config: WorkspaceConfig, filesDir: File): File = File(
+        WorkspacePaths.snapshotDirectory(filesDir, config.relativePath),
+        SNAPSHOT_FILE_NAME
+    )
 
     companion object {
-        private const val CACHE_DIR = "cache"
         private const val SNAPSHOT_FILE_NAME = "inbox_snapshot.json"
     }
 }

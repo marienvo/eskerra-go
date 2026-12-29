@@ -72,10 +72,7 @@ class NotificationAlarmCoordinator(
         } else {
             DesktopActivityStatus.Inactive to null
         }
-        if (!PostSyncNotificationRefresh.enabled(context) || !isCurrentWorkspace(config)) {
-            scheduler.cancel()
-            return
-        }
+        if (!canDeliver(config)) return stop()
         now = clock()
         localZone = zone()
         today = java.time.Instant.ofEpochMilli(now).atZone(localZone).toLocalDate()
@@ -92,10 +89,7 @@ class NotificationAlarmCoordinator(
             schedules.any { it.dueAtEpochMillis <= now }
         if (hasNewDueWork && !desktopChecked) {
             activity = loadDesktopActivity(config, filesDir)
-            if (!canDeliver(config)) {
-                scheduler.cancel()
-                return
-            }
+            if (!canDeliver(config)) return stop()
             now = clock()
             localZone = zone()
             today = java.time.Instant.ofEpochMilli(now).atZone(localZone).toLocalDate()
@@ -127,12 +121,11 @@ class NotificationAlarmCoordinator(
         }
         val bundled = deliverable.filterNot { it.type == NotificationEventType.DATED_NOTE }
         if (bundled.isNotEmpty()) {
-            if (!canDeliver(config)) {
-                scheduler.cancel()
-                return
-            }
-            if (delivery.deliver(bundled)) {
-                for (event in bundled) acknowledge(workspace, event)
+            // Under the lock that a switch of repository takes, so none appears after it.
+            gitSyncMutex.mutex.withLock {
+                if (canDeliver(config) && delivery.deliver(bundled, config.relativePath)) {
+                    for (event in bundled) acknowledge(workspace, event)
+                }
             }
         }
         if (activity.first != DesktopActivityStatus.Unavailable) {
@@ -140,10 +133,7 @@ class NotificationAlarmCoordinator(
                 deliverDaily(config, workspace, schedule, activity.second)
             }
         }
-        if (!canDeliver(config)) {
-            scheduler.cancel()
-            return
-        }
+        if (!canDeliver(config)) return stop()
         now = clock()
         localZone = zone()
         val finalState = loadState(workspace)
@@ -156,6 +146,11 @@ class NotificationAlarmCoordinator(
         )
         val next = NotificationAlarmTiming.next(finalState.pending, nextDaily, now)
         if (next == null) scheduler.cancel() else scheduler.schedule(next)
+    }
+
+    /** The alarm of a repository that is no longer active is already the one of another. */
+    private fun stop() {
+        if (!PostSyncNotificationRefresh.enabled(context)) scheduler.cancel()
     }
 
     private suspend fun deliverFirstDated(
@@ -176,7 +171,7 @@ class NotificationAlarmCoordinator(
             val fresh = event.copy(
                 message = DatedNoteNotificationText.resolve(event.noteId, markdown)
             )
-            if (delivery.deliver(listOf(fresh))) {
+            if (delivery.deliver(listOf(fresh), config.relativePath)) {
                 acknowledge(workspace, event)
                 markHandled(workspace, event.noteId, day)
             }
@@ -243,7 +238,7 @@ class NotificationAlarmCoordinator(
                 currentSchedule.dueAtEpochMillis,
                 DatedNoteNotificationText.resolve(record.noteId, markdown)
             )
-            if (delivery.deliver(listOf(event))) {
+            if (delivery.deliver(listOf(event), config.relativePath)) {
                 markHandled(workspace, record.noteId, today.toString())
             }
         }

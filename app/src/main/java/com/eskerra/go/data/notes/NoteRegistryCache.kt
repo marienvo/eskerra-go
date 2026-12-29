@@ -55,21 +55,47 @@ class NoteRegistryCache(
     private val patches = mutableMapOf<NoteId, Patch>()
     private var patchSequence = 0L
 
+    /** The repository [registry] is about; nothing of another one may end up in it. */
+    private var owner: String? = null
+
     private class Patch(val sequence: Long, val summary: NoteSummary?)
 
     /** Shared in-memory registry; `null` until the first successful [current] or [refresh]. */
     override val registry: StateFlow<NoteRegistry?> = _registry.asStateFlow()
+
+    /** Makes [config] the repository this cache holds, and forgets the previous one at once. */
+    fun activate(config: WorkspaceConfig) = synchronized(publishLock) {
+        if (owner != config.relativePath) {
+            owner = config.relativePath
+            patches.clear()
+            _registry.value = null
+        }
+    }
+
+    /** Whether this cache holds [config]. The first repository asked for takes an unused cache. */
+    private fun owns(config: WorkspaceConfig): Boolean = synchronized(publishLock) {
+        if (owner == null) owner = config.relativePath
+        owner == config.relativePath
+    }
+
+    /** What is cached for [config], judged in one step so a switch cannot come in between. */
+    private fun held(config: WorkspaceConfig): NoteRegistry? =
+        synchronized(publishLock) { _registry.value.takeIf { owns(config) } }
+
+    private fun publish(config: WorkspaceConfig, registry: NoteRegistry) =
+        synchronized(publishLock) { if (owns(config)) _registry.value = registry }
 
     /**
      * Returns the cached registry without scanning: in-memory → persisted snapshot → `null`.
      * A persisted snapshot is promoted into memory so later reads hit the lock-free fast path.
      */
     override suspend fun current(config: WorkspaceConfig, filesDir: File): NoteRegistry? {
-        _registry.value?.let { return it }
+        if (!owns(config)) return snapshotStore?.read(config, filesDir)
+        held(config)?.let { return it }
         val startedAtMs = ColdStartTrace.sinceStartMs()
         return mutex.withLock {
-            _registry.value ?: snapshotStore?.read(config, filesDir)?.also { snapshot ->
-                _registry.value = snapshot
+            held(config) ?: snapshotStore?.read(config, filesDir)?.also { snapshot ->
+                publish(config, snapshot)
             }
         }.also { resolved ->
             ColdStartTrace.markSnapshotRead(
@@ -94,7 +120,7 @@ class NoteRegistryCache(
         filesDir: File,
         noteIds: Set<NoteId>
     ): Result<NoteRegistry> {
-        val cached = _registry.value ?: return refresh(config, filesDir)
+        val cached = held(config) ?: return refresh(config, filesDir)
         val previous = cached.notes.associateBy { it.id }
         val read = noteIds.map { id ->
             id to repository.summarize(config, filesDir, id, previous[id]).getOrElse {
@@ -102,10 +128,11 @@ class NoteRegistryCache(
             }
         }
         val patched = synchronized(publishLock) {
+            if (!owns(config)) return@synchronized null
             read.forEach { (id, summary) -> patches[id] = Patch(++patchSequence, summary) }
             val current = _registry.value ?: cached
             current.with(read.toMap()).also { _registry.value = it }
-        }
+        } ?: return Result.success(cached.with(read.toMap()))
         persist(config, filesDir, patched)
         addCommitTimes(config, filesDir, patched)
         return Result.success(patched)
@@ -117,24 +144,30 @@ class NoteRegistryCache(
         )
 
     /** Publishes a scan, keeping the patches that landed after it began. */
-    private fun publishScan(scanned: NoteRegistry, startSequence: Long): NoteRegistry =
-        synchronized(publishLock) {
-            patches.entries.removeAll { it.value.sequence <= startSequence }
-            val merged = if (patches.isEmpty()) {
-                scanned
-            } else {
-                scanned.with(patches.mapValues { it.value.summary })
-            }
-            merged.also { _registry.value = it }
+    private fun publishScan(
+        config: WorkspaceConfig,
+        scanned: NoteRegistry,
+        startSequence: Long
+    ): NoteRegistry = synchronized(publishLock) {
+        if (!owns(config)) return@synchronized scanned
+        patches.entries.removeAll { it.value.sequence <= startSequence }
+        val merged = if (patches.isEmpty()) {
+            scanned
+        } else {
+            scanned.with(patches.mapValues { it.value.summary })
         }
+        merged.also { _registry.value = it }
+    }
 
     override suspend fun refreshAffected(
         config: WorkspaceConfig,
         filesDir: File,
         noteIds: Set<NoteId>
     ): Result<NoteRegistry> = mutex.withLock {
+        // Only read by whoever asked for it: another repository is on display.
+        if (!owns(config)) return@withLock repository.refresh(config, filesDir, null)
         val startedAtMs = ColdStartTrace.sinceStartMs()
-        val original = _registry.value
+        val original = held(config)
         val memoBase = if (noteIds.isEmpty()) {
             original
         } else {
@@ -151,7 +184,7 @@ class NoteRegistryCache(
             repository.refreshFresh(config, filesDir, memoBase)
         } else {
             repository.refresh(config, filesDir, memoBase)
-        }.map { publishScan(it, startSequence) }
+        }.map { publishScan(config, it, startSequence) }
         result.onSuccess { fresh ->
             if (original == null || fresh != original) persist(config, filesDir, fresh)
             addCommitTimes(config, filesDir, fresh)
@@ -164,6 +197,7 @@ class NoteRegistryCache(
     }
 
     private fun persist(config: WorkspaceConfig, filesDir: File, registry: NoteRegistry) {
+        if (!owns(config)) return
         snapshotScope.launch {
             runCatching { snapshotStore?.save(config, filesDir, registry) }
         }
@@ -171,13 +205,14 @@ class NoteRegistryCache(
 
     /** One lookup at a time; a waiting one starts from what the previous one found. */
     private fun addCommitTimes(config: WorkspaceConfig, filesDir: File, registry: NoteRegistry) {
-        val lookup = commitTimes?.takeIf { it.isNeeded(registry) } ?: return
+        val lookup = commitTimes?.takeIf { owns(config) && it.isNeeded(registry) } ?: return
         snapshotScope.launch {
             datingMutex.withLock {
-                val dated = lookup.dated(config, filesDir, _registry.value ?: return@launch)
+                val dated = lookup.dated(config, filesDir, held(config) ?: return@launch)
                 if (dated.isEmpty()) return@launch
                 mutex.withLock {
                     val updated = synchronized(publishLock) {
+                        if (!owns(config)) return@launch
                         val current = _registry.value ?: return@launch
                         NoteRegistry(
                             current.notes.map { note ->

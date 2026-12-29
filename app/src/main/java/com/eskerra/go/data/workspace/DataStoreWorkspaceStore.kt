@@ -2,6 +2,7 @@ package com.eskerra.go.data.workspace
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
@@ -9,9 +10,12 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.eskerra.go.core.model.GateFingerprint
 import com.eskerra.go.core.model.LastSyncStatus
+import com.eskerra.go.core.model.SyncAttemptOutcome
 import com.eskerra.go.core.model.WorkspaceConfig
 import com.eskerra.go.core.repository.BootCacheStore
 import com.eskerra.go.core.repository.LastSyncStatusStore
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
@@ -20,18 +24,28 @@ private val Context.workspaceDataStore: DataStore<Preferences> by preferencesDat
 )
 
 private object WorkspacePreferenceKeys {
+    val repositories = stringPreferencesKey("repositories")
+    val activeRepository = stringPreferencesKey("active_repository")
+    val gateFingerprint = stringPreferencesKey("gate_fingerprint")
+
+    // Written before the app knew more than one repository; read once, then replaced.
     val name = stringPreferencesKey("workspace_name")
     val relativePath = stringPreferencesKey("workspace_relative_path")
     val remoteUri = stringPreferencesKey("workspace_remote_uri")
     val branch = stringPreferencesKey("workspace_branch")
     val setupCompletedAt = longPreferencesKey("workspace_setup_completed_at")
-    val lastSyncAttemptAt = longPreferencesKey("last_sync_attempt_at")
-    val lastSyncOutcome = stringPreferencesKey("last_sync_outcome")
-    val lastSyncErrorCategory = stringPreferencesKey("last_sync_error_category")
-    val gateFingerprint = stringPreferencesKey("gate_fingerprint")
+
+    fun lastSyncAttemptAt(relativePath: String) =
+        longPreferencesKey(WorkspacePaths.scopedKey("last_sync_attempt_at", relativePath))
+
+    fun lastSyncOutcome(relativePath: String) =
+        stringPreferencesKey(WorkspacePaths.scopedKey("last_sync_outcome", relativePath))
+
+    fun lastSyncErrorCategory(relativePath: String) =
+        stringPreferencesKey(WorkspacePaths.scopedKey("last_sync_error_category", relativePath))
 }
 
-/** Preferences DataStore-backed workspace, sync, and boot cache persistence. Non-secret only. */
+/** Preferences DataStore-backed repository, sync, and boot cache persistence. Non-secret only. */
 class DataStoreWorkspaceStore(private val dataStore: DataStore<Preferences>) :
     WorkspaceStore,
     LastSyncStatusStore,
@@ -42,6 +56,8 @@ class DataStoreWorkspaceStore(private val dataStore: DataStore<Preferences>) :
     companion object {
         /** Keys persisted by this store. No token, password, or credential keys. */
         val NON_SECRET_PREFERENCE_KEY_NAMES = setOf(
+            "repositories",
+            "active_repository",
             "workspace_name",
             "workspace_relative_path",
             "workspace_remote_uri",
@@ -54,12 +70,8 @@ class DataStoreWorkspaceStore(private val dataStore: DataStore<Preferences>) :
         )
     }
 
-    override suspend fun readFingerprint(): GateFingerprint? {
-        val raw = dataStore.data.map { prefs ->
-            prefs[WorkspacePreferenceKeys.gateFingerprint]
-        }.first()
-        return raw?.let(::GateFingerprint)
-    }
+    override suspend fun readFingerprint(): GateFingerprint? =
+        dataStore.data.first()[WorkspacePreferenceKeys.gateFingerprint]?.let(::GateFingerprint)
 
     override suspend fun saveFingerprint(fingerprint: GateFingerprint) {
         dataStore.edit { prefs ->
@@ -73,18 +85,21 @@ class DataStoreWorkspaceStore(private val dataStore: DataStore<Preferences>) :
         }
     }
 
-    override suspend fun read(): WorkspaceConfig? {
-        val prefs = dataStore.data.map { it.toWorkspaceConfig() }.first()
-        return prefs
-    }
+    override val repositories: Flow<StoredRepositories> =
+        dataStore.data.map { it.toRepositories() }.distinctUntilChanged()
 
-    override suspend fun save(config: WorkspaceConfig) {
+    override suspend fun readAll(): StoredRepositories = dataStore.data.first().toRepositories()
+
+    override suspend fun save(config: WorkspaceConfig) = change { it.saved(config) }
+
+    override suspend fun setActive(relativePath: String) = change { it.activated(relativePath) }
+
+    override suspend fun remove(relativePath: String) {
         dataStore.edit { prefs ->
-            prefs[WorkspacePreferenceKeys.name] = config.name
-            prefs[WorkspacePreferenceKeys.relativePath] = config.relativePath
-            prefs[WorkspacePreferenceKeys.remoteUri] = config.remoteUri.orEmpty()
-            prefs[WorkspacePreferenceKeys.branch] = config.branch
-            prefs[WorkspacePreferenceKeys.setupCompletedAt] = config.setupCompletedAtEpochMs
+            prefs.write(prefs.toRepositories().removed(relativePath))
+            prefs.remove(WorkspacePreferenceKeys.lastSyncAttemptAt(relativePath))
+            prefs.remove(WorkspacePreferenceKeys.lastSyncOutcome(relativePath))
+            prefs.remove(WorkspacePreferenceKeys.lastSyncErrorCategory(relativePath))
         }
     }
 
@@ -92,34 +107,67 @@ class DataStoreWorkspaceStore(private val dataStore: DataStore<Preferences>) :
         dataStore.edit { it.clear() }
     }
 
-    override suspend fun readLastSyncStatus(): LastSyncStatus? {
+    private suspend fun change(transform: (StoredRepositories) -> StoredRepositories) {
+        dataStore.edit { prefs -> prefs.write(transform(prefs.toRepositories())) }
+    }
+
+    private fun MutablePreferences.write(repositories: StoredRepositories) {
+        this[WorkspacePreferenceKeys.repositories] =
+            StoredRepositoriesCodec.encode(repositories.all)
+        val active = repositories.activePath
+        if (active == null) {
+            remove(WorkspacePreferenceKeys.activeRepository)
+        } else {
+            this[WorkspacePreferenceKeys.activeRepository] = active
+        }
+        remove(WorkspacePreferenceKeys.name)
+        remove(WorkspacePreferenceKeys.relativePath)
+        remove(WorkspacePreferenceKeys.remoteUri)
+        remove(WorkspacePreferenceKeys.branch)
+        remove(WorkspacePreferenceKeys.setupCompletedAt)
+    }
+
+    override suspend fun readLastSyncStatus(relativePath: String): LastSyncStatus? {
         val prefs = dataStore.data.first()
-        val attemptedAt = prefs[WorkspacePreferenceKeys.lastSyncAttemptAt] ?: return null
-        val outcomeRaw = prefs[WorkspacePreferenceKeys.lastSyncOutcome] ?: return null
-        val outcome = runCatching {
-            com.eskerra.go.core.model.SyncAttemptOutcome.valueOf(outcomeRaw)
-        }.getOrNull() ?: return null
-        val errorCategory = prefs[WorkspacePreferenceKeys.lastSyncErrorCategory]
+        val attemptedAt =
+            prefs[WorkspacePreferenceKeys.lastSyncAttemptAt(relativePath)] ?: return null
+        val outcomeRaw = prefs[WorkspacePreferenceKeys.lastSyncOutcome(relativePath)] ?: return null
+        val outcome = runCatching { SyncAttemptOutcome.valueOf(outcomeRaw) }.getOrNull()
+            ?: return null
         return LastSyncStatus(
             attemptedAtEpochMs = attemptedAt,
             outcome = outcome,
-            errorCategory = errorCategory
+            errorCategory = prefs[WorkspacePreferenceKeys.lastSyncErrorCategory(relativePath)]
         )
     }
 
-    override suspend fun saveLastSyncStatus(status: LastSyncStatus) {
+    override suspend fun saveLastSyncStatus(relativePath: String, status: LastSyncStatus) {
+        val errorKey = WorkspacePreferenceKeys.lastSyncErrorCategory(relativePath)
         dataStore.edit { prefs ->
-            prefs[WorkspacePreferenceKeys.lastSyncAttemptAt] = status.attemptedAtEpochMs
-            prefs[WorkspacePreferenceKeys.lastSyncOutcome] = status.outcome.name
+            prefs[WorkspacePreferenceKeys.lastSyncAttemptAt(relativePath)] =
+                status.attemptedAtEpochMs
+            prefs[WorkspacePreferenceKeys.lastSyncOutcome(relativePath)] = status.outcome.name
             if (status.errorCategory.isNullOrBlank()) {
-                prefs.remove(WorkspacePreferenceKeys.lastSyncErrorCategory)
+                prefs.remove(errorKey)
             } else {
-                prefs[WorkspacePreferenceKeys.lastSyncErrorCategory] = status.errorCategory
+                prefs[errorKey] = status.errorCategory
             }
         }
     }
 
-    private fun Preferences.toWorkspaceConfig(): WorkspaceConfig? {
+    private fun Preferences.toRepositories(): StoredRepositories {
+        val stored = this[WorkspacePreferenceKeys.repositories]
+        if (stored == null) {
+            val single = toLegacyConfig() ?: return StoredRepositories()
+            return StoredRepositories(listOf(single), single.relativePath)
+        }
+        return StoredRepositories(
+            StoredRepositoriesCodec.decode(stored),
+            this[WorkspacePreferenceKeys.activeRepository]
+        )
+    }
+
+    private fun Preferences.toLegacyConfig(): WorkspaceConfig? {
         val name = this[WorkspacePreferenceKeys.name] ?: return null
         val relativePath = this[WorkspacePreferenceKeys.relativePath] ?: return null
         val branch = this[WorkspacePreferenceKeys.branch] ?: return null

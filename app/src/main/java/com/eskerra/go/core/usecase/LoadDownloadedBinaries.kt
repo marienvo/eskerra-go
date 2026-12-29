@@ -11,7 +11,7 @@ import java.io.File
 class LoadDownloadedBinaries(private val repository: BinarySyncRepository) {
 
     suspend operator fun invoke(workspaceRoot: File): List<DownloadedBinary> =
-        repository.readManifest()
+        repository.readManifest(workspaceRoot)
             .mapNotNull { entry ->
                 val size =
                     repository.localSize(workspaceRoot, entry.relPath) ?: return@mapNotNull null

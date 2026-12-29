@@ -51,11 +51,11 @@ class DefaultBinarySyncRepository(
         }
     }
 
-    override suspend fun readManifest(): List<BinaryManifestEntry> =
-        withContext(ioDispatcher) { manifestStore.read() }
+    override suspend fun readManifest(workspaceRoot: File): List<BinaryManifestEntry> =
+        withContext(ioDispatcher) { manifestStore.read(workspaceRoot) }
 
-    override suspend fun writeManifest(entries: List<BinaryManifestEntry>) {
-        withContext(ioDispatcher) { manifestStore.write(entries) }
+    override suspend fun writeManifest(workspaceRoot: File, entries: List<BinaryManifestEntry>) {
+        withContext(ioDispatcher) { manifestStore.write(workspaceRoot, entries) }
     }
 
     override fun localSize(workspaceRoot: File, relPath: String): Long? =

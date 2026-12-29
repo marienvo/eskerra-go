@@ -13,7 +13,7 @@ class VaultSyncKickWorker(context: Context, params: WorkerParameters) :
     override suspend fun doWork(): Result {
         val runtime = (applicationContext as? SyncRuntimeProvider)?.syncRuntime
             ?: return Result.failure()
-        if (runtime.syncStateRepository.getRecord().isPending) {
+        if (runtime.syncStates.syncable().any { it.getRecord().isPending }) {
             runtime.vaultSyncScheduler.scheduleSyncNow()
         }
         return Result.success()

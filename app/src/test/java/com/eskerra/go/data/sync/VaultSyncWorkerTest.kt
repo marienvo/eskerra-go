@@ -7,24 +7,8 @@ import com.eskerra.go.core.model.DurableSyncStatus
 import com.eskerra.go.core.model.SyncError
 import com.eskerra.go.core.model.SyncProgressStep
 import com.eskerra.go.core.model.WorkspaceConfig
-import com.eskerra.go.core.usecase.BuildSafeSyncDiagnostic
-import com.eskerra.go.core.usecase.BuildSyncPreflight
-import com.eskerra.go.core.usecase.LoadSyncStatus
-import com.eskerra.go.core.usecase.ManualSyncNow
-import com.eskerra.go.core.usecase.ReconcileWorkspaceSyncBranch
-import com.eskerra.go.core.usecase.RecordLastSyncAttempt
-import com.eskerra.go.core.usecase.RefreshRemoteSyncStatus
-import com.eskerra.go.data.credentials.FakeCredentialStore
-import com.eskerra.go.data.git.GitSyncMutex
-import com.eskerra.go.data.git.JGitRemoteSyncRepository
 import com.eskerra.go.data.git.JGitWorkspaceRepository
 import com.eskerra.go.data.git.TestGitRepos
-import com.eskerra.go.data.notes.CoalescingNoteRegistryRepository
-import com.eskerra.go.data.notes.FileNoteContentRepository
-import com.eskerra.go.data.notes.FileNoteRegistryRepository
-import com.eskerra.go.data.notes.NoteContentCache
-import com.eskerra.go.data.notes.NoteRegistryCache
-import com.eskerra.go.data.workspace.FakeWorkspaceStore
 import com.eskerra.go.data.workspace.WorkspacePaths
 import java.io.File
 import kotlinx.coroutines.test.runTest
@@ -47,64 +31,11 @@ class VaultSyncWorkerTest {
         config: WorkspaceConfig? = null,
         initialRecord: DurableSyncRecord = DurableSyncRecord()
     ): Triple<SyncRuntime, FakeSyncStateRepository, FakeVaultSyncScheduler> {
-        val workspaceStore = FakeWorkspaceStore().apply {
-            if (config != null) {
-                kotlinx.coroutines.runBlocking { save(config) }
-            }
-        }
-        val credentials = FakeCredentialStore()
-        val gitSyncMutex = GitSyncMutex()
         val syncStateRepository = FakeSyncStateRepository(initialRecord)
-        val remoteSync = JGitRemoteSyncRepository(gitRepo)
-        val loadSyncStatus = LoadSyncStatus(remoteSync)
-        val refreshRemoteSyncStatus =
-            RefreshRemoteSyncStatus(remoteSync, credentials, loadSyncStatus)
-        val buildSyncPreflight = BuildSyncPreflight(remoteSync, credentials)
-        val buildSafeSyncDiagnostic = BuildSafeSyncDiagnostic(buildSyncPreflight, workspaceStore)
-        val recordLastSyncAttempt = RecordLastSyncAttempt(workspaceStore)
-
-        val fileRegistry = FileNoteRegistryRepository()
-        val coalescing = CoalescingNoteRegistryRepository(fileRegistry)
-        val noteRegistryCache = NoteRegistryCache(coalescing)
-        val noteContentCache = NoteContentCache(FileNoteContentRepository())
-        val reconcileBranch = ReconcileWorkspaceSyncBranch(
-            workspaceStore = workspaceStore,
-            credentialStore = credentials,
-            remoteSyncRepository = remoteSync,
-            gitSyncMutex = gitSyncMutex
-        )
-        val manualSync = ManualSyncNow(
-            remoteSyncRepository = remoteSync,
-            credentialStore = credentials,
-            registryCache = noteRegistryCache,
-            contentCache = noteContentCache,
-            loadSyncStatus = loadSyncStatus,
-            reconcileWorkspaceSyncBranch = reconcileBranch,
-            gitSyncMutex = gitSyncMutex
-        )
         val scheduler = FakeVaultSyncScheduler()
-
-        val runtime = SyncRuntime(
-            context = null,
-            filesDir = filesDir,
-            workspaceStore = workspaceStore,
-            bootCacheStore = workspaceStore,
-            credentialStore = credentials,
-            gitSyncMutex = gitSyncMutex,
-            syncStateRepository = syncStateRepository,
-            remoteSyncRepository = remoteSync,
-            noteRegistryRepository = coalescing,
-            noteRegistryCache = noteRegistryCache,
-            noteContentCache = noteContentCache,
-            loadSyncStatus = loadSyncStatus,
-            refreshRemoteSyncStatus = refreshRemoteSyncStatus,
-            buildSyncPreflight = buildSyncPreflight,
-            buildSafeSyncDiagnostic = buildSafeSyncDiagnostic,
-            recordLastSyncAttempt = recordLastSyncAttempt,
-            reconcileWorkspaceSyncBranch = reconcileBranch,
-            manualSyncNow = manualSync,
-            vaultSyncScheduler = scheduler
-        )
+        val runtime = testSyncRuntime(filesDir, listOfNotNull(config), scheduler) {
+            syncStateRepository
+        }
         return Triple(runtime, syncStateRepository, scheduler)
     }
 

@@ -39,13 +39,22 @@ class DataStoreRecentNotesStore(private val dataStore: DataStore<Preferences>) :
         }
     }
 
+    suspend fun forget(config: WorkspaceConfig) {
+        dataStore.edit { stored ->
+            stored.asMap().keys.filter { it.name.startsWith(prefixOf(config)) }
+                .forEach { stored.remove(it) }
+        }
+    }
+
     private fun String?.toNoteIds(): List<NoteId> =
         orEmpty().split('\n').filter { it.isNotEmpty() }.map(::NoteId)
 
     /** Names the workspace as set up on this device, so a new one starts without a past. */
-    private fun keyOf(config: WorkspaceConfig, directory: String) = stringPreferencesKey(
-        "${config.relativePath}|${config.setupCompletedAtEpochMs}|$directory"
-    )
+    private fun keyOf(config: WorkspaceConfig, directory: String) =
+        stringPreferencesKey(prefixOf(config) + directory)
+
+    private fun prefixOf(config: WorkspaceConfig) =
+        "${config.relativePath}|${config.setupCompletedAtEpochMs}|"
 
     companion object {
         const val MAX_PER_BOARD = 50

@@ -23,8 +23,4 @@ class FakeInboxSnapshotStore : InboxSnapshotStore {
     override suspend fun clear(config: WorkspaceConfig, filesDir: File) {
         summaries = null
     }
-
-    override suspend fun clearAll(filesDir: File) {
-        summaries = null
-    }
 }
