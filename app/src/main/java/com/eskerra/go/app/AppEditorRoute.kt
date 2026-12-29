@@ -65,6 +65,7 @@ internal fun NavGraphBuilder.editorGraph(ctx: AppNavGraphContext) {
 
         CollectEvents(editorViewModel.deletedEvents) {
             ctx.noteWritten(noteId)
+            ctx.searchViewModel.onNoteDeleted(noteId)
             ctx.navController.leaveDeletedNote()
         }
 

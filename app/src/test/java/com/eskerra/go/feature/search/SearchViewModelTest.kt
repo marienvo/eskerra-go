@@ -1,5 +1,6 @@
 package com.eskerra.go.feature.search
 
+import com.eskerra.go.core.model.NoteId
 import com.eskerra.go.core.model.WorkspaceConfig
 import com.eskerra.go.core.repository.SearchOutcome
 import com.eskerra.go.core.repository.VaultSearchRepository
@@ -122,6 +123,21 @@ class SearchViewModelTest {
         assertTrue(state.canRetry)
     }
 
+    @Test
+    fun aDeletedNoteLeavesTheResultsAtOnce() = runTest(dispatcher) {
+        val viewModel = viewModel(FakeVaultSearchRepository(paths = listOf("A.md", "B.md")))
+        viewModel.onQueryChange("alpha")
+        dispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.onNoteDeleted(NoteId("A.md"))
+
+        val state = viewModel.uiState.value as SearchUiState.Results
+        assertEquals(listOf("B.md"), state.notes.map { it.relativePath })
+        assertEquals("1 notes found", state.resultCountLabel)
+        viewModel.onNoteDeleted(NoteId("B.md"))
+        assertTrue(viewModel.uiState.value is SearchUiState.NoMatches)
+    }
+
     private fun viewModel(repository: FakeVaultSearchRepository): SearchViewModel = SearchViewModel(
         config = config,
         filesDir = filesDir,
@@ -132,7 +148,8 @@ class SearchViewModelTest {
 
     private class FakeVaultSearchRepository(
         private val maintainResult: Result<Unit> = Result.success(Unit),
-        private val searchResult: Result<SearchOutcome>? = null
+        private val searchResult: Result<SearchOutcome>? = null,
+        private val paths: List<String> = listOf("Inbox/a.md")
     ) : VaultSearchRepository {
         override suspend fun status(
             config: WorkspaceConfig,
@@ -161,17 +178,17 @@ class SearchViewModelTest {
             SearchOutcome(
                 searchId = searchId,
                 vaultInstanceId = "vault-1",
-                notes = listOf(
+                notes = paths.map {
                     VaultSearchNoteResult(
-                        uri = "Inbox/a.md",
-                        relativePath = "Inbox/a.md",
+                        uri = it,
+                        relativePath = it,
                         title = "Alpha",
                         bestField = VaultSearchBestField.TITLE,
                         matchCount = 1,
                         score = 40_000f,
                         snippets = emptyList()
                     )
-                ),
+                },
                 status = VaultSearchIndexStatus("vault-1", true, true)
             )
         )
