@@ -27,7 +27,8 @@ internal val Throwable.isChangedOnDisk: Boolean
 internal fun mapSaveFailure(error: Throwable): String {
     val saveError = (error as? SaveNoteException)?.error
     return when (saveError) {
-        SaveNoteError.ReadOnlyNote -> "This note is read-only."
+        SaveNoteError.ReadOnlyNote -> NoteEditorViewModel.SAVE_ERROR_MESSAGE
+        SaveNoteError.NotUtf8 -> NoteEditorViewModel.NOT_UTF8_MESSAGE
         SaveNoteError.ChangedOnDisk -> NoteEditorViewModel.CHANGED_ON_DISK_MESSAGE
         SaveNoteError.NotFound -> "This note is no longer in the workspace."
         SaveNoteError.InvalidNoteId -> "This note path is not valid."

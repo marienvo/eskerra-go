@@ -25,7 +25,7 @@ Native Android app for the Eskerra Markdown vault. Core note workflows and the E
 **Implemented:**
 
 - Compose shell, workspace setup, inbox/reader/wiki navigation, Today Hub
-- Inbox note create/edit/save/delete with Git dirty status
+- Inbox note create/delete, and editing of any note, with Git dirty status
 - Full-text vault search (SQLite FTS5)
 - Manual HTTPS remote sync (all local vault changes; fast-forward or auto-merge with conflict sidecars)
 - Vault settings UI including Cloudflare R2 credentials
@@ -41,10 +41,9 @@ Specs and product boundaries live in [`specs/`](specs/). Agent and project rules
 
 - One or more Git repositories on the device: one active, all synced.
 - Clone from `file://` or sanitized `https://` remotes; manual vault sync for HTTPS.
-- Read, write (inbox and Board notes), commit all safe local changes, fetch, integrate (fast-forward or auto-merge), and push.
+- Read, write (any note; new ones go to an inbox or a Board), commit all safe local changes, fetch, integrate (fast-forward or auto-merge), and push.
 - Inbox list from markdown files; Today Hub; vault search.
 - Podcast episodes: catalog, playback, R2 playlist sync, RSS refresh.
-- Notes outside an inbox or a Board are read-only except podcast checkbox writes under `General/`.
 - Floating shell navigation.
 
 **Git sync channels** (see [`specs/architecture/sync-hardening-and-recovery.md`](specs/architecture/sync-hardening-and-recovery.md)):
@@ -181,8 +180,7 @@ Important boundaries:
 - ViewModels depend on repositories or use cases, not Android `Context`.
 - Git operations live only in `data/git`.
 - Markdown parsing and wiki-link resolution live outside UI.
-- Editability is a domain rule: inbox and Board notes editable, all other notes
-  read-only.
+- Every note is editable; outside the inbox a save only replaces the version that was opened.
 
 ---
 

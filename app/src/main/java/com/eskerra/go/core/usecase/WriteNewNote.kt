@@ -60,8 +60,7 @@ internal class WriteNewNote(
                     path = notePath,
                     title = summary?.title ?: InboxNoteDraft.extractTitleLine(draft),
                     markdown = markdown,
-                    isInbox = isInbox,
-                    canEdit = true
+                    isInbox = isInbox
                 )
             )
         )
@@ -125,6 +124,7 @@ internal class WriteNewNote(
                     NoteWriteError.WorkspaceMissing ->
                         CreateNoteError.WorkspaceMissing
                     NoteWriteError.InvalidNotePath,
+                    NoteWriteError.NotUtf8,
                     is NoteWriteError.WriteFailed,
                     is NoteWriteError.DeleteFailed ->
                         CreateNoteError.WriteFailed(

@@ -39,9 +39,8 @@ there is visible as a jump.
 
 `./scripts/gradle.sh :app:testDebugUnitTest --tests "com.eskerra.go.feature.editor.*"`
 
-`NoteEditorViewModelTest.kt` (load, save, dirty flag, saved-event emission,
-read-only state), `NoteEditorErrorMappingTest.kt` (the read-only rejection and
-registry-refresh failure messages), `CreateInboxNoteViewModelTest.kt`. All use
+`NoteEditorViewModelTest.kt` (load, save, dirty flag, saved-event emission), `NoteEditorErrorMappingTest.kt` (the refused file that is
+not UTF-8, a failed scan after a save), `CreateInboxNoteViewModelTest.kt`. All use
 fake use cases — no real filesystem or git.
 
 ## What not to touch
@@ -50,9 +49,8 @@ fake use cases — no real filesystem or git.
   round trip through `InboxNoteDraft`. These two must stay exact inverses: any
   asymmetry silently rewrites user Markdown on save. Changing them is a
   markdown-integrity change (G3), never a drive-by edit.
-- **`canEdit`** — the non-inbox read-only rule is a product contract
-  (`specs/architecture/app-contract.md`), not a UI detail. Flipping it belongs
-  to parity P1a, with the contract doc in the same PR.
+- **`expected` in `save()`** — outside the inbox a save must not replace a version
+  the editor has not seen (`specs/architecture/app-contract.md` § Editing).
 - `SaveNote` / `LoadEditableNote` and their `data/notes` implementations —
   shared vault-write infrastructure, not slice-owned.
 - `app/ShellNewNoteInputState.kt` — app-level wiring that hosts

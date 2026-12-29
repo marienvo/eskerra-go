@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
@@ -26,8 +25,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 
 /**
  * The note's text without a box, filling the space it gets. The surrounding column scrolls, so the
@@ -35,17 +32,16 @@ import androidx.compose.ui.unit.dp
  * scrolls itself does not do that.
  *
  * [text] stays the single source of the draft; only the cursor and selection live here. While
- * [locked] it takes no input, but unlike [readOnly] that leaves the keyboard, and so the layout, alone.
+ * [locked] it takes no input, which unlike a read-only field leaves the keyboard, and so the layout,
+ * alone.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun NoteTextField(
     text: String,
     onTextChange: (String) -> Unit,
-    readOnly: Boolean,
     modifier: Modifier = Modifier,
-    locked: Boolean = false,
-    bottomPadding: Dp = 0.dp
+    locked: Boolean = false
 ) {
     var fieldValue by remember { mutableStateOf(TextFieldValue(text)) }
     val value = fieldValue.copy(text = text)
@@ -73,7 +69,7 @@ internal fun NoteTextField(
             if (shrunk) showCursor()
         }
 
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = bottomPadding)) {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
             BasicTextField(
                 value = value,
                 onValueChange = {
@@ -90,7 +86,6 @@ internal fun NoteTextField(
                     .bringIntoViewRequester(cursor)
                     .onFocusChanged { focused = it.isFocused }
                     .semantics { contentDescription = "Note content" },
-                readOnly = readOnly,
                 textStyle = MaterialTheme.typography.bodyLarge.copy(
                     color = MaterialTheme.colorScheme.onSurface
                 ),

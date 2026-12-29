@@ -154,8 +154,7 @@ class LeaveEditorTest {
             path = NotePath("Work/a.md"),
             title = "A",
             markdown = "# A",
-            isInbox = false,
-            canEdit = true
+            isInbox = false
         ),
         draftMarkdown = if (unsaved) "# A changed" else "# A",
         isDirty = unsaved,

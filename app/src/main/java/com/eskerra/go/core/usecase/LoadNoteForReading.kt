@@ -32,8 +32,7 @@ class LoadNoteForReading(
     private val registryCache: NoteRegistryCachePort,
     private val contentRepository: NoteContentRepository,
     private val refreshThrottleMs: Long = DEFAULT_REFRESH_THROTTLE_MS,
-    private val now: () -> Long = System::currentTimeMillis,
-    private val editability: NoteEditability = NoteEditability()
+    private val now: () -> Long = System::currentTimeMillis
 ) {
 
     // null means "never dispatched yet"; keeping it nullable (rather than a Long.MIN_VALUE
@@ -90,8 +89,7 @@ class LoadNoteForReading(
             NoteReaderDocument(
                 note = summary,
                 content = contentResult.getOrThrow(),
-                registry = current,
-                canEdit = editability.canEdit(config, filesDir, summary)
+                registry = current
             )
         )
     }
@@ -104,8 +102,7 @@ class LoadNoteForReading(
         return NoteReaderDocument(
             note = summary,
             content = content,
-            registry = registry,
-            canEdit = editability.lastKnown(config, summary)
+            registry = registry
         )
     }
 

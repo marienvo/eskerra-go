@@ -50,6 +50,7 @@ import com.eskerra.go.ui.markdown.vaultMarkdownComponents
 import com.eskerra.go.ui.markdown.vaultMarkdownTypography
 import com.eskerra.go.ui.selection.LocalNewInboxNoteFromLink
 import com.eskerra.go.ui.selection.NoteSelectionContainer
+import com.mikepenz.markdown.compose.components.MarkdownComponents
 import com.mikepenz.markdown.m3.markdownColor
 import java.io.File
 import kotlinx.coroutines.flow.debounce
@@ -85,7 +86,6 @@ fun NoteScreen(
             is NoteReaderUiState.Content -> NoteReaderContent(
                 title = state.title,
                 path = state.path,
-                canEdit = state.canEdit,
                 markdown = state.document.content.markdown,
                 readStatusMutationInProgress = state.readStatusMutationInProgress,
                 readStatusMessage = state.readStatusMessage,
@@ -98,7 +98,10 @@ fun NoteScreen(
                 onOpenExternalUrl = onOpenExternalUrl,
                 onAmbiguousWikiLink = onAmbiguousWikiLink,
                 onNoteNotFound = onNoteNotFound,
-                workspaceRoot = workspaceRoot,
+                components = vaultMarkdownComponents(
+                    workspaceRoot,
+                    state.document.note.id
+                ),
                 onViewportChanged = onViewportChanged
             )
             NoteReaderUiState.NotFound -> NoteReaderMessage(
@@ -142,7 +145,6 @@ private fun NoteReaderLoading() {
 private fun NoteReaderContent(
     title: String,
     path: String,
-    canEdit: Boolean,
     markdown: String,
     readStatusMutationInProgress: Boolean,
     readStatusMessage: String?,
@@ -155,10 +157,10 @@ private fun NoteReaderContent(
     onOpenExternalUrl: (String) -> Unit,
     onAmbiguousWikiLink: (List<NoteId>, String) -> Unit,
     onNoteNotFound: (String) -> Unit,
-    workspaceRoot: File?,
+    components: MarkdownComponents,
     onViewportChanged: (visibleStartOffset: Int, visibleEndOffset: Int) -> Unit
 ) {
-    if (canEdit) ShellTopAction(Icons.Filled.Edit, "Edit", onEdit)
+    ShellTopAction(Icons.Filled.Edit, "Edit", onEdit)
     val datedHeader = LocalDatedHeader.current
     val chrome = LocalShellChromeInsets.current
     val headerTopPadding = workspaceHeaderTopPadding()
@@ -214,7 +216,6 @@ private fun NoteReaderContent(
         sourceNoteId,
         preserveLineBreaks = false
     )
-    val components = vaultMarkdownComponents(workspaceRoot, sourceNoteId)
     val blankLine = blankLineGap()
 
     NoteSelectionContainer {

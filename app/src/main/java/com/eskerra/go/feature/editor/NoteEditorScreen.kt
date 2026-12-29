@@ -115,7 +115,6 @@ private fun EditorContent(
     onSave: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val chrome = LocalShellChromeInsets.current
     // A quick save changes nothing here: the next picture is the note itself.
     val slowSave = rememberLongWait(state.isSaving)
     Column(
@@ -123,33 +122,20 @@ private fun EditorContent(
             .fillMaxSize()
             .padding(start = 16.dp, end = 16.dp)
     ) {
-        if (!state.note.canEdit) {
-            Text(
-                text = "This note is read-only.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 12.dp)
-            )
-        }
-
         NoteTextField(
             text = state.draftMarkdown,
             onTextChange = onDraftChange,
-            readOnly = !state.note.canEdit,
             locked = state.isSaving,
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            bottomPadding = if (state.note.canEdit) 0.dp else chrome.bottom
+            modifier = Modifier.weight(1f).fillMaxWidth()
         )
 
-        if (state.note.canEdit) {
-            EditorSaveBar(
-                buttonText = if (slowSave) "Saving…" else "Save",
-                enabled = !slowSave && state.isDirty,
-                message = state.errorMessage ?: state.saveMessage,
-                messageIsError = state.errorMessage != null,
-                onSave = onSave
-            )
-        }
+        EditorSaveBar(
+            buttonText = if (slowSave) "Saving…" else "Save",
+            enabled = !slowSave && state.isDirty,
+            message = state.errorMessage ?: state.saveMessage,
+            messageIsError = state.errorMessage != null,
+            onSave = onSave
+        )
     }
 }
 

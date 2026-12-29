@@ -8,6 +8,9 @@ sealed interface NoteWriteError {
 
     data object InvalidNotePath : NoteWriteError
 
+    /** The file is not valid UTF-8: writing back what was read would change other bytes too. */
+    data object NotUtf8 : NoteWriteError
+
     data class WriteFailed(val detail: String?) : NoteWriteError
 
     data class DeleteFailed(val detail: String?) : NoteWriteError
@@ -25,6 +28,9 @@ sealed interface SaveNoteError {
 
     /** The file is no longer what the editor opened. */
     data object ChangedOnDisk : SaveNoteError
+
+    /** The file is not valid UTF-8, so saving would damage it. */
+    data object NotUtf8 : SaveNoteError
 
     data object InvalidWorkspacePath : SaveNoteError
 

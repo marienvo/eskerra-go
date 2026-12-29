@@ -156,14 +156,19 @@ class FileNoteWriteRepository(
         syncMutex.mutex.withLock {
             runCatching {
                 val file = File(workspaceDir, notePath.value)
-                if (!file.isFile || file.readText(Charsets.UTF_8) != expected) {
+                val current = if (file.isFile) file.readBytes() else null
+                if (current == null || current.toString(Charsets.UTF_8) != expected) {
                     false
                 } else {
+                    if (!current.contentEquals(expected.toByteArray(Charsets.UTF_8))) {
+                        throw NoteWriteException(NoteWriteError.NotUtf8)
+                    }
                     gitRepository.writeFile(workspaceDir, notePath.value, markdown).getOrThrow()
                     true
                 }
             }.recoverCatching { error ->
-                throw NoteWriteException(NoteWriteError.WriteFailed(error.message))
+                throw error as? NoteWriteException
+                    ?: NoteWriteException(NoteWriteError.WriteFailed(error.message))
             }
         }
     }

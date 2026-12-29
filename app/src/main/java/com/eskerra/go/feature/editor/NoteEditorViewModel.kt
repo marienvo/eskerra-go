@@ -74,7 +74,7 @@ class NoteEditorViewModel(
 
     fun updateDraft(draft: String) {
         val current = _uiState.value
-        if (current !is NoteEditorUiState.Content || !current.note.canEdit || current.isSaving) {
+        if (current !is NoteEditorUiState.Content || current.isSaving) {
             return
         }
         _uiState.value = current.copy(
@@ -89,14 +89,14 @@ class NoteEditorViewModel(
     /** Saves, then asks to be closed. Until it is, the state stays put, so that nothing moves. */
     fun save(beforeClosing: suspend () -> Unit = {}) {
         val current = _uiState.value
-        if (current !is NoteEditorUiState.Content || !current.note.canEdit || current.isSaving) {
+        if (current !is NoteEditorUiState.Content || current.isSaving) {
             return
         }
 
         viewModelScope.launch {
             _uiState.value = current.copy(isSaving = true)
             val markdown = draftMarkdownToPersisted(current.draftMarkdown, current.note.isInbox)
-            // Studio may well be editing a Board note too, so there a save looks before it writes.
+            // Studio may well be editing a note outside the inbox too, so there a save looks first.
             val expected = current.note.markdown.takeUnless { current.note.isInbox }
             saveNote(config, filesDir, noteId, markdown, expected).fold(
                 onSuccess = {
@@ -147,7 +147,7 @@ class NoteEditorViewModel(
      */
     fun saveOnLeave() {
         val current = _uiState.value
-        if (current !is NoteEditorUiState.Content || !current.note.canEdit || current.isSaving) {
+        if (current !is NoteEditorUiState.Content || current.isSaving) {
             return
         }
         _uiState.value = current.copy(isSaving = true)
@@ -212,6 +212,8 @@ class NoteEditorViewModel(
             "This note changed elsewhere. Your text is kept as a draft."
         const val CHANGED_WHILE_EDITING_MESSAGE =
             "This note changed elsewhere. Saving again replaces that version."
+        const val NOT_UTF8_MESSAGE =
+            "This note is not plain UTF-8 text. Saving would damage it, so it was left as it is."
         const val RESTORED_DRAFT_MESSAGE = "Restored your unsaved text."
         const val OUTDATED_DRAFT_MESSAGE =
             "Restored your unsaved text. The note changed since; saving replaces it."

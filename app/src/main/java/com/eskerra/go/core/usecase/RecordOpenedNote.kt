@@ -6,12 +6,9 @@ import com.eskerra.go.core.repository.RecentNotesStore
 import java.io.File
 
 /** Remembers that a note was opened, when it is a card of a Board. */
-class RecordOpenedNote(
-    private val editability: NoteEditability,
-    private val store: RecentNotesStore
-) {
+class RecordOpenedNote(private val boardOf: BoardOfNote, private val store: RecentNotesStore) {
     suspend operator fun invoke(config: WorkspaceConfig, filesDir: File, noteId: NoteId) {
-        val board = editability.boardOf(config, filesDir, noteId) ?: return
+        val board = boardOf(config, filesDir, noteId) ?: return
         store.opened(config, board.directory, noteId)
     }
 }

@@ -32,7 +32,7 @@ class LoadEditableNoteTest {
     )
 
     @Test
-    fun inboxNoteIsEditable() = runTest {
+    fun loadsAnInboxNote() = runTest {
         val noteId = NoteId("Inbox/First.md")
         val registry = FakeNoteRegistryRepository.withInboxNotes(summary(noteId, "First"))
         val content = FakeNoteContentRepository.withContent(noteId, "# First\n\nBody")
@@ -41,12 +41,11 @@ class LoadEditableNoteTest {
         val result = useCase(config, temp.newFolder("files"), noteId).getOrThrow()
 
         assertTrue(result.isInbox)
-        assertTrue(result.canEdit)
         assertEquals("# First\n\nBody", result.markdown)
     }
 
     @Test
-    fun nonInboxNoteIsReadOnly() = runTest {
+    fun loadsANoteOutsideTheInbox() = runTest {
         val noteId = NoteId("Projects/Plan.md")
         val registry = FakeNoteRegistryRepository.withInboxNotes(
             NoteSummary(noteId, "Plan", "snippet", isInbox = false)
@@ -57,7 +56,7 @@ class LoadEditableNoteTest {
         val result = useCase(config, temp.newFolder("files"), noteId).getOrThrow()
 
         assertFalse(result.isInbox)
-        assertFalse(result.canEdit)
+        assertEquals("# Plan", result.markdown)
     }
 
     @Test

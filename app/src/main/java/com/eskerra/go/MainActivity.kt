@@ -45,7 +45,6 @@ import com.eskerra.go.core.usecase.LoadVaultSettings
 import com.eskerra.go.core.usecase.MaintainVaultSearchIndex
 import com.eskerra.go.core.usecase.MarkInboxEntriesDone
 import com.eskerra.go.core.usecase.MoveInboxNotes
-import com.eskerra.go.core.usecase.NoteEditability
 import com.eskerra.go.core.usecase.NotePrefetchScheduler
 import com.eskerra.go.core.usecase.RepairVaultSearchIndex
 import com.eskerra.go.core.usecase.SaveLocalSettings
@@ -126,16 +125,13 @@ class MainActivity : ComponentActivity() {
             registryUpdates = noteRegistryCache.registry
         )
         val boardRepository = FileBoardRepository(JGitNoteCommitTimes())
-        val editability = NoteEditability(boardRepository)
         val loadNoteForReading = LoadNoteForReading(
             registryCache = noteRegistryCache,
-            contentRepository = noteContentCache,
-            editability = editability
+            contentRepository = noteContentCache
         )
         val warmNote = WarmNote(
             contentCache = noteContentCache,
             parsedMarkdownCache = parsedMarkdownCache,
-            editability = editability,
             onWarmed = { warmedNoteId, contentMs, parseMs, loaded ->
                 NoteNavTrace.log(
                     "warm.done",
@@ -164,14 +160,12 @@ class MainActivity : ComponentActivity() {
         )
         val loadEditableNote = LoadEditableNote(
             registryCache = noteRegistryCache,
-            contentRepository = noteContentCache,
-            editability = editability
+            contentRepository = noteContentCache
         )
         val saveNote = SaveNote(
             writeRepository = noteWriteRepository,
             registryCache = noteRegistryCache,
-            contentCache = noteContentCache,
-            editability = editability
+            contentCache = noteContentCache
         )
         val setDatedNoteReadStatus = SetDatedNoteReadStatus(
             repository = noteWriteRepository,

@@ -6,7 +6,7 @@ Product behavior and boundaries for the native Android app. Non-obvious rules th
 
 - Git-first setup of one or more repositories, one of them active; see [repositories.md](repositories.md).
 - Clone from `file://` or sanitized `https://` remotes; vault sync for HTTPS remotes only.
-- Inbox page listing markdown files; create and edit inbox notes and notes directly in a Board; other notes read-only.
+- Inbox page listing markdown files; create notes in an inbox or a Board; edit every note.
 - Boards (folders with a `.board` marker) as card overviews; see [boards.md](boards.md).
 - Markdown reader with clickable wiki links (title or filename stem, case-insensitive; path-like targets stay case-sensitive).
 - Full-text vault search (SQLite FTS5).
@@ -57,7 +57,7 @@ content scrolls. More is not about a workspace, but a title that comes and goes 
   inbox from the top; a Board, and the name of the current noteflow, lead to Home.
 - In the editor each of these is a way out, so with unsaved text it asks what
   [Back](#leaving-the-editor) asks.
-- Opposite Back, in the same round style, an editable note has Edit.
+- Opposite Back, in the same round style, a note has Edit.
 - Title, Back, Edit and edge fades belong to the screen and are drawn with it (`ShellScreen`), so opening
   or leaving a screen is one change of picture. Only the tab bar and the compose pill stay put.
 - Content fades into the page behind the title, in one long curve without a solid bar or an edge.
@@ -66,6 +66,13 @@ content scrolls. More is not about a workspace, but a title that comes and goes 
   the fade moves down as far as the content moves up, so at the end nothing is dimmed.
   An inbox selection brings its own solid bars instead.
 - A notification, and a link to a week file, activate the noteflow they belong to.
+
+### Editing
+
+Every note can be edited: inbox, Board, dated and week notes, `Today.md` and any other. Of an inbox note
+the editor hides the `# ` of the title; every other note it shows whole, frontmatter included, and
+changes nothing that was not typed. If such a note changed elsewhere meanwhile, the first save only says
+so; a second one replaces that version. A file that is not valid UTF-8 is never saved over.
 
 ### Leaving the editor
 
@@ -180,8 +187,8 @@ rows offers **Mark done**; a selection holds only one of the two kinds. Marking 
 `# <file name> ✅` below any frontmatter. It refuses a note that changed since it was listed, and one
 with a Setext title.
 
-Marking an action or reminder done strikes its token as `@~~…~~` in the note that holds it, whether
-or not that note is editable, and changes no other byte. The token is found again by its line, then
+Marking an action or reminder done strikes its token as `@~~…~~` in the note that holds it
+and changes no other byte. The token is found again by its line, then
 by its position among equal tokens; if that is not certain, nothing is written and the row stays
 selected. All marks in one note are one write under the shared Git mutex. Order: oldest first; a missing time
 sorts on top; then file name (numeric, ignoring case) and path. A row shows the title, a snippet
