@@ -82,8 +82,6 @@ import com.eskerra.go.data.todayhub.FileTodayHubSnapshotStore
 import com.eskerra.go.data.vault.DataStoreLocalSettingsStore
 import com.eskerra.go.data.vault.FileVaultSettingsRepository
 import com.eskerra.go.data.workspace.DefaultRemoteSyncSettingsRepository
-import com.eskerra.go.data.workspace.DefaultWorkspaceSetupCompletion
-import com.eskerra.go.data.workspace.DefaultWorkspaceSetupRepository
 import java.io.File
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
@@ -115,12 +113,6 @@ class MainActivity : ComponentActivity() {
         val bootCacheStore = syncRuntime.bootCacheStore
         val credentialStore = syncRuntime.credentialStore
         val gitRepository = JGitWorkspaceRepository()
-        val setupCompletion = DefaultWorkspaceSetupCompletion(
-            setupRepository = DefaultWorkspaceSetupRepository(gitRepository),
-            workspaceStore = workspaceStore,
-            credentialStore = credentialStore,
-            gitSyncMutex = syncRuntime.gitSyncMutex
-        )
 
         val noteContentCache = syncRuntime.noteContentCache
         val parsedMarkdownCache = ParsedMarkdownCache()
@@ -194,7 +186,6 @@ class MainActivity : ComponentActivity() {
             parsedMarkdownCache = parsedMarkdownCache
         )
         val loadTodayHubRow = LoadTodayHubRow(noteContentCache, parsedMarkdownCache)
-        val activeTodayHubStore = DataStoreActiveTodayHubStore(applicationContext)
         val todayHubSnapshotStore = FileTodayHubSnapshotStore()
 
         val remoteSyncRepository = syncRuntime.remoteSyncRepository
@@ -230,6 +221,12 @@ class MainActivity : ComponentActivity() {
         val testRemoteConnection = TestRemoteConnection(remoteSyncSettingsRepository)
 
         val vaultSearchRepository = SqliteVaultSearchRepository(applicationContext)
+        val repositories = buildRepositoryUseCases(
+            applicationContext,
+            syncRuntime,
+            vaultSettingsRepository,
+            vaultSearchRepository
+        )
         val searchVault = SearchVault(vaultSearchRepository)
         val maintainVaultSearchIndex = MaintainVaultSearchIndex(vaultSearchRepository)
         val repairVaultSearchIndex = RepairVaultSearchIndex(vaultSearchRepository)
@@ -258,7 +255,8 @@ class MainActivity : ComponentActivity() {
             boardRepository,
             noteRegistryCache,
             noteWriteRepository,
-            activeTodayHubStore
+            // AppRoot puts in the one of the active repository.
+            DataStoreActiveTodayHubStore(applicationContext)
         )
         ColdStartTrace.markDiBuilt()
         val syncObservers = SyncObservers(
@@ -273,7 +271,7 @@ class MainActivity : ComponentActivity() {
                 AppRoot(
                     workspaceStore = workspaceStore,
                     bootCacheStore = bootCacheStore,
-                    setupCompletion = setupCompletion,
+                    repositories = repositories,
                     filesDir = filesDir,
                     parsedMarkdownCache = parsedMarkdownCache,
                     linkPreviewRepository = linkPreviews,
@@ -294,13 +292,11 @@ class MainActivity : ComponentActivity() {
                     loadGitStatusSummary = loadGitStatusSummary,
                     loadTodayHub = loadTodayHub,
                     loadTodayHubRow = loadTodayHubRow,
-                    activeTodayHubStore = activeTodayHubStore,
                     todayHubSnapshotStore = todayHubSnapshotStore,
                     loadSyncStatus = loadSyncStatus,
                     refreshRemoteSyncStatus = refreshRemoteSyncStatus,
                     buildSyncPreflight = buildSyncPreflight,
                     buildSafeSyncDiagnostic = buildSafeSyncDiagnostic,
-                    syncStateRepository = syncRuntime.syncStates.of("workspace"),
                     vaultSyncScheduler = syncRuntime.vaultSyncScheduler,
                     loadRemoteSyncSettings = loadRemoteSyncSettings,
                     saveRemoteSyncSettings = saveRemoteSyncSettings,

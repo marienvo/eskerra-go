@@ -24,11 +24,21 @@ class AppGateViewModel(
     private val workspaceStore: WorkspaceStore,
     private val bootCacheStore: BootCacheStore,
     private val filesDir: File,
+    private val switchRepository: suspend (relativePath: String) -> Result<WorkspaceConfig> =
+        { Result.failure(IllegalStateException("No repositories")) },
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) : ViewModel() {
 
     private val _gateState = MutableStateFlow<AppGateState>(AppGateState.Loading)
     val gateState: StateFlow<AppGateState> = _gateState.asStateFlow()
+
+    private val _switchError = MutableStateFlow<String?>(null)
+    val switchError: StateFlow<String?> = _switchError.asStateFlow()
+
+    private var switching: Job? = null
+
+    /** Path of a repository that became active in this run, until its launch has settled. */
+    private var switchedTo: String? = null
 
     private var backgroundValidationJob: Job? = null
 
@@ -107,6 +117,7 @@ class AppGateViewModel(
 
     /** Called only after workspace metadata has already been persisted. */
     fun markReady(config: WorkspaceConfig) {
+        backgroundValidationJob?.cancel()
         _gateState.value = AppGateState.Ready(config)
         viewModelScope.launch {
             val fingerprint = withContext(ioDispatcher) {
@@ -116,9 +127,39 @@ class AppGateViewModel(
         }
     }
 
-    /** Updates in-memory config after remote sync settings or branch reconciliation. */
+    /**
+     * Makes another repository the active one. Runs here, as this outlives every screen: what is
+     * stored and what is on display must not end up being two different repositories.
+     */
+    fun switchTo(relativePath: String) {
+        if (switching?.isActive == true) return
+        _switchError.value = null
+        switching = viewModelScope.launch {
+            switchRepository(relativePath).fold(
+                onSuccess = {
+                    switchedTo = it.relativePath
+                    markReady(it)
+                },
+                onFailure = { _switchError.value = it.message ?: "Could not switch repository." }
+            )
+        }
+    }
+
+    fun onSwitchErrorShown() {
+        _switchError.value = null
+    }
+
+    /** True once after a switch to [relativePath]. */
+    fun consumeSwitch(relativePath: String): Boolean =
+        (switchedTo == relativePath).also { if (it) switchedTo = null }
+
+    /**
+     * Updates in-memory config after remote sync settings or branch reconciliation. One that comes
+     * from a repository that was active before is too late.
+     */
     fun updateReadyConfig(config: WorkspaceConfig) {
-        if (_gateState.value is AppGateState.Ready) {
+        val shown = (_gateState.value as? AppGateState.Ready)?.config
+        if (shown?.relativePath == config.relativePath) {
             _gateState.value = AppGateState.Ready(config)
             viewModelScope.launch {
                 val fingerprint = withContext(ioDispatcher) {
@@ -133,13 +174,15 @@ class AppGateViewModel(
         fun factory(
             workspaceStore: WorkspaceStore,
             bootCacheStore: BootCacheStore,
-            filesDir: File
+            filesDir: File,
+            switchRepository: suspend (relativePath: String) -> Result<WorkspaceConfig>
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T = AppGateViewModel(
                 workspaceStore = workspaceStore,
                 bootCacheStore = bootCacheStore,
-                filesDir = filesDir
+                filesDir = filesDir,
+                switchRepository = switchRepository
             ) as T
         }
     }

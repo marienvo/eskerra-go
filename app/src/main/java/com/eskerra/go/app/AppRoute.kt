@@ -23,6 +23,8 @@ object AppRoute {
     const val SYNC = "sync"
     const val SYNC_SETTINGS = "sync-settings"
     const val REMINDER_SETTINGS = "reminder-settings"
+    const val REPOSITORIES = "repositories"
+    const val ADD_REPOSITORY = "add-repository"
     const val NOTIFICATION_LIST = "notification-list"
 
     const val NOTE_ARG = "noteId"
@@ -76,6 +78,9 @@ object AppRoute {
         isNoteReaderRoute(route) || isBelowMore(route)
 
     /** The screens the tiles of [MORE] lead to. */
-    internal fun isBelowMore(route: String?): Boolean =
-        route == SYNC || route == SYNC_SETTINGS || route == REMINDER_SETTINGS
+    internal fun isBelowMore(route: String?): Boolean = route == SYNC ||
+        route == SYNC_SETTINGS ||
+        route == REMINDER_SETTINGS ||
+        route == REPOSITORIES ||
+        route == ADD_REPOSITORY
 }

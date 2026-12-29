@@ -11,7 +11,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import com.eskerra.go.core.model.SyncDot
-import com.eskerra.go.core.model.dot
 import com.eskerra.go.ui.theme.EskerraChromeTokens
 
 /**
@@ -38,7 +37,7 @@ internal fun ShellTabBar(
                     when (tab) {
                         ShellTab.Inbox -> InboxBadge(signals)
                         ShellTab.More ->
-                            SyncBadge(syncIndicator?.situation?.dot ?: SyncDot.None)
+                            SyncBadge(syncIndicator?.worstDot() ?: SyncDot.None)
                         else -> Unit
                     }
                 }

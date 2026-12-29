@@ -1,6 +1,7 @@
 package com.eskerra.go.feature.setup
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,20 +37,23 @@ fun WorkspaceSetupScreen(
     onCredentialChange: (String) -> Unit,
     onModeChange: (WorkspaceSetupMode) -> Unit,
     onSubmit: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    purpose: WorkspaceSetupPurpose = WorkspaceSetupPurpose.First,
+    contentPadding: PaddingValues = PaddingValues(24.dp),
+    otherRepositories: @Composable () -> Unit = {}
 ) {
     Column(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(24.dp)
+            .padding(contentPadding)
     ) {
         Text(
-            text = "Set up workspace",
+            text = purpose.title,
             style = MaterialTheme.typography.headlineMedium
         )
         Text(
-            text = "Create your single notes workspace under app-private storage.",
+            text = purpose.explanation,
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.padding(top = 8.dp, bottom = 16.dp)
         )
@@ -63,8 +67,10 @@ fun WorkspaceSetupScreen(
             )
         }
 
+        otherRepositories()
+
         SetupModeOption(
-            label = "Initialize new local workspace",
+            label = "Create a new local repository",
             selected = state.mode == WorkspaceSetupMode.InitializeLocal,
             onSelect = { onModeChange(WorkspaceSetupMode.InitializeLocal) }
         )
@@ -79,7 +85,7 @@ fun WorkspaceSetupScreen(
         OutlinedTextField(
             value = state.name,
             onValueChange = onNameChange,
-            label = { Text("Workspace name") },
+            label = { Text("Name") },
             singleLine = true,
             enabled = !state.isSubmitting,
             modifier = Modifier.fillMaxWidth()
