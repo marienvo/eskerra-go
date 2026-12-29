@@ -38,7 +38,6 @@ fun SyncScreen(
     state: SyncUiState,
     onSyncNow: () -> Unit,
     onRetry: () -> Unit,
-    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val scrollState = rememberScrollState()
@@ -92,12 +91,6 @@ fun SyncScreen(
                     Text("Sync now")
                 }
                 SyncWarningPermissionButton()
-                Button(
-                    onClick = onOpenSettings,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Sync settings")
-                }
                 Button(
                     onClick = onRetry,
                     modifier = Modifier.fillMaxWidth()
@@ -165,11 +158,6 @@ fun SyncScreen(
                 }
                 Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) {
                     Text("Refresh status")
-                }
-                if (state.recoveryAction.suggestOpenSettings) {
-                    Button(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth()) {
-                        Text("Open sync settings")
-                    }
                 }
             }
         }

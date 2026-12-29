@@ -7,9 +7,8 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class MoreTilesTest {
-    private val settings = listOf("Sync status", "Sync settings", "Reminder settings")
-    private val settingsRoutes =
-        listOf(AppRoute.SYNC, AppRoute.SYNC_SETTINGS, AppRoute.REMINDER_SETTINGS)
+    private val settings = listOf("Sync settings", "Reminder settings")
+    private val settingsRoutes = listOf(AppRoute.SYNC_SETTINGS, AppRoute.REMINDER_SETTINGS)
 
     @Test
     fun theFirstTileTellsHowTheSyncStands() {
@@ -33,10 +32,10 @@ class MoreTilesTest {
     }
 
     @Test
-    fun whileTheSyncIsUnknownOnlyTheSettingsShow() {
+    fun whileTheSyncIsUnknownItsTileKeepsItsPlace() {
         val tiles = moreTiles(situation = null, notes = null)
 
-        assertEquals(settings, tiles.map { it.title })
-        assertEquals(settingsRoutes, tiles.map { it.route })
+        assertEquals(listOf("Sync status") + settings, tiles.map { it.title })
+        assertEquals(listOf(AppRoute.SYNC) + settingsRoutes, tiles.map { it.route })
     }
 }

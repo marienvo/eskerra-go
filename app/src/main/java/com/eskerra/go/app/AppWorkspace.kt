@@ -104,11 +104,13 @@ internal fun shellTitleOf(
     )
 }
 
-/** Home, and every screen that is about something in the active workspace. */
+/** Every screen around the active workspace, and More with its pages, so that the title stays put. */
 internal fun hasWorkspaceTitle(route: String?): Boolean = route == AppRoute.HOME ||
     route == AppRoute.INBOX ||
     route == AppRoute.RECENT ||
     route == AppRoute.EDITOR_PATTERN ||
+    route == AppRoute.MORE ||
+    AppRoute.isBelowMore(route) ||
     AppRoute.isNoteReaderRoute(route)
 
 private fun activeEntryOf(active: ActiveWorkspace, header: WorkspaceHeader?): WorkspaceEntry? =

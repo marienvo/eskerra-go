@@ -29,14 +29,15 @@ out above it. The active tab is bright, with a filled icon and a bold name; the 
 - **Inbox** opens the inbox page or returns to it. Its badge counts the rows, up to "99+"; there is
   none when the inbox is empty or not read yet. After a start straight into a note it waits for the
   first visit to Home or the inbox.
-- **More** is a page of tiles: how the sync stands, sync status, sync settings and reminder settings.
-  The first one leads to where a problem is solved. It carries the [sync dot](#shell-sync-indicator).
+- **More** is a page of tiles: how the sync stands, sync settings and reminder settings.
+  The first one leads to the sync status, or to the settings when the problem is solved there. It carries the [sync dot](#shell-sync-indicator).
   At its bottom is the [search bar](#search-entry). The screens behind the tiles have a Back button.
 - **Recent** on a Board lists the notes opened last. See [boards.md](boards.md).
 - Every page names itself with the same title (`PageTitle`), at the same height: Inbox, Recent,
-  More and the pages below it, and the week on Home. Titles, the
-  active tab and the week's progress bars are neutral: the accent color is not for showing where
-  you are.
+  More and the pages below it, and the week on Home.
+- The app is grayscale. Only what has a function has color: links, search matches, dots and
+  badges, errors, and what the user colored in the vault. The theme takes the color out of every
+  Material role but the error ones ([Grayscale.kt](app/src/main/java/com/eskerra/go/ui/theme/Grayscale.kt)).
 - Tapping the tab of Home, the inbox or Recent while it is on display scrolls it to the top.
 - A note keeps the tab it was opened from. Search and the settings belong to More.
 - Below each tab there is only Home, so system Back from a tab leads there.
@@ -44,14 +45,15 @@ out above it. The active tab is bright, with a filled icon and a bold name; the 
 
 ## Workspaces and the title bar
 
-A workspace is a noteflow or a [Board](boards.md). Home, the inbox page, the reader and the editor
-name the active one in a title that stays put while the content scrolls.
+A workspace is a noteflow or a [Board](boards.md). Home, the inbox page, Recent, the reader,
+the editor, and More with the pages below it name the active one in a title that stays put while the
+content scrolls. More is not about a workspace, but a title that comes and goes is restless.
 
 - Tapping the name leads to that workspace's Home. On Home already, a noteflow returns to the
   top of the current week and a Board scrolls to the top.
 - With two or more workspaces the title has a ▾ that lists them, noteflows first, and a horizontal
   swipe over the title goes to the next or previous one, stopping at both ends. Switching from a
-  note leads to Home. On the inbox page, switching to another noteflow stays there and shows its
+  note, More or a page below it leads to Home. On the inbox page, switching to another noteflow stays there and shows its
   inbox from the top; a Board, and the name of the current noteflow, lead to Home.
 - In the editor each of these is a way out, so with unsaved text it asks what
   [Back](#leaving-the-editor) asks.

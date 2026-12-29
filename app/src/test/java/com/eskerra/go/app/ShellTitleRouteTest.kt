@@ -6,15 +6,19 @@ import org.junit.Test
 
 class ShellTitleRouteTest {
     @Test
-    fun everyScreenOfAWorkspaceNamesIt() {
+    fun theTitleStaysOnMoreAndItsPages() {
         val titled = listOf(
             AppRoute.HOME,
             AppRoute.INBOX,
             AppRoute.EDITOR_PATTERN,
             AppRoute.NOTE_PATTERN,
-            AppRoute.note(NoteId("Inbox/a.md"))
+            AppRoute.note(NoteId("Inbox/a.md")),
+            AppRoute.MORE,
+            AppRoute.SYNC,
+            AppRoute.SYNC_SETTINGS,
+            AppRoute.REMINDER_SETTINGS
         )
-        val untitled = listOf(null, AppRoute.SEARCH, AppRoute.SYNC, AppRoute.SYNC_SETTINGS)
+        val untitled = listOf(null, AppRoute.SEARCH)
 
         assertEquals(titled, (titled + untitled).filter(::hasWorkspaceTitle))
     }

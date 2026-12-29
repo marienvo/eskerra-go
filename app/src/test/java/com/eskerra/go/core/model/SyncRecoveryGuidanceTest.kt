@@ -15,10 +15,10 @@ class SyncRecoveryGuidanceTest {
     }
 
     @Test
-    fun authFailure_suggestsOpenSettings() {
-        val action = SyncRecoveryGuidance.forError(SyncError.AuthenticationFailed)
+    fun authFailure_hintNamesTheSettings() {
+        val hint = SyncRecoveryGuidance.forError(SyncError.AuthenticationFailed).hint
 
-        assertTrue(action.suggestOpenSettings)
+        assertTrue(hint.contains("sync settings"))
     }
 
     @Test
