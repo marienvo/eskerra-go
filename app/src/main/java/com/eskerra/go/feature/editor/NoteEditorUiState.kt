@@ -14,8 +14,12 @@ sealed interface NoteEditorUiState {
         val saveMessage: String?,
         val errorMessage: String?,
         /** `null` until it is known; the note is editable before that. */
-        val gitStatus: GitStatusSummary?
-    ) : NoteEditorUiState
+        val gitStatus: GitStatusSummary?,
+        val isDeleting: Boolean = false
+    ) : NoteEditorUiState {
+        /** A write runs, or has closed the note: until it fails nothing else may start. */
+        val isBusy: Boolean get() = isSaving || isDeleting
+    }
 
     data object NotFound : NoteEditorUiState
 

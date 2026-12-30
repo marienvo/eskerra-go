@@ -3,9 +3,9 @@ package com.eskerra.go.feature.editor
 import androidx.lifecycle.viewModelScope
 import com.eskerra.go.core.model.NoteId
 import com.eskerra.go.core.model.WorkspaceConfig
+import com.eskerra.go.core.usecase.FlowOfWeek
 import com.eskerra.go.core.usecase.LoadEditableNote
 import com.eskerra.go.core.usecase.LoadGitStatusSummary
-import com.eskerra.go.core.usecase.NoteEditability
 import com.eskerra.go.core.usecase.SaveNote
 import com.eskerra.go.data.git.JGitWorkspaceRepository
 import com.eskerra.go.data.notes.FileNoteContentRepository
@@ -46,7 +46,7 @@ class WeekEditingTest {
     private val config =
         WorkspaceConfig("Notes", WorkspacePaths.DEFAULT_RELATIVE_PATH, null, "master", 1L)
     private val drafts = MemoryDraftStore()
-    private val editability = NoteEditability(noteflows = FileNoteflowRepository())
+    private val flowOfWeek = FlowOfWeek(FileNoteflowRepository())
     private val registry = NoteRegistryCache(FileNoteRegistryRepository())
     private val opened = mutableListOf<NoteEditorViewModel>()
     private lateinit var filesDir: File
@@ -192,8 +192,7 @@ class WeekEditingTest {
 
     @Test
     fun onlyADateBesideAValidMarkerIsAWeek() = runBlocking {
-        suspend fun isWeek(path: String) =
-            editability.weekOf(config, filesDir, NoteId(path)) != null
+        suspend fun isWeek(path: String) = flowOfWeek(config, filesDir, NoteId(path)) != null
 
         assertTrue(isWeek("Work/2026-11-02.md"))
         assertFalse(isWeek("Work/Plan.md"))
@@ -212,8 +211,8 @@ class WeekEditingTest {
             config,
             filesDir,
             NoteId(WEEK),
-            LoadEditableNote(registry, FileNoteContentRepository(), editability),
-            SaveNote(writes, registry, editability = editability),
+            LoadEditableNote(registry, FileNoteContentRepository(), flowOfWeek),
+            SaveNote(writes, registry, flowOfWeek = flowOfWeek),
             LoadGitStatusSummary(JGitWorkspaceRepository(), Dispatchers.IO)
         )
         opened += editor

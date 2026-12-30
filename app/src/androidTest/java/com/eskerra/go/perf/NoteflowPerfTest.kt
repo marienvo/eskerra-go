@@ -12,6 +12,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.eskerra.go.EskerraGoApplication
 import com.eskerra.go.MainActivity
 import com.eskerra.go.app.RepositoryViewModelStores
+import com.eskerra.go.data.workspace.WorkspacePaths
 import com.eskerra.go.feature.todayhub.TodayHubViewModel
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.runBlocking
@@ -32,14 +33,14 @@ abstract class NoteflowPerfTest {
     @After
     fun clear() = runBlocking { app.syncRuntime.workspaceStore.clear() }
 
-    protected fun hubViewModel(activity: MainActivity): TodayHubViewModel =
-        repositoryViewModels(activity)["today-hub:", TodayHubViewModel::class.java]
-
-    /** The app keeps its ViewModels in a store per repository. */
+    /** The ViewModels of the one repository that these tests set up. */
     protected fun repositoryViewModels(activity: MainActivity): ViewModelProvider {
         val stores = ViewModelProvider(activity)[RepositoryViewModelStores::class.java]
-        return ViewModelProvider(stores.ownerOf(SyntheticNoteflowVault.config.relativePath))
+        return ViewModelProvider(stores.ownerOf(WorkspacePaths.DEFAULT_RELATIVE_PATH))
     }
+
+    protected fun hubViewModel(activity: MainActivity): TodayHubViewModel =
+        repositoryViewModels(activity)["today-hub:", TodayHubViewModel::class.java]
 
     protected fun withApp(block: (MainActivity) -> Unit) {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
@@ -56,6 +57,13 @@ abstract class NoteflowPerfTest {
     /** A row or line that shows [text]; Compose puts the text on a child of what is clickable. */
     protected fun clickableWithText(text: String): AccessibilityNodeInfo =
         node("clickable '$text'") { it.isClickable && !it.isEditable && it.says(text) }
+
+    protected fun iconButton(description: String): AccessibilityNodeInfo =
+        node("button '$description'") { it.isClickable && it.isDescribedAs(description) }
+
+    private fun AccessibilityNodeInfo.isDescribedAs(wanted: String): Boolean =
+        contentDescription?.toString() == wanted ||
+            (0 until childCount).any { getChild(it)?.isDescribedAs(wanted) == true }
 
     /** Compose exposes a link inside a text as a bare clickable child. */
     protected fun linkInTheNoteflow(): AccessibilityNodeInfo = node("a link in the noteflow") {

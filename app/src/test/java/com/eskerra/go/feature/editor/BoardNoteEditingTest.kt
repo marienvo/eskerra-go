@@ -8,7 +8,6 @@ import com.eskerra.go.core.model.WorkspaceConfig
 import com.eskerra.go.core.usecase.CreateBoardNote
 import com.eskerra.go.core.usecase.LoadEditableNote
 import com.eskerra.go.core.usecase.LoadGitStatusSummary
-import com.eskerra.go.core.usecase.NoteEditability
 import com.eskerra.go.core.usecase.SaveNote
 import com.eskerra.go.data.board.FileBoardRepository
 import com.eskerra.go.data.git.JGitNoteCommitTimes
@@ -132,13 +131,12 @@ class BoardNoteEditingTest {
     }
 
     private suspend fun opened(): NoteEditorViewModel {
-        val editability = NoteEditability(boards)
         val editor = NoteEditorViewModel(
             config,
             filesDir,
             NoteId("Ideas/Card.md"),
-            LoadEditableNote(registry, FileNoteContentRepository(), editability),
-            SaveNote(writes, registry, editability = editability),
+            LoadEditableNote(registry, FileNoteContentRepository()),
+            SaveNote(writes, registry),
             LoadGitStatusSummary(JGitWorkspaceRepository(), Dispatchers.IO)
         )
         opened += editor

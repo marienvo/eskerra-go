@@ -24,7 +24,7 @@ import org.junit.runner.RunWith
 class WeekEditTest : NoteflowPerfTest() {
     private val root = File(app.filesDir, SyntheticNoteflowVault.config.relativePath)
 
-    /** The seeded week is higher than the screen, and its Edit button is below it. */
+    /** The seeded week is higher than the screen, and the text checked here would be below it. */
     @Before
     fun shortenTheWeek() {
         val hub = File(root, HUB)
@@ -39,7 +39,7 @@ class WeekEditTest : NoteflowPerfTest() {
         val later = week.readText().split(MARK)[2]
         val changes = FrameRecorder(activity).use { recorder ->
             (0 until REPEATS).map { index ->
-                click(clickableWithText("Edit"))
+                click(clickableWithDescription("Edit"))
                 type("Note content", "Plan $index")
                 type("Tasks", "- task $index")
                 val save = clickableWithText("Save")
@@ -64,13 +64,13 @@ class WeekEditTest : NoteflowPerfTest() {
         val week = weekFile(hub)
         assertFalse(week.exists())
 
-        click(clickableWithText("Edit"))
+        click(clickableWithDescription("Edit"))
         type("Later", "- filled")
         click(clickableWithText("Save"))
         assertEquals("$MARK$MARK- filled", week.readText())
         assertEquals("Back at the same week", week, weekFile(hub))
 
-        click(clickableWithText("Edit"))
+        click(clickableWithDescription("Edit"))
         type("Later", "")
         click(clickableWithText("Save"))
         assertFalse(week.exists())
@@ -80,7 +80,7 @@ class WeekEditTest : NoteflowPerfTest() {
     @Test
     fun aLongColumnGrowsAndKeepsItsCursorAboveTheKeyboard() = withApp { activity ->
         shown(activity)
-        click(clickableWithText("Edit"))
+        click(clickableWithDescription("Edit"))
         click(field("Tasks"))
         // The process may still hold the text that another test saved here.
         val text = focusedField().text?.toString().orEmpty()

@@ -15,14 +15,14 @@ import com.eskerra.go.core.repository.NoteWriteRepository
 import java.io.File
 
 /**
- * Validates editability, writes markdown, and updates that note in the registry. It does not read Git status:
+ * Writes markdown and updates that note in the registry. It does not read Git status:
  * that walks the whole working tree, and the caller leaves the editor as soon as this returns.
  */
 class SaveNote(
     private val writeRepository: NoteWriteRepository,
     private val registryCache: NoteRegistryCachePort,
     private val contentCache: NoteContentCachePort? = null,
-    private val editability: NoteEditability = NoteEditability()
+    private val flowOfWeek: FlowOfWeek? = null
 ) {
 
     suspend operator fun invoke(
@@ -37,7 +37,7 @@ class SaveNote(
             return Result.failure(SaveNoteException(SaveNoteError.InvalidNoteId))
         }
 
-        if (editability.weekOf(config, filesDir, noteId) != null) {
+        if (flowOfWeek?.invoke(config, filesDir, noteId) != null) {
             return saveWeek(config, filesDir, notePath, markdown, expectedMarkdown.orEmpty())
         }
 
@@ -59,10 +59,6 @@ class SaveNote(
         }
         val summary = registry.notes.find { it.id == noteId }
             ?: return Result.failure(SaveNoteException(SaveNoteError.NotFound))
-
-        if (!editability.canEdit(config, filesDir, summary)) {
-            return Result.failure(SaveNoteException(SaveNoteError.ReadOnlyNote))
-        }
 
         if (expectedMarkdown == null) {
             writeRepository.write(config, filesDir, notePath, markdown).getOrElse { error ->
@@ -91,8 +87,7 @@ class SaveNote(
                     path = notePath,
                     title = saved.title,
                     markdown = markdown,
-                    isInbox = saved.isInbox,
-                    canEdit = true
+                    isInbox = saved.isInbox
                 )
             )
         )
@@ -123,8 +118,7 @@ class SaveNote(
                     path = notePath,
                     title = saved?.title.orEmpty(),
                     markdown = markdown,
-                    isInbox = false,
-                    canEdit = true
+                    isInbox = false
                 )
             )
         )
@@ -140,6 +134,8 @@ class SaveNote(
                         SaveNoteError.WorkspaceMissing
                     NoteWriteError.InvalidNotePath ->
                         SaveNoteError.InvalidNoteId
+                    NoteWriteError.NotUtf8 ->
+                        SaveNoteError.NotUtf8
                     is NoteWriteError.WriteFailed ->
                         SaveNoteError.WriteFailed(error.error.detail)
                     is NoteWriteError.DeleteFailed ->

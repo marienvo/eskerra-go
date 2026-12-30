@@ -14,7 +14,9 @@ import com.eskerra.go.data.notes.NoteRegistryCache
 import com.eskerra.go.data.workspace.WorkspacePaths
 import java.io.File
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -80,24 +82,54 @@ class SaveNoteTest {
     }
 
     @Test
-    fun rejectsNonInboxNoteFromRegistryMetadata() = runTest {
+    fun savesANoteOutsideTheInboxExactlyAsTyped() = runTest {
         val filesDir = temp.newFolder("files")
-        gitWorkspace(filesDir)
-        val noteId = NoteId("Projects/Plan.md")
-        val useCase = SaveNote(
-            writeRepository = FakeNoteWriteRepository(),
-            registryCache = NoteRegistryCache(
-                FakeNoteRegistryRepository.withInboxNotes(
-                    NoteSummary(noteId, "Plan", "", isInbox = false)
-                )
-            )
+        val plan = File(gitWorkspace(filesDir), "Projects/Plan.md")
+        plan.parentFile!!.mkdirs()
+        plan.writeText("---\r\nkey: value\r\n---\r\n\r\n#  Plan\r\n\r\nBody  \r\n\r\n")
+        val opened = plan.readText()
+        val typed = opened.replace("Body", "Text")
+
+        val saved = saveOnDisk()(config, filesDir, NoteId("Projects/Plan.md"), typed, opened)
+
+        assertFalse(saved.getOrThrow().note.isInbox)
+        assertEquals(typed, plan.readText())
+    }
+
+    @Test
+    fun doesNotReplaceAVersionOfAPlainNoteItHasNotSeen() = runTest {
+        val filesDir = temp.newFolder("files")
+        val plan = File(gitWorkspace(filesDir), "Projects/Plan.md")
+        plan.parentFile!!.mkdirs()
+        plan.writeText("# From Studio")
+
+        val result =
+            saveOnDisk()(config, filesDir, NoteId("Projects/Plan.md"), "# Mine", "# Plan")
+
+        assertEquals(
+            SaveNoteError.ChangedOnDisk,
+            (result.exceptionOrNull() as SaveNoteException).error
         )
+        assertEquals("# From Studio", plan.readText())
+    }
 
-        val result = useCase(config, filesDir, noteId, "# Plan")
+    @Test
+    fun refusesAFileThatIsNotUtf8() = runTest {
+        val filesDir = temp.newFolder("files")
+        val plan = File(gitWorkspace(filesDir), "Projects/Plan.md")
+        plan.parentFile!!.mkdirs()
+        val latin1 = "# Caf\u00e9".toByteArray(Charsets.ISO_8859_1)
+        plan.writeBytes(latin1)
+        val opened = plan.readText()
 
-        assertTrue(result.isFailure)
-        val error = (result.exceptionOrNull() as SaveNoteException).error
-        assertTrue(error is SaveNoteError.ReadOnlyNote)
+        val result =
+            saveOnDisk()(config, filesDir, NoteId("Projects/Plan.md"), "$opened!", opened)
+
+        assertEquals(
+            SaveNoteError.NotUtf8,
+            (result.exceptionOrNull() as SaveNoteException).error
+        )
+        assertArrayEquals(latin1, plan.readBytes())
     }
 
     @Test
@@ -141,6 +173,11 @@ class SaveNoteTest {
         assertEquals(2, registry.refreshCount)
         assertTrue(registry.lastPreviousRegistry != null)
     }
+
+    private fun saveOnDisk() = SaveNote(
+        writeRepository = FileNoteWriteRepository(JGitWorkspaceRepository()),
+        registryCache = NoteRegistryCache(FileNoteRegistryRepository())
+    )
 
     private fun gitWorkspace(filesDir: File): File {
         val dir = File(filesDir, WorkspacePaths.DEFAULT_RELATIVE_PATH)

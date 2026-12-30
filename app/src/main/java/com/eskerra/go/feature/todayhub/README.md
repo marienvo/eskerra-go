@@ -20,7 +20,6 @@ every read goes through `LoadTodayHub` / `LoadTodayHubRow`.
 - `NoteflowHomeScreen.kt` — Home: the hub items under the workspace title.
 - `WeekHeader.kt` — names the shown week, moves between weeks and returns to the current one.
 - `TodayHubScreen.kt` — week header and hub columns, as separate items of Home's `LazyColumn`.
-  The last item holds the Edit button, which opens the week file in `feature/editor`.
   The title above them, which also switches hubs, is `app/ShellWorkspaceTitle.kt`.
 - `TodayHubWeekProgressStrip.kt` — the week header's bar; segment `widthPx` is
   consumed as a layout **weight**, so the merged weekend is twice as wide.

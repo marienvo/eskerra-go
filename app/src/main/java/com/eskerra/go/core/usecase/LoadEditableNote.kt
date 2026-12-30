@@ -15,7 +15,8 @@ import com.eskerra.go.core.todayhub.TodayHubRowColumns
 import java.io.File
 
 /**
- * Loads note content for the editor and derives editability from [NoteEditability].
+ * Loads note content for the editor. Every note in the registry can be edited, and every week of a
+ * noteflow.
  *
  * Uses the cached registry, so opening the editor does not wait for a vault scan. It scans only
  * when nothing is cached yet, or when the cache does not know the note.
@@ -23,7 +24,7 @@ import java.io.File
 class LoadEditableNote(
     private val registryCache: NoteRegistryCachePort,
     private val contentRepository: NoteContentRepository,
-    private val editability: NoteEditability = NoteEditability()
+    private val flowOfWeek: FlowOfWeek? = null
 ) {
 
     suspend operator fun invoke(
@@ -35,7 +36,7 @@ class LoadEditableNote(
             return Result.failure(NoteContentException(NoteContentError.InvalidNoteId))
         }
 
-        editability.weekOf(config, filesDir, noteId)?.let { flow ->
+        flowOfWeek?.invoke(config, filesDir, noteId)?.let { flow ->
             return loadWeek(config, filesDir, noteId, flow)
         }
 
@@ -57,8 +58,7 @@ class LoadEditableNote(
                 path = content.path,
                 title = summary.title,
                 markdown = content.markdown,
-                isInbox = summary.isInbox,
-                canEdit = editability.canEdit(config, filesDir, summary)
+                isInbox = summary.isInbox
             )
         )
     }
@@ -79,16 +79,16 @@ class LoadEditableNote(
                 ""
             }
         )
+        val stem = noteId.value.substringAfterLast('/').removeSuffix(".md")
         val named = listOf<String?>(null) + flow.settings.columns
         val sections = TodayHubRowColumns.sectionCount(markdown, named.size)
         return Result.success(
             EditableNote(
                 id = noteId,
                 path = NotePath(noteId.value),
-                title = flow.title,
+                title = "${flow.title} $stem".trim(),
                 markdown = markdown,
                 isInbox = false,
-                canEdit = true,
                 columnHeaders = List(sections) { named.getOrNull(it) }
             )
         )

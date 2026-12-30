@@ -23,6 +23,7 @@ interface NoteWriteRepository {
     /**
      * Writes only when the file still holds [expected], checked and written as one step.
      * Returns `false`, changing nothing, when it does not.
+     * Fails when the file is not valid UTF-8, as [expected] is then not all that it holds.
      */
     suspend fun writeIfUnchanged(
         config: WorkspaceConfig,

@@ -2,8 +2,11 @@ package com.eskerra.go.feature.editor
 
 import com.eskerra.go.core.model.NoteId
 import com.eskerra.go.core.model.NoteSummary
+import com.eskerra.go.core.model.NoteWriteError
+import com.eskerra.go.core.model.NoteWriteException
 import com.eskerra.go.core.model.WorkspaceConfig
 import com.eskerra.go.core.repository.Draft
+import com.eskerra.go.core.usecase.DeleteNote
 import com.eskerra.go.core.usecase.LoadEditableNote
 import com.eskerra.go.core.usecase.LoadGitStatusSummary
 import com.eskerra.go.core.usecase.SaveNote
@@ -130,6 +133,65 @@ class NoteEditorAutosaveTest {
         viewModel.updateDraft(original)
         assertFalse(content().hasUnsavedText)
     }
+
+    @Test
+    fun deleting_dropsTheDraft_andNoSaveBringsTheNoteBack() = runTest(dispatcher) {
+        val viewModel = opened()
+        viewModel.updateDraft("First\n\nEdited")
+        drafts.stored["editor:Inbox/First.md"] = Draft("# First", "First\n\nEdited")
+
+        viewModel.delete(::deleteNote)
+        viewModel.delete(::deleteNote)
+        viewModel.saveOnLeave()
+        viewModel.save()
+        advanceUntilIdle()
+        viewModel.saveOnLeave()
+        viewModel.updateDraft("Late")
+        advanceUntilIdle()
+
+        assertEquals(listOf(noteId.value), writes.deletedPaths.map { it.value })
+        assertEquals(0, writes.writeCount)
+        assertTrue(drafts.stored.isEmpty())
+        viewModel.deletedEvents.first()
+    }
+
+    @Test
+    fun aFailedDelete_keepsTheTextAndLetsTheUserGoOn() = runTest(dispatcher) {
+        val viewModel = opened()
+        viewModel.updateDraft("First\n\nEdited")
+        writes.setDeleteResult(
+            Result.failure(NoteWriteException(NoteWriteError.DeleteFailed("disk")))
+        )
+
+        viewModel.delete(::deleteNote)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value as NoteEditorUiState.Content
+        assertEquals("First\n\nEdited", state.draftMarkdown)
+        assertEquals(NoteEditorViewModel.DELETE_ERROR_MESSAGE, state.errorMessage)
+        assertFalse(state.isBusy)
+        viewModel.save()
+        advanceUntilIdle()
+        assertEquals(1, writes.writeCount)
+    }
+
+    @Test
+    fun aSaveInFlight_isNotOvertakenByADelete() = runTest(dispatcher) {
+        val viewModel = opened()
+        viewModel.updateDraft("First\n\nEdited")
+
+        viewModel.saveOnLeave()
+        viewModel.delete(::deleteNote)
+        advanceUntilIdle()
+
+        assertEquals(1, writes.writeCount)
+        assertEquals(0, writes.deleteCount)
+    }
+
+    private suspend fun deleteNote() = DeleteNote(
+        writes,
+        NoteRegistryCache(FakeNoteRegistryRepository())
+    )(WorkspaceConfig("Test", "workspaces/main", null, "main", 1L), temp.root, noteId)
 
     private fun TestScope.opened(): NoteEditorViewModel {
         val registry = FakeNoteRegistryRepository.withInboxNotes(

@@ -40,7 +40,7 @@ A change that cannot answer "which G is this?" in one type is mis-scoped.
     `GitIndexLockRecovery`, `GitLocalBranchAlignment`, `SyncPathClassifier`, `GitSyncMutex`, …)
   - Markdown / vault write paths: `data/notes/FileNoteWriteRepository.kt`,
     `core/repository/DatedNoteReadStatusRepository.kt`, `core/usecase/SaveNote.kt`,
-    `SetDatedNoteReadStatus.kt`, `CreateInboxNote.kt`, `DeleteInboxNotes.kt`
+    `SetDatedNoteReadStatus.kt`, `CreateInboxNote.kt`, `DeleteInboxNotes.kt`, `DeleteNote.kt`
   - FTS reconcile: `data/search/VaultSearchIndexer.kt`,
     `data/search/VaultSearchWorkspaceWalker.kt`, `data/search/SqliteVaultSearchRepository.kt`
   - Guardrail ratchets: `scripts/module-budget-baseline.json`, `app/archunit_store/**`

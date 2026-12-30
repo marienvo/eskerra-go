@@ -24,7 +24,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.eskerra.go.core.model.NoteId
 import com.eskerra.go.ui.DelayedProgressIndicator
 import com.eskerra.go.ui.markdown.VaultLinkActions
 import com.eskerra.go.ui.markdown.VaultMarkdownRenderer
@@ -37,8 +36,7 @@ data class TodayHubActions(
     val onPreviousWeek: () -> Unit,
     val onNextWeek: () -> Unit,
     val onShowCurrentWeek: () -> Unit,
-    val onRetry: () -> Unit,
-    val onEditWeek: (NoteId) -> Unit = {}
+    val onRetry: () -> Unit
 )
 
 /** Draws the hub's texts: the columns of the week note. */
@@ -136,21 +134,7 @@ private fun LazyListScope.hubContentItems(
         val name = columnTextName(state.selectedWeekStem, index)
         markdownItems(name, body, renderers.columns, highlight)
     }
-    item(key = "hub-bottom") {
-        val week = state.row?.takeUnless { state.rowLoading }
-        if (week == null) {
-            Spacer(Modifier.height(8.dp))
-        } else {
-            DisableSelection {
-                Button(
-                    onClick = { actions.onEditWeek(week.rowNoteId) },
-                    modifier = Modifier.padding(horizontal = HomeMargin).padding(top = 16.dp)
-                ) {
-                    Text("Edit")
-                }
-            }
-        }
-    }
+    item(key = "hub-bottom") { Spacer(Modifier.height(8.dp)) }
 }
 
 private fun LazyListScope.markdownItems(

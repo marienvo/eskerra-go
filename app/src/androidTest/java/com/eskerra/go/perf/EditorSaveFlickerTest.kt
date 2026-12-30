@@ -27,7 +27,7 @@ class EditorSaveFlickerTest : NoteflowPerfTest() {
         click(clickableWithText("$HUB inbox 0"))
         val changes = FrameRecorder(activity).use { recorder ->
             (0 until REPEATS).map { index ->
-                click(clickableWithText("Edit"))
+                click(iconButton("Edit"))
                 val field = node("the text field") { it.isEditable }
                 click(field)
                 type(field, "# $HUB inbox 0\n\nBody $index\n" + "\nA line of text.".repeat(8))

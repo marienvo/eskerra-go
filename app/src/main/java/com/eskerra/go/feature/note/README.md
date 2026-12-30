@@ -2,14 +2,14 @@
 
 ## Purpose
 
-Reading a single Markdown note: render the resolved document, expose whether
-it may be edited, and warm linked notes in the background. Read-only by
+Reading a single Markdown note: render the resolved document, offer Edit, and
+warm linked notes in the background. Read-only by
 design — every write path belongs to `feature/editor`.
 
 ## Key files
 
-- `NoteScreen.kt` — composable screen; renders the document and the edit
-  affordance when `canEdit` is true.
+- `NoteScreen.kt` — composable screen; renders the document and puts Edit
+  in the shell's top right corner (`ShellTopAction`).
 - `NoteReaderUiState.kt` — sealed UI state (`Loading`, `Content`,
   `InvalidNoteId`, `NotFound`, `Error`).
 - `NoteReaderViewModel.kt` — owns the reader `StateFlow`; calls
@@ -35,10 +35,6 @@ there before changing `schedulePrefetch`.
 
 ## What not to touch
 
-- **`canEdit = document.canEdit`** — the reader only reports the
-  read-only rule; it does not define it (`NoteEditability` does). The rule is a product contract
-  (`specs/architecture/app-contract.md`) and changing it is parity work
-  (P1a), not a slice edit.
 - `PrefetchLinkedNotes` and wiki-link resolution — shared `core`/`data`
   infrastructure; the reader may schedule prefetch, never re-implement
   resolution or caching.

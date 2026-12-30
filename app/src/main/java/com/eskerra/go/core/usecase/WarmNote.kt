@@ -32,8 +32,7 @@ class WarmNote(
         parseMs: Long,
         loaded: Boolean
     ) -> Unit =
-        { _, _, _, _ -> },
-    private val editability: NoteEditability? = null
+        { _, _, _, _ -> }
 ) {
     suspend operator fun invoke(config: WorkspaceConfig, filesDir: File, noteId: NoteId) {
         val contentStartMs = System.currentTimeMillis()
@@ -43,8 +42,6 @@ class WarmNote(
             onWarmed(noteId, contentMs, 0L, false)
             return
         }
-        // So that the reader has its Edit button in the first picture too.
-        editability?.boardOf(config, filesDir, noteId)
         val parseStartMs = System.currentTimeMillis()
         parsedMarkdownCache.warm(VaultMarkdownPreprocess.stripTitleHeading(content.markdown))
         val parseMs = System.currentTimeMillis() - parseStartMs

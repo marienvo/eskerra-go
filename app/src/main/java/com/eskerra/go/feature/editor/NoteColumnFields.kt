@@ -21,7 +21,6 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.eskerra.go.core.todayhub.TodayHubRowColumns
 
@@ -43,18 +42,14 @@ internal fun NoteEditorUiState.Content.columns(): List<NoteColumn> {
 internal fun NoteColumnFields(
     columns: List<NoteColumn>,
     onTextChange: (Int, String) -> Unit,
-    readOnly: Boolean,
     modifier: Modifier = Modifier,
-    locked: Boolean = false,
-    bottomPadding: Dp = 0.dp
+    locked: Boolean = false
 ) {
     BoxWithConstraints(modifier) {
         val viewportHeight = constraints.maxHeight
         FillingColumn(
             minHeight = viewportHeight,
-            modifier = Modifier
-                .verticalScroll(rememberScrollState())
-                .padding(bottom = bottomPadding)
+            modifier = Modifier.verticalScroll(rememberScrollState())
         ) {
             columns.forEachIndexed { index, column ->
                 key(index) {
@@ -67,7 +62,6 @@ internal fun NoteColumnFields(
                     NoteTextField(
                         text = column.text,
                         onTextChange = { onTextChange(index, it) },
-                        readOnly = readOnly,
                         locked = locked,
                         viewportHeight = viewportHeight,
                         description = column.header ?: "Note content",

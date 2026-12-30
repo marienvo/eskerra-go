@@ -11,7 +11,6 @@ sealed interface NoteReaderUiState {
         val title: String,
         val noteId: NoteId,
         val path: String,
-        val canEdit: Boolean,
         val document: NoteReaderDocument,
         /** [document]'s markdown with the leading `# ` title heading removed (already shown as [title]). */
         val bodyMarkdown: String,

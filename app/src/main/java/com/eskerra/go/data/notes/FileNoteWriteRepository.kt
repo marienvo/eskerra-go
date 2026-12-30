@@ -156,14 +156,19 @@ class FileNoteWriteRepository(
         syncMutex.mutex.withLock {
             runCatching {
                 val file = File(workspaceDir, notePath.value)
-                if (!file.isFile || file.readText(Charsets.UTF_8) != expected) {
+                val current = if (file.isFile) file.readBytes() else null
+                if (current == null || current.toString(Charsets.UTF_8) != expected) {
                     false
                 } else {
+                    if (!current.contentEquals(expected.toByteArray(Charsets.UTF_8))) {
+                        throw NoteWriteException(NoteWriteError.NotUtf8)
+                    }
                     gitRepository.writeFile(workspaceDir, notePath.value, markdown).getOrThrow()
                     true
                 }
             }.recoverCatching { error ->
-                throw NoteWriteException(NoteWriteError.WriteFailed(error.message))
+                throw error as? NoteWriteException
+                    ?: NoteWriteException(NoteWriteError.WriteFailed(error.message))
             }
         }
     }
@@ -193,8 +198,11 @@ class FileNoteWriteRepository(
                 check(isRegularFile(File(file.parentFile, ".flow"))) { "Noteflow not found" }
                 val exists = Files.exists(file.toPath(), LinkOption.NOFOLLOW_LINKS)
                 check(!exists || isRegularFile(file)) { "Week is not a file" }
-                val current = if (exists) file.readText(Charsets.UTF_8) else ""
-                if (current != expected) return@runCatching false
+                val current = if (exists) file.readBytes() else ByteArray(0)
+                if (current.toString(Charsets.UTF_8) != expected) return@runCatching false
+                if (!current.contentEquals(expected.toByteArray(Charsets.UTF_8))) {
+                    throw NoteWriteException(NoteWriteError.NotUtf8)
+                }
                 if (markdown.isNotEmpty()) {
                     gitRepository.writeFile(workspaceDir, notePath.value, markdown).getOrThrow()
                 } else if (exists) {

@@ -48,7 +48,6 @@ class CreateInboxNoteTest {
         val note = result.getOrThrow().note
         assertTrue(note.path.value.startsWith("Inbox/"))
         assertTrue(note.isInbox)
-        assertTrue(note.canEdit)
         assertTrue(File(workspaceDir, note.path.value).exists())
     }
 
@@ -69,7 +68,6 @@ class CreateInboxNoteTest {
         val note = result.getOrThrow().note
         assertTrue(note.path.value.startsWith("Daily/Inbox/"))
         assertTrue(note.isInbox)
-        assertTrue(note.canEdit)
         assertTrue(File(workspaceDir, note.path.value).exists())
     }
 

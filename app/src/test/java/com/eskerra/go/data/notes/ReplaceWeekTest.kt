@@ -61,6 +61,15 @@ class ReplaceWeekTest {
     }
 
     @Test
+    fun refusesAFileThatIsNotUtf8() = runBlocking {
+        val bytes = byteArrayOf('a'.code.toByte(), 0xE9.toByte())
+        week.writeBytes(bytes)
+
+        assertTrue(replace(bytes.toString(Charsets.UTF_8), "Mine").isFailure)
+        assertTrue(bytes.contentEquals(week.readBytes()))
+    }
+
+    @Test
     fun aNoteflowThatIsGoneDoesNotComeBack() = runBlocking {
         week.parentFile!!.deleteRecursively()
 

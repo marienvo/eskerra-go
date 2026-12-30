@@ -26,14 +26,14 @@ import androidx.compose.ui.text.input.TextFieldValue
  * itself does not do that.
  *
  * [text] stays the single source of the draft; only the cursor and selection live here. While
- * [locked] it takes no input, but unlike [readOnly] that leaves the keyboard, and so the layout, alone.
+ * [locked] it takes no input, which unlike a read-only field leaves the keyboard,
+ * and so the layout, alone.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun NoteTextField(
     text: String,
     onTextChange: (String) -> Unit,
-    readOnly: Boolean,
     locked: Boolean,
     viewportHeight: Int,
     description: String,
@@ -76,7 +76,6 @@ internal fun NoteTextField(
             .bringIntoViewRequester(cursor)
             .onFocusChanged { focused = it.isFocused }
             .semantics { contentDescription = description },
-        readOnly = readOnly,
         textStyle = MaterialTheme.typography.bodyLarge.copy(
             color = MaterialTheme.colorScheme.onSurface
         ),

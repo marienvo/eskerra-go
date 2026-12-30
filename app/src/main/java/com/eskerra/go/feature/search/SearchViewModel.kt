@@ -3,6 +3,7 @@ package com.eskerra.go.feature.search
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.eskerra.go.core.model.NoteId
 import com.eskerra.go.core.model.WorkspaceConfig
 import com.eskerra.go.core.search.VaultSearchException
 import com.eskerra.go.core.usecase.MaintainVaultSearchIndex
@@ -15,6 +16,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class SearchViewModel(
@@ -43,6 +45,25 @@ class SearchViewModel(
     fun onQueryChange(value: String) {
         _query.value = value
         scheduleSearch()
+    }
+
+    /** The results stay up while a note is open, so a deleted one is taken out here. */
+    fun onNoteDeleted(noteId: NoteId) {
+        lastResults = lastResults.filterNot { it.relativePath == noteId.value }
+        _uiState.update { state ->
+            when {
+                state !is SearchUiState.Results -> state
+                lastResults.isEmpty() -> SearchUiState.NoMatches(
+                    query = state.query,
+                    indexReady = state.indexReady,
+                    bodiesIndexReady = state.bodiesIndexReady
+                )
+                else -> state.copy(
+                    notes = lastResults,
+                    resultCountLabel = resultCountLabel(lastResults.size)
+                )
+            }
+        }
     }
 
     fun warmIndex() {
@@ -129,11 +150,13 @@ class SearchViewModel(
                     notes = outcome.notes,
                     indexReady = outcome.status.indexReady,
                     bodiesIndexReady = outcome.status.bodiesIndexReady,
-                    resultCountLabel = "${outcome.notes.size} notes found"
+                    resultCountLabel = resultCountLabel(outcome.notes.size)
                 )
             }
         }
     }
+
+    private fun resultCountLabel(count: Int) = "$count notes found"
 
     private fun searchErrorState(error: Throwable): SearchUiState.Error {
         val mapped = error as? VaultSearchException
