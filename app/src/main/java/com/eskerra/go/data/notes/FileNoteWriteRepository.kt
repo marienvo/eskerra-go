@@ -173,6 +173,52 @@ class FileNoteWriteRepository(
         }
     }
 
+    override suspend fun replaceWeek(
+        config: WorkspaceConfig,
+        filesDir: File,
+        notePath: NotePath,
+        expected: String,
+        markdown: String
+    ): Result<Boolean> = withContext(Dispatchers.IO) {
+        val workspaceDir = resolveWorkspace(config, filesDir).getOrElse {
+            return@withContext Result.failure(it)
+        }
+        syncMutex.mutex.withLock {
+            runCatching {
+                val root = workspaceDir.canonicalFile
+                val file = File(root, notePath.value)
+                if (!FileNoteContentRepository.isStrictlyInsideWorkspace(
+                        root,
+                        file.canonicalFile
+                    )
+                ) {
+                    throw NoteWriteException(NoteWriteError.InvalidNotePath)
+                }
+                // A sync may have removed the noteflow: writing would bring its folder back.
+                check(isRegularFile(File(file.parentFile, ".flow"))) { "Noteflow not found" }
+                val exists = Files.exists(file.toPath(), LinkOption.NOFOLLOW_LINKS)
+                check(!exists || isRegularFile(file)) { "Week is not a file" }
+                val current = if (exists) file.readBytes() else ByteArray(0)
+                if (current.toString(Charsets.UTF_8) != expected) return@runCatching false
+                if (!current.contentEquals(expected.toByteArray(Charsets.UTF_8))) {
+                    throw NoteWriteException(NoteWriteError.NotUtf8)
+                }
+                if (markdown.isNotEmpty()) {
+                    gitRepository.writeFile(workspaceDir, notePath.value, markdown).getOrThrow()
+                } else if (exists) {
+                    gitRepository.deleteFile(workspaceDir, notePath.value).getOrThrow()
+                }
+                true
+            }.recoverCatching { error ->
+                throw error as? NoteWriteException
+                    ?: NoteWriteException(NoteWriteError.WriteFailed(error.message))
+            }
+        }
+    }
+
+    private fun isRegularFile(file: File) =
+        Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS)
+
     override suspend fun exists(
         config: WorkspaceConfig,
         filesDir: File,

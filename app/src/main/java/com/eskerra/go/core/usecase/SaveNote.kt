@@ -21,7 +21,8 @@ import java.io.File
 class SaveNote(
     private val writeRepository: NoteWriteRepository,
     private val registryCache: NoteRegistryCachePort,
-    private val contentCache: NoteContentCachePort? = null
+    private val contentCache: NoteContentCachePort? = null,
+    private val flowOfWeek: FlowOfWeek? = null
 ) {
 
     suspend operator fun invoke(
@@ -34,6 +35,10 @@ class SaveNote(
     ): Result<SaveNoteResult> {
         val notePath = NotePath.fromRelativePath(noteId.value).getOrElse {
             return Result.failure(SaveNoteException(SaveNoteError.InvalidNoteId))
+        }
+
+        if (flowOfWeek?.invoke(config, filesDir, noteId) != null) {
+            return saveWeek(config, filesDir, notePath, markdown, expectedMarkdown.orEmpty())
         }
 
         val registry = when (val cached = registryCache.current(config, filesDir)) {
@@ -83,6 +88,37 @@ class SaveNote(
                     title = saved.title,
                     markdown = markdown,
                     isInbox = saved.isInbox
+                )
+            )
+        )
+    }
+
+    /**
+     * A week is only ever written over the version that was opened, since Studio edits it too. One
+     * without a file counts as empty, and saving it empty removes the file.
+     */
+    private suspend fun saveWeek(
+        config: WorkspaceConfig,
+        filesDir: File,
+        notePath: NotePath,
+        markdown: String,
+        expected: String
+    ): Result<SaveNoteResult> {
+        val noteId = NoteId(notePath.value)
+        val written = writeRepository.replaceWeek(config, filesDir, notePath, expected, markdown)
+            .getOrElse { error -> return Result.failure(mapWriteFailure(error)) }
+        contentCache?.evict(noteId)
+        if (!written) return Result.failure(SaveNoteException(SaveNoteError.ChangedOnDisk))
+        val saved = registryCache.patch(config, filesDir, setOf(noteId)).getOrNull()
+            ?.notes?.find { it.id == noteId }
+        return Result.success(
+            SaveNoteResult(
+                note = EditableNote(
+                    id = noteId,
+                    path = notePath,
+                    title = saved?.title.orEmpty(),
+                    markdown = markdown,
+                    isInbox = false
                 )
             )
         )

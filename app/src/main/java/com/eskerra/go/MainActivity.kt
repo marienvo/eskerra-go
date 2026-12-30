@@ -34,6 +34,7 @@ import com.eskerra.go.core.usecase.DeleteInboxNotes
 import com.eskerra.go.core.usecase.DeleteNote
 import com.eskerra.go.core.usecase.EnsureDeviceInstanceId
 import com.eskerra.go.core.usecase.FetchSharedPageTitle
+import com.eskerra.go.core.usecase.FlowOfWeek
 import com.eskerra.go.core.usecase.LoadEditableNote
 import com.eskerra.go.core.usecase.LoadGitStatusSummary
 import com.eskerra.go.core.usecase.LoadInboxSummaries
@@ -126,6 +127,8 @@ class MainActivity : ComponentActivity() {
             snapshotStore = FileInboxSnapshotStore(),
             registryUpdates = noteRegistryCache.registry
         )
+        val noteflowRepository = FileNoteflowRepository()
+        val flowOfWeek = FlowOfWeek(noteflowRepository)
         val boardRepository = FileBoardRepository(JGitNoteCommitTimes())
         val loadNoteForReading = LoadNoteForReading(
             registryCache = noteRegistryCache,
@@ -161,8 +164,8 @@ class MainActivity : ComponentActivity() {
             registryCache = noteRegistryCache
         )
         val noteEditing = NoteEditing(
-            load = LoadEditableNote(noteRegistryCache, noteContentCache),
-            save = SaveNote(noteWriteRepository, noteRegistryCache, noteContentCache),
+            load = LoadEditableNote(noteRegistryCache, noteContentCache, flowOfWeek),
+            save = SaveNote(noteWriteRepository, noteRegistryCache, noteContentCache, flowOfWeek),
             delete = DeleteNote(noteWriteRepository, noteRegistryCache, noteContentCache)
         )
         val setDatedNoteReadStatus = SetDatedNoteReadStatus(
@@ -174,7 +177,7 @@ class MainActivity : ComponentActivity() {
         val loadTodayHub = LoadTodayHub(
             registryCache = noteRegistryCache,
             contentRepository = noteContentCache,
-            noteflowRepository = FileNoteflowRepository(),
+            noteflowRepository = noteflowRepository,
             parsedMarkdownCache = parsedMarkdownCache
         )
         val loadTodayHubRow = LoadTodayHubRow(noteContentCache, parsedMarkdownCache)

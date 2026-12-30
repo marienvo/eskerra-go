@@ -58,7 +58,7 @@ content scrolls. More is not about a workspace, but a title that comes and goes 
 - In the editor each of these is a way out, so with unsaved text it asks what
   [Back](#leaving-the-editor) asks.
 - Opposite Back, in the same round style, a note has Edit and the
-  editor has Delete.
+  editor has Delete. Home of a noteflow has Edit there too, for the shown week.
 - Title, Back, Edit, Delete and edge fades belong to the screen and are drawn with it (`ShellScreen`), so opening
   or leaving a screen is one change of picture. Only the tab bar and the compose pill stay put.
 - Content fades into the page behind the title, in one long curve without a solid bar or an edge.
@@ -71,8 +71,9 @@ content scrolls. More is not about a workspace, but a title that comes and goes 
 ### Editing
 
 Every note that opens in the reader can be edited: inbox, Board and dated notes, `Today.md` and any
-other. A week file does not: it opens as that week on Home, which has no editor. Of an inbox note
-the editor hides the `# ` of the title; every other note it shows whole, frontmatter included, and
+other. A week is edited from Home, all columns on one page, and has no Delete; see
+[noteflow-parity.md](noteflow-parity.md). Of an inbox note
+the editor hides the `# ` of the title; every other file it shows whole, frontmatter included, and
 changes nothing that was not typed. If such a note changed elsewhere meanwhile, the first save only says
 so; a second one replaces that version. A file that is not valid UTF-8 is never saved over.
 

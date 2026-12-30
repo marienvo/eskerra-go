@@ -10,17 +10,21 @@ import com.eskerra.go.core.model.NotePath
 import com.eskerra.go.core.model.WorkspaceConfig
 import com.eskerra.go.core.repository.NoteContentRepository
 import com.eskerra.go.core.repository.NoteRegistryCachePort
+import com.eskerra.go.core.todayhub.NoteflowConfig
+import com.eskerra.go.core.todayhub.TodayHubRowColumns
 import java.io.File
 
 /**
- * Loads note content for the editor. Every note in the registry can be edited.
+ * Loads note content for the editor. Every note in the registry can be edited, and every week of a
+ * noteflow.
  *
  * Uses the cached registry, so opening the editor does not wait for a vault scan. It scans only
  * when nothing is cached yet, or when the cache does not know the note.
  */
 class LoadEditableNote(
     private val registryCache: NoteRegistryCachePort,
-    private val contentRepository: NoteContentRepository
+    private val contentRepository: NoteContentRepository,
+    private val flowOfWeek: FlowOfWeek? = null
 ) {
 
     suspend operator fun invoke(
@@ -30,6 +34,10 @@ class LoadEditableNote(
     ): Result<EditableNote> {
         if (NotePath.fromRelativePath(noteId.value).isFailure) {
             return Result.failure(NoteContentException(NoteContentError.InvalidNoteId))
+        }
+
+        flowOfWeek?.invoke(config, filesDir, noteId)?.let { flow ->
+            return loadWeek(config, filesDir, noteId, flow)
         }
 
         val cached = registryCache.current(config, filesDir)?.notes?.find { it.id == noteId }
@@ -51,6 +59,37 @@ class LoadEditableNote(
                 title = summary.title,
                 markdown = content.markdown,
                 isInbox = summary.isInbox
+            )
+        )
+    }
+
+    /** A week may have no file yet, and the registry then does not know it: it starts empty. */
+    private suspend fun loadWeek(
+        config: WorkspaceConfig,
+        filesDir: File,
+        noteId: NoteId,
+        flow: NoteflowConfig
+    ): Result<EditableNote> {
+        val markdown = contentRepository.load(config, filesDir, noteId).fold(
+            onSuccess = { it.markdown },
+            onFailure = { error ->
+                if ((error as? NoteContentException)?.error != NoteContentError.NotFound) {
+                    return Result.failure(error)
+                }
+                ""
+            }
+        )
+        val stem = noteId.value.substringAfterLast('/').removeSuffix(".md")
+        val named = listOf<String?>(null) + flow.settings.columns
+        val sections = TodayHubRowColumns.sectionCount(markdown, named.size)
+        return Result.success(
+            EditableNote(
+                id = noteId,
+                path = NotePath(noteId.value),
+                title = "${flow.title} $stem".trim(),
+                markdown = markdown,
+                isInbox = false,
+                columnHeaders = List(sections) { named.getOrNull(it) }
             )
         )
     }

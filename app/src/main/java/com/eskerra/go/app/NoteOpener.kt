@@ -134,9 +134,11 @@ internal fun rememberNoteOpener(
     val focusManager = LocalFocusManager.current
     val returnRoute = rememberSaveable { mutableStateOf<String?>(null) }
     DisposableEffect(navController) {
-        // Leaving Home any other way ends the way back.
+        // Leaving Home any other way than to edit its week ends the way back.
         val listener = NavController.OnDestinationChangedListener { _, destination, _ ->
-            if (destination.route != AppRoute.HOME) returnRoute.value = null
+            val staysAtWeek = destination.route == AppRoute.HOME ||
+                destination.route == AppRoute.EDITOR_PATTERN
+            if (!staysAtWeek) returnRoute.value = null
         }
         navController.addOnDestinationChangedListener(listener)
         onDispose { navController.removeOnDestinationChangedListener(listener) }

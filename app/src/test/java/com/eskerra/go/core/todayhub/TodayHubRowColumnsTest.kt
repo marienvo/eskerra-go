@@ -81,4 +81,39 @@ class TodayHubRowColumnsTest {
     fun normalizesCrlf() {
         assertEquals(listOf("a\n\nb"), TodayHubRowColumns.split("a\r\n\r\nb", 1))
     }
+
+    /** The cases of `normalizeNoteflowRowForDisk` in Studio. */
+    @Test
+    fun normalizesForDiskAsStudioDoes() {
+        val canonical = TodayHubRowColumns.merge(listOf("hello", "world"))
+        fun normalized(text: String, count: Int) = TodayHubRowColumns.normalizeForDisk(text, count)
+
+        assertEquals("a", normalized(" \n\t\na\n  ", 1))
+        assertEquals("a\n\nb", normalized("a\n\nb", 1))
+        assertEquals(canonical, normalized(canonical, 2))
+        assertEquals(canonical, normalized("hello\n\n\n::today-section::\n\nworld", 2))
+        assertEquals("a\n\nb", normalized("a\r\n\r\nb", 1))
+        assertEquals("", normalized(TodayHubRowColumns.merge(listOf(" ", "\n")), 2))
+    }
+
+    @Test
+    fun replacingASectionLeavesTheOthersExactly() {
+        val sections = listOf("\nleft  \n\n", "", "\n\n  right\n")
+        val merged = TodayHubRowColumns.merge(sections)
+        assertEquals(sections, TodayHubRowColumns.split(merged, 3))
+
+        val replaced = TodayHubRowColumns.replaceSection(merged, 3, 1, "\nmid\n")
+
+        assertEquals(
+            listOf(sections[0], "\nmid\n", sections[2]),
+            TodayHubRowColumns.split(replaced, 3)
+        )
+    }
+
+    @Test
+    fun everyExtraSectionCounts() {
+        assertEquals(2, TodayHubRowColumns.sectionCount("a", 2))
+        val text = TodayHubRowColumns.merge(listOf("a", "b", "c"))
+        assertEquals(3, TodayHubRowColumns.sectionCount(text, 2))
+    }
 }

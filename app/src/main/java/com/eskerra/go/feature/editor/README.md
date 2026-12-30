@@ -15,7 +15,9 @@ itself — that lives in `core/usecase` + `data/notes`.
   unsaved text ask to save, discard or stay.
 - `DeleteNoteDialog.kt` — asks before the note is deleted.
 - `EditorExit.kt` — where a workspace switch leads once that is answered.
-- `NoteTextField.kt` — the borderless, screen-filling text field. It holds only
+- `NoteColumnFields.kt` — the scrolling page: one field for a note, one per section for a
+  week of a noteflow. The draft stays one string, split and merged at this edge.
+- `NoteTextField.kt` — a borderless field as high as its text. It holds only
   the cursor and selection, and keeps the cursor above the keyboard. A save locks
   it instead of making it read-only, because that would close the keyboard.
 - `NoteEditorUiState.kt` — sealed UI state (`Loading`, `Content`,
@@ -46,10 +48,11 @@ fake use cases — no real filesystem or git.
 
 ## What not to touch
 
-- **`persistedMarkdownToDraft` / `draftMarkdownToPersisted`** — the inbox-only
+- **`persistedMarkdownToDraft` / `EditableNote.persisted`** — for an inbox note the
   round trip through `InboxNoteDraft`. These two must stay exact inverses: any
   asymmetry silently rewrites user Markdown on save. Changing them is a
-  markdown-integrity change (G3), never a drive-by edit.
+  markdown-integrity change (G3), never a drive-by edit. A week is stored in Studio's
+  canonical form instead (`TodayHubRowColumns.normalizeForDisk`).
 - **`expected` in `save()`** — outside the inbox a save must not replace a version
   the editor has not seen (`specs/architecture/app-contract.md` § Editing).
 - `SaveNote` / `LoadEditableNote` and their `data/notes` implementations —

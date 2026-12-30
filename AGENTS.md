@@ -24,7 +24,7 @@ Architecture style (hybrid layering + feature slices) and placement rules for ne
 - ViewModels depend on repositories or use cases, not Android Context.
 - Git operations live only in `data/git`.
 - Markdown parsing and wiki-link resolution live outside UI.
-- Every note in the registry can be edited and deleted. Outside the inbox the editor shows the raw file and a save only replaces the version it opened, unless the user saves again after a warning (`SaveNote`).
+- Every note in the registry can be edited and deleted; a week of a noteflow can only be edited. Outside the inbox the editor shows the raw file and a save only replaces the version it opened, unless the user saves again after a warning (`SaveNote`).
 - **Git sync channels** (see [`specs/architecture/sync-hardening-and-recovery.md`](specs/architecture/sync-hardening-and-recovery.md)):
   - Vault sync (`ManualSyncNow`): commits all safe local changes, auto-merges on divergence with conflict sidecars, recovers interrupted Git ops before proceeding. Triggered by the sync button **and by every note write** (create/save/delete), **on boot**, and **on every foreground return**, through `VaultSyncCoordinator`: writes are bundled (30 s quiet, at most 2 minutes), leaving the app and the network coming back push at once, and failures show only as the shell dot.
   - All git mutations share one mutex, held only for local work; a second lock serializes sync runs. Every integration first commits the working tree in the same locked section.

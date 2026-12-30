@@ -65,6 +65,23 @@ class FileNoteflowRepository : NoteflowRepository {
         }
     }
 
+    /** Reads that one marker; it does not walk the vault. */
+    override suspend fun at(
+        config: WorkspaceConfig,
+        filesDir: File,
+        directory: String
+    ): NoteflowConfig? = withContext(Dispatchers.IO) {
+        runCatching {
+            val segments = directory.split('/').filter { it.isNotEmpty() }
+            if (segments.any(VaultVisibility::isExcludedDirectorySegment)) return@runCatching null
+            val root = WorkspacePaths.resolve(filesDir, config.relativePath).getOrThrow()
+            val id = NoteId((segments + ".flow").joinToString("/"))
+            root.resolve(id.value)
+                .takeIf { Files.isRegularFile(it.toPath(), LinkOption.NOFOLLOW_LINKS) }
+                ?.let { parse(id, it.readText()) }
+        }.getOrNull()
+    }
+
     internal fun parse(id: NoteId, raw: String): NoteflowConfig {
         val obj = Json.parseToJsonElement(raw).jsonObject
         val version = obj["version"] as? JsonPrimitive

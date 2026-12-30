@@ -303,6 +303,13 @@ class TodayHubViewModel(
         }
     }
 
+    /** Shows the selected week as it is on disk now, and waits for that. */
+    suspend fun reloadWeek() {
+        val current = loaded ?: return
+        loadRow(current.data, current.selectedStem)
+        rowJob?.join()
+    }
+
     /** The row on screen, if it is that of [hubId] and [stem]. */
     private fun shownRow(hubId: NoteId, stem: String): PreparedRow? =
         (_uiState.value as? TodayHubUiState.Content)

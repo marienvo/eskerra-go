@@ -7,6 +7,7 @@ import com.eskerra.go.core.model.EditableNote
 import com.eskerra.go.core.model.NoteId
 import com.eskerra.go.core.model.WorkspaceConfig
 import com.eskerra.go.core.repository.DraftStore
+import com.eskerra.go.core.todayhub.TodayHubRowColumns
 import com.eskerra.go.core.usecase.LoadEditableNote
 import com.eskerra.go.core.usecase.LoadGitStatusSummary
 import com.eskerra.go.core.usecase.SaveNote
@@ -75,6 +76,22 @@ class NoteEditorViewModel(
         load()
     }
 
+    val editsWeek: Boolean
+        get() = (_uiState.value as? NoteEditorUiState.Content)?.note?.isWeek == true
+
+    /** Replaces one section of a week, or the whole text of any other note. */
+    fun updateSection(index: Int, text: String) {
+        val current = _uiState.value as? NoteEditorUiState.Content ?: return
+        val sections = current.note.columnHeaders.size
+        updateDraft(
+            if (sections == 0) {
+                text
+            } else {
+                TodayHubRowColumns.replaceSection(current.draftMarkdown, sections, index, text)
+            }
+        )
+    }
+
     fun updateDraft(draft: String) {
         val current = _uiState.value
         if (current !is NoteEditorUiState.Content || current.isBusy) {
@@ -82,8 +99,7 @@ class NoteEditorViewModel(
         }
         _uiState.value = current.copy(
             draftMarkdown = draft,
-            isDirty = draftMarkdownToPersisted(draft, current.note.isInbox) !=
-                current.note.markdown,
+            isDirty = current.note.persisted(draft) != current.note.markdown,
             saveMessage = null,
             errorMessage = null
         )
@@ -98,7 +114,7 @@ class NoteEditorViewModel(
 
         viewModelScope.launch {
             _uiState.value = current.copy(isSaving = true)
-            val markdown = draftMarkdownToPersisted(current.draftMarkdown, current.note.isInbox)
+            val markdown = current.note.persisted(current.draftMarkdown)
             // Studio may well be editing a note outside the inbox too, so there a save looks first.
             val expected = current.note.markdown.takeUnless { current.note.isInbox }
             saveNote(config, filesDir, noteId, markdown, expected).fold(
@@ -113,7 +129,7 @@ class NoteEditorViewModel(
                     val newer = if (error.isChangedOnDisk) newerVersion(current) else null
                     val failed = _uiState.value as? NoteEditorUiState.Content ?: current
                     _uiState.value = failed.copy(
-                        note = newer ?: failed.note,
+                        note = newer?.withSectionsOf(failed.draftMarkdown) ?: failed.note,
                         isSaving = false,
                         saveMessage = null,
                         errorMessage = if (newer == null) {
@@ -181,8 +197,10 @@ class NoteEditorViewModel(
         }
         _uiState.value = current.copy(isSaving = true)
         viewModelScope.launch {
-            val markdown = draftMarkdownToPersisted(current.draftMarkdown, current.note.isInbox)
-            if (!drafts.keep(current) || current.draftMarkdown.isBlank()) {
+            val markdown = current.note.persisted(current.draftMarkdown)
+            // An emptied week would lose its file: only the user may do that.
+            val blank = markdown.isBlank() || current.draftMarkdown.isBlank()
+            if (!drafts.keep(current) || blank) {
                 _uiState.value = current
                 return@launch
             }
@@ -191,7 +209,7 @@ class NoteEditorViewModel(
                     drafts.clear()
                     loadJob?.cancel()
                     _uiState.value = current.copy(
-                        note = result.note,
+                        note = result.note.copy(columnHeaders = current.note.columnHeaders),
                         isDirty = false,
                         saveMessage = SAVED_MESSAGE,
                         errorMessage = null,

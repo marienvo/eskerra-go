@@ -1,5 +1,7 @@
 package com.eskerra.go.app
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -100,6 +102,14 @@ internal fun AppNoteflowHomeRoute(ctx: AppNavGraphContext, entry: NavBackStackEn
             todayHubItems(todayHubState, hubRenderers, hubActions, hubHighlight)
         }
     )
+
+    val shownWeek = (todayHubState as? TodayHubUiState.Content)
+        ?.takeIf { landed && !it.rowLoading }?.row
+    if (shownWeek != null) {
+        ShellTopAction(Icons.Filled.Edit, "Edit") {
+            ctx.navController.navigate(AppRoute.editor(shownWeek.rowNoteId))
+        }
+    }
 
     val registry = (todayHubState as? TodayHubUiState.Content)?.registry
     if (ambiguousCandidates != null && registry != null) {

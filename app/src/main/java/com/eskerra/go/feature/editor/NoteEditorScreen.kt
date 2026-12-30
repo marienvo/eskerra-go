@@ -43,7 +43,7 @@ import com.eskerra.go.ui.rememberLongWait
 fun NoteEditorScreen(
     state: NoteEditorUiState,
     onBack: () -> Unit,
-    onDraftChange: (String) -> Unit,
+    onSectionChange: (Int, String) -> Unit,
     onSave: () -> Unit,
     onRetry: () -> Unit,
     onDiscard: () -> Unit,
@@ -53,14 +53,17 @@ fun NoteEditorScreen(
 ) {
     val leave = rememberLeaveEditor(state, exit, onBack, onSave, onDiscard)
     Box(modifier.fillMaxSize()) {
-        NoteEditorBody(state, exit, onDraftChange, onSave, onRetry)
+        NoteEditorBody(state, exit, onSectionChange, onSave, onRetry)
         ShellCornerButton(
             Alignment.TopStart,
             Icons.AutoMirrored.Filled.ArrowBack,
             "Back",
             leave
         )
-        if (state is NoteEditorUiState.Content) DeleteButton(state, onDelete)
+        // A week is part of its noteflow, not a note to delete.
+        if (state is NoteEditorUiState.Content && !state.note.isWeek) {
+            DeleteButton(state, onDelete)
+        }
     }
 }
 
@@ -86,7 +89,7 @@ private fun BoxScope.DeleteButton(state: NoteEditorUiState.Content, onDelete: ()
 private fun NoteEditorBody(
     state: NoteEditorUiState,
     exit: EditorExit,
-    onDraftChange: (String) -> Unit,
+    onSectionChange: (Int, String) -> Unit,
     onSave: () -> Unit,
     onRetry: () -> Unit
 ) {
@@ -97,7 +100,7 @@ private fun NoteEditorBody(
             NoteEditorUiState.Loading -> EditorLoading()
             is NoteEditorUiState.Content -> EditorContent(
                 state = state,
-                onDraftChange = onDraftChange,
+                onSectionChange = onSectionChange,
                 onSave = {
                     // A tap while busy must not drop where that save leads.
                     if (!state.isBusy) {
@@ -143,7 +146,7 @@ private fun EditorLoading() {
 @Composable
 private fun EditorContent(
     state: NoteEditorUiState.Content,
-    onDraftChange: (String) -> Unit,
+    onSectionChange: (Int, String) -> Unit,
     onSave: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -154,9 +157,9 @@ private fun EditorContent(
             .fillMaxSize()
             .padding(start = 16.dp, end = 16.dp)
     ) {
-        NoteTextField(
-            text = state.draftMarkdown,
-            onTextChange = onDraftChange,
+        NoteColumnFields(
+            columns = remember(state.note.columnHeaders, state.draftMarkdown) { state.columns() },
+            onTextChange = onSectionChange,
             locked = state.isBusy,
             modifier = Modifier.weight(1f).fillMaxWidth()
         )

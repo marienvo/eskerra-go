@@ -3,6 +3,7 @@ package com.eskerra.go.app
 import com.eskerra.go.core.model.NoteId
 import com.eskerra.go.core.model.WorkspaceConfig
 import com.eskerra.go.core.usecase.WarmNote
+import com.eskerra.go.feature.todayhub.TodayHubViewModel
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -62,4 +63,9 @@ internal fun warmWithinBudget(
     noteId: NoteId
 ): suspend () -> Unit = {
     withTimeoutOrNull(NOTE_OPEN_WARM_BUDGET_MS) { warmNote(config, filesDir, noteId) }
+}
+
+/** Lets Home show a week that was just saved, so that its old text does not flash. */
+internal fun reloadWithinBudget(todayHub: TodayHubViewModel): suspend () -> Unit = {
+    withTimeoutOrNull(NOTE_OPEN_WARM_BUDGET_MS) { todayHub.reloadWeek() }
 }
