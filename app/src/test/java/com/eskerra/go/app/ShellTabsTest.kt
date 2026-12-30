@@ -51,8 +51,7 @@ class ShellTabsTest {
             AppRoute.MORE,
             AppRoute.SEARCH,
             AppRoute.SYNC,
-            AppRoute.SYNC_SETTINGS,
-            AppRoute.REMINDER_SETTINGS
+            AppRoute.SYNC_SETTINGS
         ).forEach {
             assertEquals(it, ShellTab.More, bottom(it, noteflow).selected)
             assertEquals(it, ShellTab.More, bottom(it, board).selected)

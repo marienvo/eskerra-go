@@ -25,10 +25,7 @@ class NotificationDelivery(private val context: Context) : NotificationEventDeli
         val manager = NotificationManagerCompat.from(context)
         if (!manager.areNotificationsEnabled()) return false
         createChannel()
-        val dated = events.singleOrNull()?.let {
-            it.type == NotificationEventType.DATED_NOTE ||
-                it.type == NotificationEventType.DATED_REMINDER
-        } == true
+        val dated = events.singleOrNull()?.type == NotificationEventType.DATED_NOTE
         val notificationId = if (dated) {
             runCatching { DatedNotificationIdStore(context).idFor(events.single().noteId) }
                 .getOrElse { return false }

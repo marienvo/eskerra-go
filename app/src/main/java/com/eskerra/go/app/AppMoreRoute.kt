@@ -5,7 +5,6 @@ import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.CloudDone
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -64,6 +63,5 @@ internal fun moreTiles(
         icon = Icons.Outlined.Folder,
         tint = othersWithProblem.maxOfOrNull { it.situation.dot }?.color
     ),
-    MoreTile(AppRoute.SYNC_SETTINGS, "Sync settings", Icons.Outlined.Settings),
-    MoreTile(AppRoute.REMINDER_SETTINGS, "Reminder settings", Icons.Outlined.Notifications)
+    MoreTile(AppRoute.SYNC_SETTINGS, "Sync settings", Icons.Outlined.Settings)
 )

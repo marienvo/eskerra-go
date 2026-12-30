@@ -15,8 +15,7 @@ class ShellTitleRouteTest {
             AppRoute.note(NoteId("Inbox/a.md")),
             AppRoute.MORE,
             AppRoute.SYNC,
-            AppRoute.SYNC_SETTINGS,
-            AppRoute.REMINDER_SETTINGS
+            AppRoute.SYNC_SETTINGS
         )
         val untitled = listOf(null, AppRoute.SEARCH)
 

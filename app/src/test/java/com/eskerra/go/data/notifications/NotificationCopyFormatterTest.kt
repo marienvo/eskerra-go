@@ -18,21 +18,18 @@ class NotificationCopyFormatterTest {
     )
 
     @Test
-    fun showsDatedSeriesNameOnFirstAndDailyDelivery() {
-        val types = listOf(NotificationEventType.DATED_NOTE, NotificationEventType.DATED_REMINDER)
-        for (type in types) {
-            val event = NotificationEvent(
-                "dated",
-                "Werk/Reflectie/2026-12-01.md",
-                type,
-                0,
-                "Eerste\nTweede"
-            )
-            assertEquals(
-                NotificationCopy("Reflectie", "Eerste", "Eerste\nTweede"),
-                NotificationCopyFormatter.format(listOf(event), zone)
-            )
-        }
+    fun showsDatedSeriesName() {
+        val event = NotificationEvent(
+            "dated",
+            "Werk/Reflectie/2026-12-01.md",
+            NotificationEventType.DATED_NOTE,
+            0,
+            "Eerste\nTweede"
+        )
+        assertEquals(
+            NotificationCopy("Reflectie", "Eerste", "Eerste\nTweede"),
+            NotificationCopyFormatter.format(listOf(event), zone)
+        )
     }
 
     @Test

@@ -1,7 +1,6 @@
 package com.eskerra.go.data.notifications
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.eskerra.go.core.notifications.DatedReminderSettings
 import com.eskerra.go.core.notifications.DesktopActivityGate
 import com.eskerra.go.core.notifications.DesktopActivityStatus
 import com.eskerra.go.core.notifications.NotificationEvent
@@ -15,63 +14,77 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class NotificationAlarmCoordinatorTest {
     @Test
-    fun newestCompletedNoteStopsReminderWithoutReadingOlderNotes() = runTest {
-        val fixture = Fixture(markdown = mapOf(NEWEST to "# ✅ Done", OLDER to "# Open"))
-        fixture.seed(listOf(event(OLDER), event(NEWEST, Long.MAX_VALUE)))
+    fun unfinishedDatedNoteIsNeverAnnouncedAgain() = runTest {
+        val fixture = Fixture(markdown = mapOf(NEWEST to "# Open"))
+        fixture.seedNew(event(NEWEST))
         fixture.coordinator.reconcile(fixture.config)
-        assertEquals(listOf(NEWEST), fixture.reads)
-        assertTrue(fixture.deliveries.isEmpty())
-        assertTrue(fixture.handled().contains(fixture.handledKey(NEWEST)))
+        assertEquals(listOf(NEWEST), fixture.deliveries.flatten().map { it.noteId })
+        assertEquals(null, fixture.scheduler.next)
+
+        for (day in 1..3) {
+            val later = NOW + day * 24 * 60 * 60 * 1000L
+            fixture.scan(listOf(event(NEWEST)), later)
+            fixture.newCoordinator { later }.reconcile(fixture.config)
+        }
+        assertEquals(1, fixture.deliveries.size)
+        assertEquals(null, fixture.scheduler.next)
     }
 
     @Test
-    fun incompleteLatestNoteUsesFreshFrontmatterAndMutexBoundaries() = runTest {
-        val markdown = "---\nnotification: Fresh reminder\n---\n# Open"
+    fun firstNotificationUsesFreshFrontmatterAndMutexBoundaries() = runTest {
+        val markdown = "---\nnotification: Fresh text\n---\n# Open"
         val fixture = Fixture(markdown = mapOf(NEWEST to markdown))
-        fixture.seed(listOf(event(NEWEST)))
+        fixture.seedNew(event(NEWEST))
         fixture.coordinator.reconcile(fixture.config)
         assertEquals(listOf(NEWEST), fixture.reads)
-        assertEquals("Fresh reminder", fixture.deliveries.flatten().single().message)
-        assertEquals(
-            NotificationEventType.DATED_REMINDER,
-            fixture.deliveries.flatten().single().type
-        )
+        assertEquals("Fresh text", fixture.deliveries.flatten().single().message)
         assertTrue(fixture.desktopChecksOutsideMutex.all { it })
         assertTrue(fixture.noteReadsInsideMutex.all { it })
         assertTrue(fixture.deliveriesInsideMutex.all { it })
     }
 
     @Test
-    fun activeDesktopSkipsDayWithoutReadingNote() = runTest {
+    fun activeDesktopDropsFirstNotificationWithoutReadingNote() = runTest {
         val fixture = Fixture(
             markdown = mapOf(NEWEST to "# Open"),
             activity = DesktopActivityStatus.Inactive to NOW - 1
         )
-        fixture.seed(listOf(event(NEWEST)))
+        fixture.seedNew(event(NEWEST))
         fixture.coordinator.reconcile(fixture.config)
         assertTrue(fixture.reads.isEmpty())
         assertTrue(fixture.deliveries.isEmpty())
-        assertTrue(fixture.handled().contains(fixture.handledKey(NEWEST)))
+        assertTrue(fixture.pending().isEmpty())
     }
 
     @Test
-    fun deadlineCrossingBeforeFirstDueCheckStillAppliesDesktopFilter() = runTest {
-        val deadline = at("2026-11-22T07:00:00")
-        var clockReads = 0
+    fun temporaryDesktopFailureRetries() = runTest {
         val fixture = Fixture(
-            markdown = mapOf(OLDER to "# Open"),
-            activity = DesktopActivityStatus.Inactive to deadline - 1,
-            currentTime = {
-                if (clockReads++ == 0) deadline - 1_000 else deadline
-            }
+            markdown = mapOf(NEWEST to "# Open"),
+            activity = DesktopActivityStatus.Unavailable to null
         )
-        fixture.seed(listOf(event(OLDER)))
+        fixture.seedNew(event(NEWEST))
         fixture.coordinator.reconcile(fixture.config)
-        assertEquals(listOf(true), fixture.desktopChecksOutsideMutex)
+        assertEquals(listOf(event(NEWEST)), fixture.pending())
+        assertEquals(NOW + DesktopActivityGate.RETRY_DELAY_MILLIS, fixture.scheduler.next)
+    }
+
+    @Test
+    fun missingPermissionLeavesFirstNotificationForRetry() = runTest {
+        val fixture = Fixture(markdown = mapOf(NEWEST to "# Open"), deliverResult = false)
+        fixture.seedNew(event(NEWEST))
+        fixture.coordinator.reconcile(fixture.config)
+        assertEquals(listOf(event(NEWEST)), fixture.pending())
+        assertEquals(NOW + DesktopActivityGate.RETRY_DELAY_MILLIS, fixture.scheduler.next)
+    }
+
+    @Test
+    fun firstNotificationStopsWhenNoteWasCheckedLocally() = runTest {
+        val fixture = Fixture(markdown = mapOf(NEWEST to "# ✅ Done"))
+        fixture.seedNew(event(NEWEST))
+        fixture.coordinator.reconcile(fixture.config)
         assertTrue(fixture.deliveries.isEmpty())
-        assertTrue(fixture.reads.isEmpty())
-        assertTrue(fixture.handled().contains(fixture.handledKey(OLDER)))
-        assertEquals(at("2026-11-23T07:00:00"), fixture.scheduler.next)
+        assertEquals(listOf(NEWEST), fixture.reads)
+        assertTrue(fixture.pending().isEmpty())
     }
 
     @Test
@@ -99,154 +112,6 @@ class NotificationAlarmCoordinatorTest {
         assertTrue(fixture.deliveries.isEmpty())
         assertEquals(listOf(bundled), fixture.pending())
         assertEquals(null, fixture.scheduler.next)
-    }
-
-    @Test
-    fun temporaryDesktopFailureRetriesSameDay() = runTest {
-        val fixture = Fixture(
-            markdown = mapOf(NEWEST to "# Open"),
-            activity = DesktopActivityStatus.Unavailable to null
-        )
-        fixture.seed(listOf(event(NEWEST)))
-        fixture.coordinator.reconcile(fixture.config)
-        assertTrue(fixture.handled().isEmpty())
-        assertEquals(NOW + DesktopActivityGate.RETRY_DELAY_MILLIS, fixture.scheduler.next)
-    }
-
-    @Test
-    fun disablingRepetitionDuringDesktopCheckPreventsStaleDelivery() = runTest {
-        lateinit var fixture: Fixture
-        fixture = Fixture(
-            markdown = mapOf(NEWEST to "# Open"),
-            onDesktopCheck = { fixture.repetitionEnabled = false }
-        )
-        fixture.seed(listOf(event(NEWEST)))
-        fixture.coordinator.reconcile(fixture.config)
-        assertTrue(fixture.deliveries.isEmpty())
-        assertTrue(fixture.reads.isEmpty())
-        assertTrue(fixture.handled().isEmpty())
-    }
-
-    @Test
-    fun newerNoteDuringDesktopCheckGetsFirstNotificationInsteadOfStaleReminder() = runTest {
-        lateinit var fixture: Fixture
-        fixture = Fixture(
-            markdown = mapOf(OLDER to "# Open", NEWEST to "# Open"),
-            onDesktopCheck = {
-                NotificationSnapshotStore(fixture.context).use { store ->
-                    store.replaceSnapshot(
-                        fixture.workspace,
-                        listOf(event(OLDER), event(NEWEST)),
-                        NOW
-                    )
-                }
-            }
-        )
-        fixture.seed(listOf(event(OLDER)))
-        fixture.coordinator.reconcile(fixture.config)
-        assertEquals(listOf(NEWEST), fixture.deliveries.flatten().map { it.noteId })
-        assertEquals(
-            listOf(NotificationEventType.DATED_NOTE),
-            fixture.deliveries.flatten().map { it.type }
-        )
-        assertEquals(listOf(NEWEST), fixture.reads)
-    }
-
-    @Test
-    fun desktopCheckAcrossMidnightLetsPreviousDayExpire() = runTest {
-        var currentTime = at("2026-11-22T23:59:00")
-        val fixture = Fixture(
-            markdown = mapOf(OLDER to "# Open"),
-            onDesktopCheck = { currentTime = at("2026-11-23T00:01:00") },
-            currentTime = { currentTime }
-        )
-        fixture.seed(listOf(event(OLDER)))
-        fixture.coordinator.reconcile(fixture.config)
-        assertTrue(fixture.deliveries.isEmpty())
-        assertTrue(fixture.reads.isEmpty())
-        assertTrue(fixture.handled().isEmpty())
-        assertEquals(at("2026-11-23T07:00:00"), fixture.scheduler.next)
-    }
-
-    @Test
-    fun reminderTimeChangeAfterPlanningIsRecheckedInsideGitMutex() = runTest {
-        val seven = DatedReminderSettings(minuteOfDay = 7 * 60)
-        val nine = seven.copy(minuteOfDay = 9 * 60)
-        val fixture = Fixture(
-            markdown = mapOf(OLDER to "# Open"),
-            settingsSequence = listOf(seven, seven, nine)
-        )
-        fixture.seed(listOf(event(OLDER)))
-        fixture.coordinator.reconcile(fixture.config)
-        assertTrue(fixture.deliveries.isEmpty())
-        assertTrue(fixture.reads.isEmpty())
-        assertEquals(at("2026-11-22T09:00:00"), fixture.scheduler.next)
-    }
-
-    @Test
-    fun missingPermissionLeavesReminderForRetry() = runTest {
-        val fixture = Fixture(markdown = mapOf(NEWEST to "# Open"), deliverResult = false)
-        fixture.seed(listOf(event(NEWEST)))
-        fixture.coordinator.reconcile(fixture.config)
-        assertTrue(fixture.handled().isEmpty())
-        assertEquals(NOW + DesktopActivityGate.RETRY_DELAY_MILLIS, fixture.scheduler.next)
-    }
-
-    @Test
-    fun delayedFirstNotificationWinsOverDailyReminder() = runTest {
-        val fixture = Fixture(markdown = mapOf(OLDER to "# Open"))
-        NotificationSnapshotStore(fixture.context).use { store ->
-            store.replaceSnapshot(
-                fixture.workspace,
-                listOf(event(OLDER, Long.MAX_VALUE, NotificationEventType.FUTURE_DATED_NOTE)),
-                FIRST_SEEN
-            )
-            store.replaceSnapshot(
-                fixture.workspace,
-                listOf(event(OLDER)),
-                at("2026-11-21T08:00:00")
-            )
-        }
-        fixture.coordinator.reconcile(fixture.config)
-        assertEquals(
-            listOf(NotificationEventType.DATED_NOTE),
-            fixture.deliveries.flatten().map {
-                it.type
-            }
-        )
-        assertEquals(listOf(OLDER), fixture.reads)
-        assertTrue(fixture.handled().contains(fixture.handledKey(OLDER)))
-    }
-
-    @Test
-    fun delayedFirstNotificationStopsWhenNoteWasCheckedLocally() = runTest {
-        val fixture = Fixture(markdown = mapOf(OLDER to "# ✅ Done"))
-        NotificationSnapshotStore(fixture.context).use { store ->
-            store.replaceSnapshot(
-                fixture.workspace,
-                listOf(event(OLDER, Long.MAX_VALUE, NotificationEventType.FUTURE_DATED_NOTE)),
-                FIRST_SEEN
-            )
-            store.replaceSnapshot(
-                fixture.workspace,
-                listOf(event(OLDER)),
-                at("2026-11-21T08:00:00")
-            )
-        }
-        fixture.coordinator.reconcile(fixture.config)
-        assertTrue(fixture.deliveries.isEmpty())
-        assertEquals(listOf(OLDER), fixture.reads)
-        assertTrue(fixture.pending().isEmpty())
-    }
-
-    @Test
-    fun restartedCoordinatorDoesNotDeliverSameDayTwice() = runTest {
-        val fixture = Fixture(markdown = mapOf(NEWEST to "# Open"))
-        fixture.seed(listOf(event(NEWEST)))
-        fixture.coordinator.reconcile(fixture.config)
-        fixture.newCoordinator().reconcile(fixture.config)
-        assertEquals(1, fixture.deliveries.flatten().size)
-        assertEquals(1, fixture.reads.size)
     }
 
     @Test

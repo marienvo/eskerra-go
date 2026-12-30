@@ -29,7 +29,7 @@ out above it. The active tab is bright, with a filled icon and a bold name; the 
 - **Inbox** opens the inbox page or returns to it. Its badge counts the rows, up to "99+"; there is
   none when the inbox is empty or not read yet. After a start straight into a note it waits for the
   first visit to Home or the inbox.
-- **More** is a page of tiles: how the sync stands, repositories, sync settings and reminder settings.
+- **More** is a page of tiles: how the sync stands, repositories and sync settings.
   The first one leads to the sync status, or to the settings when the problem is solved there. It carries the [sync dot](#shell-sync-indicator).
   At its bottom is the [search bar](#search-entry). The screens behind the tiles have a Back button.
 - **Recent** on a Board lists the notes opened last. See [boards.md](boards.md).

@@ -9,9 +9,8 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class MoreTilesTest {
-    private val settings = listOf("Repositories", "Sync settings", "Reminder settings")
-    private val settingsRoutes =
-        listOf(AppRoute.REPOSITORIES, AppRoute.SYNC_SETTINGS, AppRoute.REMINDER_SETTINGS)
+    private val settings = listOf("Repositories", "Sync settings")
+    private val settingsRoutes = listOf(AppRoute.REPOSITORIES, AppRoute.SYNC_SETTINGS)
 
     @Test
     fun theFirstTileTellsHowTheSyncStands() {
