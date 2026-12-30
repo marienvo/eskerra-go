@@ -38,7 +38,7 @@ import com.eskerra.go.ui.rememberLongWait
 fun NoteEditorScreen(
     state: NoteEditorUiState,
     onBack: () -> Unit,
-    onDraftChange: (String) -> Unit,
+    onSectionChange: (Int, String) -> Unit,
     onSave: () -> Unit,
     onRetry: () -> Unit,
     onDiscard: () -> Unit,
@@ -65,7 +65,7 @@ fun NoteEditorScreen(
             NoteEditorUiState.Loading -> EditorLoading()
             is NoteEditorUiState.Content -> EditorContent(
                 state = state,
-                onDraftChange = onDraftChange,
+                onSectionChange = onSectionChange,
                 onSave = {
                     // A tap while saving must not drop where that save leads.
                     if (!state.isSaving) {
@@ -111,7 +111,7 @@ private fun EditorLoading() {
 @Composable
 private fun EditorContent(
     state: NoteEditorUiState.Content,
-    onDraftChange: (String) -> Unit,
+    onSectionChange: (Int, String) -> Unit,
     onSave: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -132,9 +132,9 @@ private fun EditorContent(
             )
         }
 
-        NoteTextField(
-            text = state.draftMarkdown,
-            onTextChange = onDraftChange,
+        NoteColumnFields(
+            columns = remember(state.note.columnHeaders, state.draftMarkdown) { state.columns() },
+            onTextChange = onSectionChange,
             readOnly = !state.note.canEdit,
             locked = state.isSaving,
             modifier = Modifier.weight(1f).fillMaxWidth(),

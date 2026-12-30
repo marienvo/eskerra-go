@@ -2,7 +2,6 @@ package com.eskerra.go.perf
 
 import android.os.Bundle
 import android.view.accessibility.AccessibilityNodeInfo
-import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.eskerra.go.MainActivity
 import com.eskerra.go.core.model.NoteId
@@ -142,7 +141,7 @@ class WorkspaceSwitchTest : NoteflowPerfTest() {
         } finally {
             // The choice is stored: the next run must not start on the Board.
             val workspace =
-                ViewModelProvider(activity)["workspace:", ActiveWorkspaceViewModel::class.java]
+                repositoryViewModels(activity)["workspace:", ActiveWorkspaceViewModel::class.java]
             activity.runOnUiThread { workspace.showNoteflow() }
             Thread.sleep(IDLE_MS)
         }

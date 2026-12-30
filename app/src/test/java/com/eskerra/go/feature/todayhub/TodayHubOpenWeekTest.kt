@@ -45,6 +45,7 @@ class TodayHubOpenWeekTest {
     private val home = NoteId("Home/Today.md")
     private val work = NoteId("Work/Today.md")
     private var day = LocalDate(2026, 11, 2)
+    private var suffix = ""
     private val snapshots = FakeTodayHubSnapshotStore()
 
     @Before
@@ -144,6 +145,18 @@ class TodayHubOpenWeekTest {
     }
 
     @Test
+    fun reloadingShowsTheSavedTextOfTheSameWeek() = runTest {
+        val vm = loaded()
+        vm.openWeek(WeekRowTarget(home, OLD), null)
+        advanceUntilIdle()
+
+        suffix = " edited"
+        vm.reloadWeek()
+
+        assertEquals("Home/$OLD.md edited", assertShown(vm, home, OLD).row?.columns?.first())
+    }
+
+    @Test
     fun handledRevealIsGone() = runTest {
         val vm = loaded()
         vm.openWeek(WeekRowTarget(home, OLD), null)
@@ -195,7 +208,7 @@ class TodayHubOpenWeekTest {
                     NoteContent(
                         noteId,
                         NotePath.fromRelativePath(noteId.value).getOrThrow(),
-                        noteId.value
+                        noteId.value + suffix
                     )
                 )
             }

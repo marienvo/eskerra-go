@@ -340,6 +340,11 @@ internal fun NavGraphBuilder.sharedDestinations(ctx: AppNavGraphContext) {
                 )
                 ctx.navController.markNoteReaderChanged(noteId)
                 if (exit.proceed()) return@collect
+                if (editorViewModel.editsWeek) {
+                    // A week is never a note of its own: it is read on Home.
+                    ctx.navController.popBackStack()
+                    return@collect
+                }
                 ctx.navController.navigate(AppRoute.note(noteId)) {
                     popUpTo(AppRoute.editor(noteId)) { inclusive = true }
                     launchSingleTop = true
@@ -355,10 +360,14 @@ internal fun NavGraphBuilder.sharedDestinations(ctx: AppNavGraphContext) {
             state = editorState,
             exit = exit,
             onBack = { ctx.navController.popBackStack() },
-            onDraftChange = editorViewModel::updateDraft,
+            onSectionChange = editorViewModel::updateSection,
             onSave = {
                 editorViewModel.save(
-                    warmWithinBudget(ctx.warmNote, ctx.currentConfig, ctx.filesDir, noteId)
+                    if (editorViewModel.editsWeek) {
+                        reloadWithinBudget(ctx.todayHubViewModel)
+                    } else {
+                        warmWithinBudget(ctx.warmNote, ctx.currentConfig, ctx.filesDir, noteId)
+                    }
                 )
             },
             onRetry = editorViewModel::retry,

@@ -32,6 +32,19 @@ interface NoteWriteRepository {
         markdown: String
     ): Result<Boolean> = Result.failure(UnsupportedOperationException())
 
+    /**
+     * Writes a week of a noteflow, or removes its file when [markdown] is empty, checked and done
+     * as one step. A week without a file counts as empty. Returns `false`, changing nothing, when
+     * the week does not hold [expected]. Fails when the noteflow itself is gone.
+     */
+    suspend fun replaceWeek(
+        config: WorkspaceConfig,
+        filesDir: File,
+        notePath: NotePath,
+        expected: String,
+        markdown: String
+    ): Result<Boolean> = Result.failure(UnsupportedOperationException())
+
     suspend fun exists(config: WorkspaceConfig, filesDir: File, notePath: NotePath): Result<Boolean>
 
     suspend fun delete(config: WorkspaceConfig, filesDir: File, notePath: NotePath): Result<Unit>

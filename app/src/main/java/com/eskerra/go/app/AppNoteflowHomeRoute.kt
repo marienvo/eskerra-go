@@ -74,7 +74,8 @@ internal fun AppNoteflowHomeRoute(ctx: AppNavGraphContext, entry: NavBackStackEn
         onPreviousWeek = todayHubViewModel::previousWeek,
         onNextWeek = todayHubViewModel::nextWeek,
         onShowCurrentWeek = { todayHubViewModel.resetToCurrentWeek() },
-        onRetry = todayHubViewModel::retry
+        onRetry = todayHubViewModel::retry,
+        onEditWeek = { weekId -> ctx.navController.navigate(AppRoute.editor(weekId)) }
     )
 
     // Coming from a Board, the chosen Noteflow may not be the loaded one yet: Home stays blank

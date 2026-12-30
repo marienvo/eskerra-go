@@ -138,7 +138,7 @@ class LeaveEditorTest {
                 NoteEditorScreen(
                     state = state,
                     onBack = { calls += "back" },
-                    onDraftChange = {},
+                    onSectionChange = { _, _ -> },
                     onSave = { calls += "save" },
                     onRetry = {},
                     onDiscard = { calls += "discard" },

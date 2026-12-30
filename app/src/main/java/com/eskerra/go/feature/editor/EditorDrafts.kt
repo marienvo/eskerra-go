@@ -5,6 +5,7 @@ import com.eskerra.go.core.model.InboxNoteDraft
 import com.eskerra.go.core.model.NoteId
 import com.eskerra.go.core.repository.Draft
 import com.eskerra.go.core.repository.DraftStore
+import com.eskerra.go.core.todayhub.TodayHubRowColumns
 
 /** No note holds this, so a reopened draft stays marked as outdated. */
 private const val OUTDATED_BASE = "\u0000"
@@ -12,8 +13,19 @@ private const val OUTDATED_BASE = "\u0000"
 internal fun persistedMarkdownToDraft(markdown: String, isInbox: Boolean): String =
     if (isInbox) InboxNoteDraft.fromMarkdownToComposeInput(markdown) else markdown
 
-internal fun draftMarkdownToPersisted(draft: String, isInbox: Boolean): String =
-    if (isInbox) InboxNoteDraft.toMarkdown(draft) else draft
+/** What saving [draft] puts in the file of this note. */
+internal fun EditableNote.persisted(draft: String): String = when {
+    isInbox -> InboxNoteDraft.toMarkdown(draft)
+    isWeek -> TodayHubRowColumns.normalizeForDisk(draft, columnHeaders.size)
+    else -> draft
+}
+
+/** This note with a field for every section of [draft], which may be typed over other columns. */
+internal fun EditableNote.withSectionsOf(draft: String): EditableNote {
+    if (!isWeek) return this
+    val sections = TodayHubRowColumns.sectionCount(draft, columnHeaders.size)
+    return copy(columnHeaders = List(sections) { columnHeaders.getOrNull(it) })
+}
 
 /** The editor showing [note] as it is on disk. */
 internal fun unchangedContent(note: EditableNote) = NoteEditorUiState.Content(
@@ -67,10 +79,11 @@ internal class EditorDrafts(private val store: DraftStore?, noteId: NoteId) {
     }
 
     /** Puts back text that was never saved. */
-    suspend fun restore(note: EditableNote): NoteEditorUiState.Content? {
+    suspend fun restore(opened: EditableNote): NoteEditorUiState.Content? {
         outdated = false
         val draft = store?.read(key) ?: return null
-        if (!note.canEdit || draftMarkdownToPersisted(draft.text, note.isInbox) == note.markdown) {
+        val note = opened.withSectionsOf(draft.text)
+        if (!note.canEdit || note.persisted(draft.text) == note.markdown) {
             clear()
             return null
         }

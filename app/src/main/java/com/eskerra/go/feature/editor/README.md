@@ -14,7 +14,10 @@ itself — that lives in `core/usecase` + `data/notes`.
 - `LeaveEditorDialog.kt` — Back (button or system) and a workspace switch on
   unsaved text ask to save, discard or stay.
 - `EditorExit.kt` — where a workspace switch leads once that is answered.
-- `NoteTextField.kt` — the borderless, screen-filling text field. It holds only
+- `NoteColumnFields.kt` — the scrolling page: one field for a note, one per section for a
+  week of a noteflow. The draft stays one string; it is split and merged here and in
+  `updateSection`.
+- `NoteTextField.kt` — a borderless field as high as its text. It holds only
   the cursor and selection, and keeps the cursor above the keyboard. A save locks
   it instead of making it read-only, because that would close the keyboard.
 - `NoteEditorUiState.kt` — sealed UI state (`Loading`, `Content`,
@@ -46,11 +49,12 @@ fake use cases — no real filesystem or git.
 
 ## What not to touch
 
-- **`persistedMarkdownToDraft` / `draftMarkdownToPersisted`** — the inbox-only
+- **`persistedMarkdownToDraft` / `EditableNote.persisted`** — for an inbox note the
   round trip through `InboxNoteDraft`. These two must stay exact inverses: any
   asymmetry silently rewrites user Markdown on save. Changing them is a
-  markdown-integrity change (G3), never a drive-by edit.
-- **`canEdit`** — the non-inbox read-only rule is a product contract
+  markdown-integrity change (G3), never a drive-by edit. A week is instead stored in
+  Studio's canonical form (`TodayHubRowColumns.normalizeForDisk`).
+- **`canEdit`** — which notes are read-only is a product contract
   (`specs/architecture/app-contract.md`), not a UI detail. Flipping it belongs
   to parity P1a, with the contract doc in the same PR.
 - `SaveNote` / `LoadEditableNote` and their `data/notes` implementations —

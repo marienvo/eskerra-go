@@ -10,6 +10,8 @@ import com.eskerra.go.core.model.NotePath
 import com.eskerra.go.core.model.WorkspaceConfig
 import com.eskerra.go.core.repository.NoteContentRepository
 import com.eskerra.go.core.repository.NoteRegistryCachePort
+import com.eskerra.go.core.todayhub.NoteflowConfig
+import com.eskerra.go.core.todayhub.TodayHubRowColumns
 import java.io.File
 
 /**
@@ -33,6 +35,10 @@ class LoadEditableNote(
             return Result.failure(NoteContentException(NoteContentError.InvalidNoteId))
         }
 
+        editability.weekOf(config, filesDir, noteId)?.let { flow ->
+            return loadWeek(config, filesDir, noteId, flow)
+        }
+
         val cached = registryCache.current(config, filesDir)?.notes?.find { it.id == noteId }
         val summary = cached ?: registryCache.refresh(config, filesDir)
             .getOrElse { return Result.failure(registryFailure(it)) }
@@ -53,6 +59,37 @@ class LoadEditableNote(
                 markdown = content.markdown,
                 isInbox = summary.isInbox,
                 canEdit = editability.canEdit(config, filesDir, summary)
+            )
+        )
+    }
+
+    /** A week may have no file yet, and the registry then does not know it: it starts empty. */
+    private suspend fun loadWeek(
+        config: WorkspaceConfig,
+        filesDir: File,
+        noteId: NoteId,
+        flow: NoteflowConfig
+    ): Result<EditableNote> {
+        val markdown = contentRepository.load(config, filesDir, noteId).fold(
+            onSuccess = { it.markdown },
+            onFailure = { error ->
+                if ((error as? NoteContentException)?.error != NoteContentError.NotFound) {
+                    return Result.failure(error)
+                }
+                ""
+            }
+        )
+        val named = listOf<String?>(null) + flow.settings.columns
+        val sections = TodayHubRowColumns.sectionCount(markdown, named.size)
+        return Result.success(
+            EditableNote(
+                id = noteId,
+                path = NotePath(noteId.value),
+                title = flow.title,
+                markdown = markdown,
+                isInbox = false,
+                canEdit = true,
+                columnHeaders = List(sections) { named.getOrNull(it) }
             )
         )
     }

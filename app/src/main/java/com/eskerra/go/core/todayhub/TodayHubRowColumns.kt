@@ -1,8 +1,8 @@
 package com.eskerra.go.core.todayhub
 
 /**
- * Today hub row column split/merge (spec §11.3). Mirrors the read path of
- * `packages/eskerra-core/src/todayHub/splitMergeTodayRowColumns.ts`.
+ * Today hub row column split/merge (spec §11.3). Mirrors
+ * `packages/eskerra-core/src/noteflow/splitMergeTodayRowColumns.ts` of Studio.
  */
 object TodayHubRowColumns {
 
@@ -52,6 +52,31 @@ object TodayHubRowColumns {
         sections.isEmpty() -> ""
         sections.size == 1 -> sections[0]
         else -> sections.joinToString(SECTION_DELIMITER)
+    }
+
+    /**
+     * How many sections [fullText] has to be edited in: one per column, and one for each section
+     * beyond those, so that editing never joins sections.
+     */
+    fun sectionCount(fullText: String, columnCount: Int): Int =
+        maxOf(columnCount, SPLIT_RX.split(fullText.replace("\r\n", "\n")).size)
+
+    /**
+     * The row as Studio stores it: lines of only spaces or tabs are empty, no blank lines at the
+     * edges of a section, and the canonical delimiter. Empty when every section is blank.
+     */
+    fun normalizeForDisk(fullText: String, columnCount: Int): String {
+        val cleaned = fullText.replace("\r\n", "\n").split("\n")
+            .joinToString("\n") { line -> if (line.all { it == ' ' || it == '\t' }) "" else line }
+        val sections = split(cleaned, columnCount).map { it.trim('\n') }
+        return if (allBlank(sections)) "" else merge(sections)
+    }
+
+    /** [fullText] with the section at [index] replaced; [text] cannot add a section. */
+    fun replaceSection(fullText: String, columnCount: Int, index: Int, text: String): String {
+        val sections = split(fullText, columnCount).toMutableList()
+        sections[index] = stripDelimiterOnlyLines(text)
+        return merge(sections)
     }
 
     /** True if every section is empty or whitespace-only. */

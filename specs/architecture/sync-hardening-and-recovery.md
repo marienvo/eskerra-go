@@ -12,7 +12,7 @@
 
 ## Write boundary
 
-The app writes Inbox notes and notes directly in a Board through its note use cases. A Board note is saved only over the version the editor opened, unless the user saves again after a warning. A dedicated dated-note use case may also add or remove `✅` in the first H1 to toggle read status; it re-reads the latest file while holding `GitSyncMutex`, preserves every other source character, and triggers the normal full sync after the local write. Other vault content is read-only in the UI; remote integration may update it during vault sync. Vault sync stages all safe changes and never has a special channel for individual generated files.
+The app writes Inbox notes and notes directly in a Board through its note use cases. A Board note is saved only over the version the editor opened, unless the user saves again after a warning. The same holds for a week of a noteflow, where a missing file counts as empty: saving creates it, and saving it empty removes it. That check and the write are one step under `GitSyncMutex`, and fail when the `.flow` is gone. A dedicated dated-note use case may also add or remove `✅` in the first H1 to toggle read status; it re-reads the latest file while holding `GitSyncMutex`, preserves every other source character, and triggers the normal full sync after the local write. Other vault content is read-only in the UI; remote integration may update it during vault sync. Vault sync stages all safe changes and never has a special channel for individual generated files.
 
 ## Delivery
 

@@ -126,7 +126,8 @@ class MainActivity : ComponentActivity() {
             registryUpdates = noteRegistryCache.registry
         )
         val boardRepository = FileBoardRepository(JGitNoteCommitTimes())
-        val editability = NoteEditability(boardRepository)
+        val noteflowRepository = FileNoteflowRepository()
+        val editability = NoteEditability(boardRepository, noteflowRepository)
         val loadNoteForReading = LoadNoteForReading(
             registryCache = noteRegistryCache,
             contentRepository = noteContentCache,
@@ -182,7 +183,7 @@ class MainActivity : ComponentActivity() {
         val loadTodayHub = LoadTodayHub(
             registryCache = noteRegistryCache,
             contentRepository = noteContentCache,
-            noteflowRepository = FileNoteflowRepository(),
+            noteflowRepository = noteflowRepository,
             parsedMarkdownCache = parsedMarkdownCache
         )
         val loadTodayHubRow = LoadTodayHubRow(noteContentCache, parsedMarkdownCache)

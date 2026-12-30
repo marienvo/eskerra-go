@@ -6,7 +6,7 @@ Product behavior and boundaries for the native Android app. Non-obvious rules th
 
 - Git-first setup of one or more repositories, one of them active; see [repositories.md](repositories.md).
 - Clone from `file://` or sanitized `https://` remotes; vault sync for HTTPS remotes only.
-- Inbox page listing markdown files; create and edit inbox notes and notes directly in a Board; other notes read-only.
+- Inbox page listing markdown files; create and edit inbox notes and notes directly in a Board; edit the weeks of a noteflow; other notes read-only.
 - Boards (folders with a `.board` marker) as card overviews; see [boards.md](boards.md).
 - Markdown reader with clickable wiki links (title or filename stem, case-insensitive; path-like targets stay case-sensitive).
 - Full-text vault search (SQLite FTS5).
