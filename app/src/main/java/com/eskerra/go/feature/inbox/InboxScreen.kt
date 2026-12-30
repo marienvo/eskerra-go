@@ -153,10 +153,17 @@ fun InboxScreen(
             InboxSelectionActionBar(
                 selectedCount = selection.count,
                 holdsNotes = selection.holdsNotes,
+                canSnooze = selection.canSnooze,
                 isBusy = busy,
                 error = error,
                 onDelete = onDeleteSelected,
-                onSnooze = onSnoozeSelected,
+                onSnooze = { date ->
+                    if (selection.holdsNotes) {
+                        onSnoozeSelected(date)
+                    } else {
+                        doneActions.onSnooze(shown, date)
+                    }
+                },
                 moveTargets = moveTargets,
                 onMove = onMoveSelected,
                 onMarkDone = { doneActions.onMarkDone(shown) },

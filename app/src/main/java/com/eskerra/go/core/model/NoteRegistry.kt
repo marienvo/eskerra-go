@@ -13,9 +13,9 @@ data class NoteRegistry(val notes: List<NoteSummary>) {
                     .thenBy(String.CASE_INSENSITIVE_ORDER) { it.fileName }
             )
 
-    /** Every note that can put a row in an inbox. */
-    val inboxSourceNotes: List<NoteSummary> get() =
-        inboxSummaries + notes.filter { !it.isInbox && it.tokens.isNotEmpty() }
+    /** Every note that can put a row in an inbox, or keeps its own row out of it. */
+    val inboxSourceNotes: List<NoteSummary> get() = inboxSummaries +
+        notes.filter { !it.isInbox && (it.tokens.isNotEmpty() || it.snoozedUntilEpochMillis > 0L) }
 
     companion object {
         fun fromNotes(unsorted: List<NoteSummary>): NoteRegistry =

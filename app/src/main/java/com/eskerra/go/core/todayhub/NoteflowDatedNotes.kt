@@ -15,6 +15,19 @@ object NoteflowDatedNotes {
     fun owningMarker(markers: List<NoteId>, noteId: NoteId): NoteId? =
         markers.firstOrNull { datedIn(it, noteId) != null || isInInboxOf(it, noteId) }
 
+    /**
+     * Whether [path] has the shape of a dated note: `<folder>/YYYY-MM-DD.md`. A week beside a
+     * `.flow` has that shape too; only a marker tells them apart.
+     */
+    fun hasDatedPath(path: String): Boolean {
+        val folder = TodayHubDiscovery.directoryOf(path).substringAfterLast('/')
+        val name = path.substringAfterLast('/')
+        return folder.isNotEmpty() &&
+            folder != "Inbox" &&
+            name.endsWith(".md") &&
+            TodayHubWeeks.parseRowStem(name.removeSuffix(".md")) != null
+    }
+
     private fun isInInboxOf(marker: NoteId, noteId: NoteId): Boolean =
         InboxNotePath.isInboxRelativePath(noteId.value) &&
             InboxNotePath.inboxHubFolderOf(noteId.value) ==

@@ -41,7 +41,8 @@ import java.time.LocalDate
 data class InboxDoneActions(
     val onToggle: (String) -> Unit = {},
     val onClear: () -> Unit = {},
-    val onMarkDone: (List<InboxEntry>) -> Unit = {}
+    val onMarkDone: (List<InboxEntry>) -> Unit = {},
+    val onSnooze: (List<InboxEntry>, LocalDate) -> Unit = { _, _ -> }
 )
 
 /** Takes the title's place while rows are selected: close, and how many. */
@@ -81,6 +82,7 @@ internal fun InboxSelectionTopBar(
 internal fun InboxSelectionActionBar(
     selectedCount: Int,
     holdsNotes: Boolean,
+    canSnooze: Boolean,
     isBusy: Boolean,
     error: String?,
     onDelete: () -> Unit,
@@ -110,6 +112,7 @@ internal fun InboxSelectionActionBar(
             InboxDeleteButton(selectedCount, enabled = !isBusy, onConfirm = onDelete)
         } else {
             ShellBarItem(Icons.Filled.DoneAll, "Mark done", onMarkDone, enabled = !isBusy)
+            if (canSnooze) InboxSnoozeButton(enabled = !isBusy, onDateSelected = onSnooze)
         }
     }
 }

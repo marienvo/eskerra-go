@@ -190,7 +190,7 @@ last known registry, which a full load then corrects.
 
 Selecting inbox notes offers delete, snooze and, with more than one Noteflow, **Move**: the file is renamed into that Noteflow's `Inbox/`, byte for byte. A taken name gets a
 numeric suffix, so nothing is replaced. Links inside the note are not rewritten. Selecting other
-rows offers **Mark done**; a selection holds only one of the two kinds. Marking a dated note done appends ✅ to its first H1, or adds
+rows offers **Mark done**, and **Snooze** when all of them are dated notes; a selection holds only one of the two kinds. Marking a dated note done appends ✅ to its first H1, or adds
 `# <file name> ✅` below any frontmatter. It refuses a note that changed since it was listed, and one
 with a Setext title.
 

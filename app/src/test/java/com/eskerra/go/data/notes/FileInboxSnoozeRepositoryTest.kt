@@ -77,8 +77,44 @@ class FileInboxSnoozeRepositoryTest {
         assertEquals(original, note.readText())
     }
 
-    private fun summary(file: File) = NoteSummary(
-        id = NoteId("Inbox/note.md"),
+    @Test
+    fun snoozesADatedNoteAndChangesNothingElse() = runBlocking {
+        val bodies = mapOf(
+            "# Work\n\nBody" to "---\n$FIELD\n---\n# Work\n\nBody",
+            "\uFEFF# Work\r\nBody\r\n" to
+                "\uFEFF---\r\n$FIELD\r\n---\r\n# Work\r\nBody\r\n",
+            "---\nnotification: Hi\n---\n# Work" to
+                "---\nnotification: Hi\n$FIELD\n---\n# Work",
+            "---\nsnoozed_until: \"2026-10-01T07:00:00Z\"\n---\n# Work" to
+                "---\n$FIELD\n---\n# Work"
+        )
+        val repo = FileInboxSnoozeRepository(GitSyncMutex())
+        bodies.forEach { (before, after) ->
+            val root = temp.newFolder()
+            val folder = File(root, "vault/Flow/Work").apply { mkdirs() }
+            val note = File(folder, "2026-11-01.md").apply { writeText(before) }
+            val listed = summary(note, "Flow/Work/2026-11-01.md")
+            assertTrue(repo.snooze(config, root, listed, until).isSuccess)
+            assertEquals(after, note.readText())
+            assertEquals(listOf(note.name), folder.list()?.toList())
+        }
+    }
+
+    @Test
+    fun rejectsADatedNoteThatChangedAfterSelection() = runBlocking {
+        val root = temp.newFolder()
+        val folder = File(root, "vault/Flow/Work").apply { mkdirs() }
+        val note = File(folder, "2026-11-01.md").apply { writeText("# Work") }
+        val listed = summary(note, "Flow/Work/2026-11-01.md")
+        note.writeText("# Wor2")
+        assertTrue(note.setLastModified(listed.lastModifiedEpochMillis))
+        val repo = FileInboxSnoozeRepository(GitSyncMutex())
+        assertTrue(repo.snooze(config, root, listed, until).isFailure)
+        assertEquals("# Wor2", note.readText())
+    }
+
+    private fun summary(file: File, path: String = "Inbox/note.md") = NoteSummary(
+        id = NoteId(path),
         title = "Note",
         snippet = "",
         isInbox = true,
@@ -86,4 +122,8 @@ class FileInboxSnoozeRepositoryTest {
         sizeBytes = file.length(),
         inboxContentSha256 = InboxContentHash.of(file)
     )
+
+    private companion object {
+        const val FIELD = "snoozed_until: \"2026-11-02T08:00:00Z\""
+    }
 }

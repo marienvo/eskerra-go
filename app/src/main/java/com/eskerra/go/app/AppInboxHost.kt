@@ -56,9 +56,12 @@ internal fun rememberInboxHost(ctx: AppNavGraphContext, entry: NavBackStackEntry
     val done: InboxDoneViewModel = viewModel(
         viewModelStoreOwner = home,
         key = "done:${inboxViewModelKey(config.remoteUri)}",
-        factory = InboxDoneViewModel.factory { entries ->
-            ctx.inboxWrites.markDone(config, ctx.filesDir, entries)
-        }
+        factory = InboxDoneViewModel.factory(
+            markEntriesDone = { ctx.inboxWrites.markDone(config, ctx.filesDir, it) },
+            snoozeNotes = { notes, until ->
+                ctx.inboxWrites.snooze(config, ctx.filesDir, notes.map { it.id }, notes, until)
+            }
+        )
     )
     LaunchedEffect(ctx.launchSettled) {
         if (ctx.launchSettled) {
@@ -75,6 +78,8 @@ internal fun rememberInboxHost(ctx: AppNavGraphContext, entry: NavBackStackEntry
     }
     CollectEvents(done.mutations) { paths ->
         ctx.appSyncViewModel.requestSyncAfterWrite()
+        // Also saves the list for the next start, so a snoozed row is not in its first picture.
+        inbox.refresh()
         ctx.todayHubViewModel.retry()
         scope.touchVaultSearchPathsAsync(ctx.touchVaultSearchPaths, config, ctx.filesDir, paths)
     }

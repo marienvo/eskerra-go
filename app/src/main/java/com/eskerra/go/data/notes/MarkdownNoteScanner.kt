@@ -9,6 +9,7 @@ import com.eskerra.go.core.model.NoteIndexException
 import com.eskerra.go.core.model.NotePath
 import com.eskerra.go.core.model.NoteRegistry
 import com.eskerra.go.core.model.NoteSummary
+import com.eskerra.go.core.todayhub.NoteflowDatedNotes
 import com.eskerra.go.core.vault.VaultVisibility
 import com.eskerra.go.data.perf.ColdStartTrace
 import java.io.File
@@ -136,16 +137,19 @@ class MarkdownNoteScanner : NoteWorkspaceScanner {
         val reused = unchanged?.takeIf { it.derivedVersion == DERIVED_VERSION }
         val derived = reused ?: derive(file, isInbox)
 
-        val snoozedUntil = if (!isInbox) {
+        val snoozable = isInbox || NoteflowDatedNotes.hasDatedPath(notePath.value)
+        // A summary without a hash predates snoozing for this kind of note: its 0 says nothing.
+        val known = unchanged?.takeIf { it.inboxContentSha256 != null }
+        val snoozedUntil = if (!snoozable) {
             0L
         } else {
-            unchanged?.snoozedUntilEpochMillis?.takeIf { it != Long.MIN_VALUE }
+            known?.snoozedUntilEpochMillis?.takeIf { it != Long.MIN_VALUE }
                 ?: InboxSnoozeMetadataReader.read(file)
         }
-        val contentHash = if (!isInbox) {
+        val contentHash = if (!snoozable) {
             null
         } else {
-            unchanged?.inboxContentSha256 ?: InboxContentHash.of(file)
+            known?.inboxContentSha256 ?: InboxContentHash.of(file)
         }
 
         return NoteSummary(

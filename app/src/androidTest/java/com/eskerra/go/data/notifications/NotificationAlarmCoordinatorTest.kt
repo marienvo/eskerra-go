@@ -5,6 +5,7 @@ import com.eskerra.go.core.notifications.DesktopActivityGate
 import com.eskerra.go.core.notifications.DesktopActivityStatus
 import com.eskerra.go.core.notifications.NotificationEvent
 import com.eskerra.go.core.notifications.NotificationEventType
+import java.time.Instant
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -75,6 +76,34 @@ class NotificationAlarmCoordinatorTest {
         fixture.coordinator.reconcile(fixture.config)
         assertEquals(listOf(event(NEWEST)), fixture.pending())
         assertEquals(NOW + DesktopActivityGate.RETRY_DELAY_MILLIS, fixture.scheduler.next)
+    }
+
+    @Test
+    fun aSnoozedDatedNoteIsAnnouncedOnceAtItsDeadline() = runTest {
+        val deadline = at("2026-11-23T09:00:00")
+        val until = Instant.ofEpochMilli(deadline)
+        val fixture = Fixture(
+            markdown = mapOf(NEWEST to "---\nsnoozed_until: \"$until\"\n---\n# Open")
+        )
+        val events = listOf(
+            event(NEWEST, Long.MAX_VALUE),
+            event(NEWEST, deadline, NotificationEventType.DATED_SNOOZE)
+                .copy(key = "dated-snooze:$NEWEST:$deadline")
+        )
+        fixture.seed(listOf(event(NEWEST)))
+        fixture.scan(events, NOW)
+        fixture.coordinator.reconcile(fixture.config)
+        assertTrue(fixture.deliveries.isEmpty())
+        assertEquals(deadline, fixture.scheduler.next)
+
+        fixture.newCoordinator { deadline }.reconcile(fixture.config)
+        fixture.scan(events, deadline + 1)
+        fixture.newCoordinator { deadline + 2 }.reconcile(fixture.config)
+        assertEquals(
+            listOf(NotificationEventType.DATED_SNOOZE),
+            fixture.deliveries.flatten().map { it.type }
+        )
+        assertEquals(null, fixture.scheduler.next)
     }
 
     @Test

@@ -4,14 +4,13 @@ import android.content.Context
 import android.os.SystemClock
 import com.eskerra.go.core.model.NoteId
 import com.eskerra.go.core.model.WorkspaceConfig
+import com.eskerra.go.core.notifications.DatedNoteNotificationCandidates
 import com.eskerra.go.core.notifications.DatedNoteNotificationText
 import com.eskerra.go.core.notifications.DesktopActivityGate
 import com.eskerra.go.core.notifications.DesktopActivityStatus
 import com.eskerra.go.core.notifications.NotificationAlarmTiming
 import com.eskerra.go.core.notifications.NotificationEvent
-import com.eskerra.go.core.notifications.NotificationEventType
 import com.eskerra.go.core.repository.NoteContentRepository
-import com.eskerra.go.core.todayhub.NoteflowDatedNotes
 import com.eskerra.go.data.git.GitSyncMutex
 import com.eskerra.go.data.notes.FileNoteContentRepository
 import com.eskerra.go.data.perf.ColdStartTrace
@@ -70,10 +69,10 @@ class NotificationAlarmCoordinator(
             acknowledge(workspace, event)
         }
         val deliverable = pending.filter { it.key in decision.deliverableEventKeys }
-        for (event in deliverable.filter { it.type == NotificationEventType.DATED_NOTE }) {
+        for (event in deliverable.filter { it.isAboutDatedNote }) {
             deliverDated(config, workspace, event)
         }
-        val bundled = deliverable.filterNot { it.type == NotificationEventType.DATED_NOTE }
+        val bundled = deliverable.filterNot { it.isAboutDatedNote }
         if (bundled.isNotEmpty()) {
             // Under the lock that a switch of repository takes, so none appears after it.
             gitSyncMutex.mutex.withLock {
@@ -101,7 +100,7 @@ class NotificationAlarmCoordinator(
         gitSyncMutex.mutex.withLock {
             if (!canDeliver(config)) return@withLock
             val markdown = readLatestLocked(config, event.noteId) ?: return@withLock
-            if (!NoteflowDatedNotes.isIncomplete(markdown)) {
+            if (!DatedNoteNotificationCandidates.isStillDue(event, markdown, clock())) {
                 acknowledge(workspace, event)
                 return@withLock
             }
