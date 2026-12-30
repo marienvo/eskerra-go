@@ -75,7 +75,8 @@ class CreateInboxNoteViewModel(
         _uiState.value = current.copy(
             draft = merged.text,
             canSave = InboxNoteDraft.hasNonBlankTitle(merged.text),
-            errorMessage = null
+            errorMessage = null,
+            clearedDraft = null
         )
         lastShareImmediate = if (merged.replacedDraft) prefill.token to merged.text else null
         _prefillAppliedEvents.trySend(merged.caretOffset)
@@ -89,7 +90,8 @@ class CreateInboxNoteViewModel(
         _uiState.value = current.copy(
             draft = prefill.text,
             canSave = InboxNoteDraft.hasNonBlankTitle(prefill.text),
-            errorMessage = null
+            errorMessage = null,
+            clearedDraft = null
         )
         lastShareImmediate = prefill.token to prefill.text
         _prefillAppliedEvents.trySend(prefill.caretOffset)
@@ -124,10 +126,35 @@ class CreateInboxNoteViewModel(
         _uiState.value = current.copy(
             draft = draft,
             canSave = InboxNoteDraft.hasNonBlankTitle(draft),
-            errorMessage = null
+            errorMessage = null,
+            clearedDraft = null
         )
         // Line 1 is the user's now; a pending title upgrade for this share no longer applies.
         lastShareImmediate = null
+    }
+
+    /** Empties the draft; [undoClear] brings it back until other text takes its place. */
+    fun clearDraft() {
+        val current = _uiState.value as? CreateInboxUiState.Content ?: return
+        if (current.isSaving || current.draft.isEmpty()) return
+        _uiState.value = current.copy(
+            draft = "",
+            canSave = false,
+            errorMessage = null,
+            clearedDraft = current.draft
+        )
+        lastShareImmediate = null
+    }
+
+    fun undoClear() {
+        val current = _uiState.value as? CreateInboxUiState.Content ?: return
+        val cleared = current.clearedDraft ?: return
+        if (current.isSaving || current.draft.isNotEmpty()) return
+        _uiState.value = current.copy(
+            draft = cleared,
+            canSave = InboxNoteDraft.hasNonBlankTitle(cleared),
+            clearedDraft = null
+        )
     }
 
     fun save() {

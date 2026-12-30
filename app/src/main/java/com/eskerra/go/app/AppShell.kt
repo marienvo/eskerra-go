@@ -115,6 +115,9 @@ private fun ShellPill(
             fieldSignal = input.fieldSignal,
             onFieldSignalHandled = input.onFieldSignalHandled,
             notePlaceholder = input.notePlaceholder,
+            canUndoClear = input.canUndoClear,
+            onClear = input.onClear,
+            onUndoClear = input.onUndoClear,
             modifier = pillModifier
         )
     }

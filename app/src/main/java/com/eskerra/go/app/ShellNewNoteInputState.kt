@@ -37,7 +37,10 @@ internal data class ShellNewNoteInputState(
     val onFieldSignalHandled: () -> Unit = {},
     val onTextSelected: (String) -> Unit = {},
     val onMissingLinkTapped: (String) -> Unit = {},
-    val placeholder: String = INBOX_NOTE_PLACEHOLDER
+    val placeholder: String = INBOX_NOTE_PLACEHOLDER,
+    val canUndoClear: Boolean = false,
+    val onClear: () -> Unit = {},
+    val onUndoClear: () -> Unit = {}
 )
 
 @Composable
@@ -173,7 +176,10 @@ private fun rememberComposerState(
         fieldSignal = fieldSignal,
         onFieldSignalHandled = { fieldSignal = null },
         onTextSelected = onTextSelected,
-        onMissingLinkTapped = onMissingLinkTapped
+        onMissingLinkTapped = onMissingLinkTapped,
+        canUndoClear = content?.clearedDraft != null,
+        onClear = viewModel::clearDraft,
+        onUndoClear = viewModel::undoClear
     )
 }
 

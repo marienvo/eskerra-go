@@ -24,6 +24,8 @@ class ShellNewNoteInputTest {
 
     private var searchMode by mutableStateOf(false)
     private var query by mutableStateOf("")
+    private var draft by mutableStateOf("")
+    private var clearedDraft by mutableStateOf<String?>(null)
     private var signal by mutableStateOf<ShellFieldSignal?>(null)
 
     @Test
@@ -52,6 +54,60 @@ class ShellNewNoteInputTest {
         compose.onNode(hasSetTextAction()).assertIsFocused()
         compose.runOnIdle { assertEquals("", query) }
         compose.onNodeWithContentDescription("Clear search").assertDoesNotExist()
+    }
+
+    @Test
+    fun onlyAMultilineDraftCanBeCleared() {
+        draft = "One line"
+        showComposer()
+        compose.onNodeWithContentDescription("Clear note").assertDoesNotExist()
+
+        compose.runOnIdle { draft = "Title\nBody" }
+
+        compose.onNodeWithContentDescription("Clear note").assertIsDisplayed()
+    }
+
+    @Test
+    fun clearKeepsFocusAndUndoBringsTheDraftBack() {
+        draft = "Title\nBody"
+        showComposer()
+
+        compose.onNodeWithContentDescription("Clear note").performClick()
+
+        compose.onNode(hasSetTextAction()).assertIsFocused()
+        compose.runOnIdle { assertEquals("", draft) }
+        compose.onNodeWithContentDescription("Clear note").assertDoesNotExist()
+
+        compose.onNodeWithContentDescription("Undo clear").performClick()
+
+        compose.onNode(hasSetTextAction()).assertIsFocused()
+        compose.runOnIdle { assertEquals("Title\nBody", draft) }
+        compose.onNodeWithContentDescription("Undo clear").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Clear note").assertIsDisplayed()
+    }
+
+    private fun showComposer() {
+        compose.setContent {
+            ShellNewNoteInput(
+                searchMode = false,
+                onSearchModeChange = {},
+                value = draft,
+                onValueChange = { draft = it },
+                onSubmit = {},
+                submitEnabled = true,
+                isSaving = false,
+                errorMessage = null,
+                canUndoClear = clearedDraft != null,
+                onClear = {
+                    clearedDraft = draft
+                    draft = ""
+                },
+                onUndoClear = {
+                    draft = clearedDraft.orEmpty()
+                    clearedDraft = null
+                }
+            )
+        }
     }
 
     /** As the shell does: the entry on More, the field on the search page. */
