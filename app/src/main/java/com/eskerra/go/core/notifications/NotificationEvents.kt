@@ -14,7 +14,6 @@ enum class NotificationEventType {
     SNOOZE,
     DATED_NOTE,
     FUTURE_DATED_NOTE,
-    DATED_REMINDER,
     REMINDER
 }
 

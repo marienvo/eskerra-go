@@ -13,7 +13,7 @@ import org.json.JSONObject
 
 /** Transactionally stores the last complete scan and queues newly due occurrences. */
 class NotificationSnapshotStore(context: Context) :
-    SQLiteOpenHelper(context.applicationContext, "notification-events.db", null, 5),
+    SQLiteOpenHelper(context.applicationContext, "notification-events.db", null, 6),
     NotificationSnapshotPersistence {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -30,24 +30,22 @@ class NotificationSnapshotStore(context: Context) :
                 "note_id TEXT NOT NULL, type TEXT NOT NULL, due_at INTEGER NOT NULL, " +
                 "message TEXT, PRIMARY KEY(workspace, event_key))"
         )
-        DatedNoteSnapshotStore.create(db)
-        DatedReminderStore.create(db)
+        DatedNoteBaselineStore.create(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        if (newVersion != 5 || oldVersion !in 1 until newVersion) {
+        if (newVersion != 6 || oldVersion !in 1 until newVersion) {
             error("Unsupported notification database upgrade: $oldVersion to $newVersion")
         }
         if (oldVersion < 2) createReminderCache(db)
         if (oldVersion < 3) {
             db.execSQL("ALTER TABLE snapshot ADD COLUMN message TEXT")
             db.execSQL("ALTER TABLE pending ADD COLUMN message TEXT")
-            DatedNoteSnapshotStore.create(db)
+            DatedNoteBaselineStore.create(db)
         }
-        if (oldVersion < 4) DatedReminderStore.create(db)
-        if (oldVersion in 3 until 5) {
-            db.execSQL("ALTER TABLE dated_notes ADD COLUMN first_available_at INTEGER")
-        }
+        // They served the daily repetition of dated notes, which is gone.
+        db.execSQL("DROP TABLE IF EXISTS dated_notes")
+        db.execSQL("DROP TABLE IF EXISTS dated_handled")
     }
 
     override fun replaceSnapshot(workspace: String, events: List<NotificationEvent>, now: Long) {
@@ -62,9 +60,9 @@ class NotificationSnapshotStore(context: Context) :
             val previous = if (lastScan == null) null else readSnapshot(db, workspace)
             val due = NotificationEvents.newlyDue(previous, lastScan ?: 0L, events, now).filter {
                 it.type != NotificationEventType.DATED_NOTE ||
-                    DatedNoteSnapshotStore.hasBaseline(db, workspace)
+                    DatedNoteBaselineStore.exists(db, workspace)
             }
-            DatedNoteSnapshotStore.replace(db, workspace, events, now)
+            DatedNoteBaselineStore.record(db, workspace)
             if (previous != null) migratePending(db, workspace, previous, events)
             db.delete("snapshot", "workspace = ?", arrayOf(workspace))
             for (event in events.distinctBy { it.key }) {
@@ -183,9 +181,7 @@ class NotificationSnapshotStore(context: Context) :
                 "snapshot",
                 "scan_meta",
                 "reminder_cache",
-                "dated_notes",
-                "dated_baseline",
-                "dated_handled"
+                "dated_baseline"
             )) {
                 db.delete(table, "workspace = ?", arrayOf(workspace))
             }

@@ -6,12 +6,9 @@ import com.eskerra.go.core.model.NoteContent
 import com.eskerra.go.core.model.NoteId
 import com.eskerra.go.core.model.NotePath
 import com.eskerra.go.core.model.WorkspaceConfig
-import com.eskerra.go.core.notifications.DatedReminderHandled
-import com.eskerra.go.core.notifications.DatedReminderSettings
 import com.eskerra.go.core.notifications.DesktopActivityStatus
 import com.eskerra.go.core.notifications.NotificationEvent
 import com.eskerra.go.core.notifications.NotificationEventType
-import com.eskerra.go.core.repository.DatedReminderSettingsRepository
 import com.eskerra.go.core.repository.NoteContentRepository
 import com.eskerra.go.data.git.GitSyncMutex
 import java.io.File
@@ -26,7 +23,6 @@ internal class Fixture(
     private val deliverResult: Boolean = true,
     private val onDesktopCheck: () -> Unit = {},
     private val currentTime: () -> Long = { NOW },
-    private val settingsSequence: List<DatedReminderSettings> = emptyList(),
     private val workspaceCurrent: () -> Boolean = { true }
 ) {
     val context = ApplicationProvider.getApplicationContext<Context>()
@@ -62,18 +58,6 @@ internal class Fixture(
             )
         }
     }
-    var repetitionEnabled = true
-    private var settingsReads = 0
-    private val settings = object : DatedReminderSettingsRepository {
-        override fun load(): DatedReminderSettings {
-            if (settingsSequence.isNotEmpty()) {
-                val index = settingsReads++.coerceAtMost(settingsSequence.lastIndex)
-                return settingsSequence[index]
-            }
-            return DatedReminderSettings(enabled = repetitionEnabled)
-        }
-        override fun save(settings: DatedReminderSettings) = Result.success(Unit)
-    }
     val coordinator = newCoordinator()
 
     init {
@@ -81,7 +65,7 @@ internal class Fixture(
             .edit().putBoolean("enabled", true).commit()
     }
 
-    fun newCoordinator() = NotificationAlarmCoordinator(
+    fun newCoordinator(clock: () -> Long = currentTime) = NotificationAlarmCoordinator(
         context = context,
         filesDir = File("."),
         loadDesktopActivity = { _, _ ->
@@ -92,31 +76,28 @@ internal class Fixture(
         scheduler = scheduler,
         gitSyncMutex = mutex,
         notes = notes,
-        reminderSettings = settings,
         delivery = { events, _ ->
             deliveries += events
             deliveriesInsideMutex += mutex.mutex.isLocked
             deliverResult
         },
         isCurrentWorkspace = { workspaceCurrent() },
-        clock = currentTime,
-        zone = { ZONE }
+        clock = clock
     )
 
-    fun seed(events: List<NotificationEvent>) {
-        NotificationSnapshotStore(context).use {
-            it.replaceSnapshot(workspace, events, FIRST_SEEN)
-        }
+    fun seed(events: List<NotificationEvent>) = scan(events, FIRST_SEEN)
+
+    /** [event] turns up after the silent first scan, so it is due. */
+    fun seedNew(event: NotificationEvent) {
+        scan(emptyList(), FIRST_SEEN)
+        scan(listOf(event), NOW - 1)
     }
 
-    fun handled() = NotificationSnapshotStore(context).use {
-        it.datedReminderHandled(workspace)
+    fun scan(events: List<NotificationEvent>, at: Long) {
+        NotificationSnapshotStore(context).use { it.replaceSnapshot(workspace, events, at) }
     }
 
     fun pending() = NotificationSnapshotStore(context).use { it.pending(workspace) }
-
-    fun handledKey(noteId: String) =
-        com.eskerra.go.core.notifications.DatedReminderHandled(noteId, "2026-11-22")
 }
 
 internal class FakeScheduler : NotificationAlarmScheduling {
@@ -133,7 +114,6 @@ internal class FakeScheduler : NotificationAlarmScheduling {
 val ZONE: ZoneId = ZoneId.of("Europe/Amsterdam")
 val NOW = at("2026-11-22T08:00:00")
 val FIRST_SEEN = at("2026-11-01T08:00:00")
-const val OLDER = "Flow/Work/2026-11-21.md"
 const val NEWEST = "Flow/Work/2026-11-22.md"
 
 fun at(value: String): Long = LocalDateTime.parse(value).atZone(ZONE)

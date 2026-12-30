@@ -99,7 +99,6 @@ class NotificationSnapshotStoreTest {
         }
         NotificationSnapshotStore(context).use { store ->
             assertEquals("inbox:a", store.pending(workspace).single().key)
-            assertEquals(emptyList<NotificationEvent>(), store.datedNotes(workspace))
             val existingInbox = NotificationEvent(
                 "inbox:a",
                 "Inbox/a.md",
@@ -114,12 +113,11 @@ class NotificationSnapshotStoreTest {
             )
             store.replaceSnapshot(workspace, listOf(existingInbox, existingDated), 300)
             assertEquals(listOf("inbox:a"), store.pending(workspace).map { it.key })
-            assertEquals(1, store.datedNotes(workspace).size)
         }
     }
 
     @Test
-    fun upgradeFromVersionFourAddsAvailabilityWithoutRecreatingHandledTable() {
+    fun upgradeFromVersionFiveDropsTheDailyRepetitionTables() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val workspace = "test-${UUID.randomUUID()}"
         context.deleteDatabase("notification-events.db")
@@ -145,7 +143,8 @@ class NotificationSnapshotStoreTest {
             db.execSQL(
                 "CREATE TABLE dated_notes (workspace TEXT NOT NULL, note_id TEXT NOT NULL, " +
                     "folder TEXT NOT NULL, date TEXT NOT NULL, first_seen_at INTEGER NOT NULL, " +
-                    "message TEXT NOT NULL, PRIMARY KEY(workspace, note_id))"
+                    "message TEXT NOT NULL, first_available_at INTEGER, " +
+                    "PRIMARY KEY(workspace, note_id))"
             )
             db.execSQL("CREATE TABLE dated_baseline (workspace TEXT PRIMARY KEY)")
             db.execSQL(
@@ -161,26 +160,20 @@ class NotificationSnapshotStoreTest {
                 "INSERT INTO dated_handled (workspace, note_id, day) VALUES (?, ?, ?)",
                 arrayOf(workspace, "Flow/Work/2026-11-01.md", "2026-11-01")
             )
-            db.version = 4
+            db.version = 5
         }
         NotificationSnapshotStore(context).use { store ->
             assertEquals("inbox:a", store.pending(workspace).single().key)
-            val handled = store.datedReminderHandled(workspace).single()
-            assertEquals("Flow/Work/2026-11-01.md", handled.noteId)
-            assertEquals("2026-11-01", handled.day)
-            val event = NotificationEvent(
-                "dated:Flow/Work/2026-11-01.md",
-                "Flow/Work/2026-11-01.md",
-                NotificationEventType.DATED_NOTE,
-                0
-            )
-            store.replaceSnapshot(workspace, listOf(event), 300)
-            assertEquals(300L, store.datedNotes(workspace).single().firstAvailableAtEpochMillis)
+            val left = store.readableDatabase.rawQuery(
+                "SELECT name FROM sqlite_master WHERE name IN ('dated_notes', 'dated_handled')",
+                null
+            ).use { it.count }
+            assertEquals(0, left)
         }
     }
 
     @Test
-    fun datedNotesRetainFirstSeenAndQueueEveryNewNote() {
+    fun everyNewDatedNoteIsQueuedOnce() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val workspace = "test-${UUID.randomUUID()}"
         val first = NotificationEvent(
@@ -201,31 +194,6 @@ class NotificationSnapshotStoreTest {
             store.replaceSnapshot(workspace, listOf(first), 100)
             store.replaceSnapshot(workspace, listOf(first.copy(message = "Updated"), second), 200)
             assertEquals(listOf(second), store.pending(workspace))
-            val stored = store.datedNotes(workspace).single { it.noteId == first.noteId }
-            assertEquals(100L, stored.firstSeenAtEpochMillis)
-            assertEquals("Updated", stored.message)
-        }
-    }
-
-    @Test
-    fun firstAvailableTimestampIsSetOnceWhenFutureNoteBecomesAvailable() {
-        val context = ApplicationProvider.getApplicationContext<Context>()
-        val workspace = "test-${UUID.randomUUID()}"
-        val noteId = "Flow/Work/2026-11-25.md"
-        val future = NotificationEvent(
-            "dated:$noteId",
-            noteId,
-            NotificationEventType.FUTURE_DATED_NOTE,
-            Long.MAX_VALUE
-        )
-        val available = future.copy(type = NotificationEventType.DATED_NOTE, dueAtEpochMillis = 0)
-        NotificationSnapshotStore(context).use { store ->
-            store.replaceSnapshot(workspace, listOf(future), 100)
-            assertEquals(null, store.datedNotes(workspace).single().firstAvailableAtEpochMillis)
-            store.replaceSnapshot(workspace, listOf(available), 200)
-            assertEquals(200L, store.datedNotes(workspace).single().firstAvailableAtEpochMillis)
-            store.replaceSnapshot(workspace, listOf(available), 300)
-            assertEquals(200L, store.datedNotes(workspace).single().firstAvailableAtEpochMillis)
         }
     }
 

@@ -38,7 +38,7 @@ object PostSyncNotificationRefresh {
                     if (changed && config != null) {
                         NotificationSnapshotStore(context).use {
                             if (value) {
-                                it.resetDatedRegistration(notificationWorkspaceKey(config))
+                                it.resetDatedBaseline(notificationWorkspaceKey(config))
                             } else {
                                 it.clearWorkspace(notificationWorkspaceKey(config))
                             }

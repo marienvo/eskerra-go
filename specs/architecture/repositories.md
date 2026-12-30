@@ -8,8 +8,8 @@ The app can hold several Git repositories, all of them fully on the device. One 
 - Home, inbox, search, shares, reminders, notifications and *Sync settings* are about the active repository only.
 - **Every sync request is for all repositories with a remote**, whoever makes it (button, note write, boot, foreground return, network, periodic job). The active one goes first.
 - A sync problem of another repository shows in the app only: in the dot on More (the worst of all), on the Repositories tile and in its row. Android notifications about sync are for the active one.
-- Device name, the notification switch and the reminder time are per device, not per repository.
-- After a switch the first notification scan is silent: it only sets the baseline, so nothing is announced that happened meanwhile. Daily repetition of existing dated notes therefore starts the day after.
+- Device name and the notification switch are per device, not per repository.
+- After a switch the first notification scan is silent: it only sets the baseline, so nothing is announced that happened meanwhile.
 - The active repository cannot be removed. Removing another asks first, and tells how many notes are not pushed, that this is unknown, or that there is no remote at all. The remote is never touched.
 
 ## Identity and storage

@@ -44,8 +44,7 @@ internal object NotificationCopyFormatter {
             NotificationEventType.INBOX -> "New inbox item"
             NotificationEventType.SNOOZE -> "Snooze ended"
             NotificationEventType.DATED_NOTE,
-            NotificationEventType.FUTURE_DATED_NOTE,
-            NotificationEventType.DATED_REMINDER ->
+            NotificationEventType.FUTURE_DATED_NOTE ->
                 event.noteId.substringBeforeLast('/', "").substringAfterLast('/')
                     .ifEmpty { name }
             NotificationEventType.REMINDER -> return reminder(event, name, zone)

@@ -43,7 +43,7 @@ class NavigationFlickerTest : NoteflowPerfTest() {
                     recorder.tap(index, "inbox-to-home-tab") { clickableWithText("Home") },
                     recorder.tap(index, "home-to-more") { clickableWithText("More") },
                     recorder.tap(index, "more-to-settings") {
-                        clickableWithText("Reminder settings")
+                        clickableWithText("Sync settings")
                     },
                     recorder.back(activity, index, "settings-to-more"),
                     recorder.back(activity, index, "more-to-home")
