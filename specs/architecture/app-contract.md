@@ -71,7 +71,7 @@ content scrolls. More is not about a workspace, but a title that comes and goes 
 ### Editing
 
 Every note that opens in the reader can be edited: inbox, Board and dated notes, `Today.md` and any
-other. A week is edited from Home, all columns on one page; see
+other. A week is edited from Home, all columns on one page, and has no Delete; see
 [noteflow-parity.md](noteflow-parity.md). Of an inbox note
 the editor hides the `# ` of the title; every other file it shows whole, frontmatter included, and
 changes nothing that was not typed. If such a note changed elsewhere meanwhile, the first save only says

@@ -77,6 +77,9 @@ abstract class NoteflowPerfTest {
     protected fun isOnScreen(text: String): Boolean =
         findNode { it.text?.toString() == text } != null
 
+    protected fun isDescribedOnScreen(description: String): Boolean =
+        findNode { it.contentDescription?.toString() == description } != null
+
     private fun AccessibilityNodeInfo.says(wanted: String): Boolean = text?.toString() == wanted ||
         (0 until childCount).any { getChild(it)?.says(wanted) == true }
 

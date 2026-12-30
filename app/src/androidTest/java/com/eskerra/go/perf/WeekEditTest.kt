@@ -71,6 +71,7 @@ class WeekEditTest : NoteflowPerfTest() {
         assertEquals("Back at the same week", week, weekFile(hub))
 
         click(iconButton("Edit"))
+        assertFalse("A week has no Delete", isDescribedOnScreen("Delete"))
         type("Later", "")
         click(clickableWithText("Save"))
         assertFalse(week.exists())

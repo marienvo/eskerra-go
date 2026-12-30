@@ -60,10 +60,8 @@ fun NoteEditorScreen(
             "Back",
             leave
         )
-        // A week may have no file, and then there is nothing to delete.
-        if (state is NoteEditorUiState.Content &&
-            !(state.note.isWeek && state.note.markdown.isEmpty())
-        ) {
+        // A week is part of its noteflow, not a note to delete.
+        if (state is NoteEditorUiState.Content && !state.note.isWeek) {
             DeleteButton(state, onDelete)
         }
     }

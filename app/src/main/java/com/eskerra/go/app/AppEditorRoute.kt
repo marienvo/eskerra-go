@@ -92,10 +92,7 @@ internal fun NavGraphBuilder.editorGraph(ctx: AppNavGraphContext) {
             onDiscard = editorViewModel::discard,
             onDelete = {
                 editorViewModel.delete {
-                    val isWeek = editorViewModel.editsWeek
-                    ctx.noteEditing.delete(ctx.currentConfig, ctx.filesDir, noteId).onSuccess {
-                        if (isWeek) reloadWithinBudget(ctx.todayHubViewModel)()
-                    }
+                    ctx.noteEditing.delete(ctx.currentConfig, ctx.filesDir, noteId)
                 }
             }
         )
