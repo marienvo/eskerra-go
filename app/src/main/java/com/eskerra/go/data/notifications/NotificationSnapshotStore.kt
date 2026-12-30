@@ -197,12 +197,23 @@ class NotificationSnapshotStore(context: Context) :
         workspace
     ).values.toList()
 
+    /**
+     * Takes a delivered occurrence off the queue, and its deadline off the snapshot: the alarm goes
+     * off between two scans, and the next one would take it for newly due.
+     */
     fun acknowledge(workspace: String, eventKey: String, dueAtEpochMillis: Long) {
-        writableDatabase.delete(
-            "pending",
-            "workspace = ? AND event_key = ? AND due_at = ?",
-            arrayOf(workspace, eventKey, dueAtEpochMillis.toString())
-        )
+        val db = writableDatabase
+        val occurrence = "workspace = ? AND event_key = ? AND due_at = ?"
+        val arguments = arrayOf(workspace, eventKey, dueAtEpochMillis.toString())
+        db.beginTransaction()
+        try {
+            db.delete("pending", occurrence, arguments)
+            val delivered = ContentValues().apply { put("due_at", Long.MAX_VALUE) }
+            db.update("snapshot", delivered, occurrence, arguments)
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
     }
 
     private fun readSnapshot(

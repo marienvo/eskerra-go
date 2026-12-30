@@ -257,6 +257,25 @@ class NotificationSnapshotStoreTest {
     }
 
     @Test
+    fun anOccurrenceDeliveredBetweenTwoScansIsNotQueuedAgain() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val workspace = "test-${UUID.randomUUID()}"
+        val snooze = NotificationEvent(
+            "snooze:Inbox/a.md:500",
+            "Inbox/a.md",
+            NotificationEventType.SNOOZE,
+            500
+        )
+        NotificationSnapshotStore(context).use { store ->
+            store.replaceSnapshot(workspace, listOf(snooze), 100)
+            store.acknowledge(workspace, snooze.key, 500)
+            store.replaceSnapshot(workspace, listOf(snooze), 600)
+            store.replaceSnapshot(workspace, listOf(snooze), 700)
+            assertEquals(emptyList<NotificationEvent>(), store.pending(workspace))
+        }
+    }
+
+    @Test
     fun acknowledgementDoesNotDeleteChangedDeadline() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val workspace = "test-${UUID.randomUUID()}"
