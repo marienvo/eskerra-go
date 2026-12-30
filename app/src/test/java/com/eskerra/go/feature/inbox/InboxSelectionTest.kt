@@ -3,6 +3,7 @@ package com.eskerra.go.feature.inbox
 import com.eskerra.go.core.inbox.InboxEntry
 import com.eskerra.go.core.model.NoteId
 import com.eskerra.go.core.model.NoteSummary
+import com.eskerra.go.core.model.NoteToken
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -40,6 +41,27 @@ class InboxSelectionTest {
         assertFalse(selection.holdsNotes)
         assertTrue(selection.isSelected(action))
         assertFalse(selection.canSelect(note))
+    }
+
+    @Test
+    fun notesAndDatedNotesCanBeSnoozedButNoLines() {
+        val token = NoteToken(
+            kind = NoteToken.Kind.ACTION,
+            slug = "a",
+            stamp = "2026-01-01_0900",
+            text = "@[a]2026-01-01_0900",
+            anchor = "",
+            ordinal = 0,
+            position = 0,
+            display = "Plan"
+        )
+        val line = InboxEntry.Token(NoteId("Plan.md"), token, 1L)
+        val rows = shown + line
+
+        assertTrue(InboxSelection(rows, setOf(note.noteId), emptySet()).canSnooze)
+        assertTrue(InboxSelection(rows, emptySet(), setOf(action.key)).canSnooze)
+        assertFalse(InboxSelection(rows, emptySet(), setOf(action.key, line.key)).canSnooze)
+        assertFalse(InboxSelection(rows, emptySet(), emptySet()).canSnooze)
     }
 
     @Test

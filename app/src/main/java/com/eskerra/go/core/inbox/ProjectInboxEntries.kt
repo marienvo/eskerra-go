@@ -91,7 +91,11 @@ object ProjectInboxEntries {
                 InboxNotePath.inboxHubFolderOf(it.id.value) == scope.hubFolder &&
                 it.snoozedUntilEpochMillis <= nowEpochMillis
         }.map { InboxEntry.Note(it) }
-        val dated = scope.datedNotes.map { InboxEntry.DatedNote(it.note, it.folder) }
+        // From [notes], which follow a write at once; the scope waits for the hub to load again.
+        val snoozed = notes.filter { it.snoozedUntilEpochMillis > nowEpochMillis }
+            .mapTo(HashSet()) { it.id }
+        val dated = scope.datedNotes.filter { it.note.id !in snoozed }
+            .map { InboxEntry.DatedNote(it.note, it.folder) }
         return (inbox + dated + tokens(notes, scope, nowEpochMillis, zone)).sortedWith(order)
     }
 

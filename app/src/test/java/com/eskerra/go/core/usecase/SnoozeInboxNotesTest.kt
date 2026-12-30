@@ -59,6 +59,34 @@ class SnoozeInboxNotesTest {
     }
 
     @Test
+    fun acceptsDatedNotesButNoOtherNoteOutsideTheInbox() = runBlocking {
+        val writer = object : InboxSnoozeRepository {
+            override suspend fun snooze(
+                config: WorkspaceConfig,
+                filesDir: File,
+                note: NoteSummary,
+                until: Instant
+            ): Result<Unit> = Result.success(Unit)
+        }
+        val dated = NoteId("Flow/Work/2026-11-01.md")
+        val others = listOf("Flow/Work/plan.md", "Flow/Work/2026-13-01.md", "2026-11-01.md")
+            .map(::NoteId)
+        val outcome = SnoozeInboxNotes(
+            writer,
+            NoteRegistryCache(FakeNoteRegistryRepository()),
+            NoteContentCache(FakeNoteContentRepository())
+        )(
+            WorkspaceConfig("Test", "vault", null, "main", 1),
+            File("."),
+            listOf(dated) + others,
+            (listOf(dated) + others).map { NoteSummary(it, "", "", false) },
+            Instant.parse("2026-11-02T08:00:00Z")
+        )
+        assertEquals(listOf(dated), outcome.succeeded)
+        assertEquals(others, outcome.failed)
+    }
+
+    @Test
     fun reportsCompletedWritesWhenRegistryRefreshThrows() = runBlocking {
         val registry = object : NoteRegistryCachePort {
             override val registry = MutableStateFlow<NoteRegistry?>(null)

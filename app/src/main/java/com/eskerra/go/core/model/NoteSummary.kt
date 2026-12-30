@@ -12,6 +12,7 @@ data class NoteSummary(
     val lastModifiedEpochMillis: Long = 0L,
     val sizeBytes: Long = 0L,
     val snoozedUntilEpochMillis: Long = 0L,
+    /** Of an inbox or dated note: the revision a snooze is written to. */
     val inboxContentSha256: String? = null,
     val tokens: List<NoteToken> = emptyList(),
     /** How [snippet] and [tokens] were derived; an older version is read again. */

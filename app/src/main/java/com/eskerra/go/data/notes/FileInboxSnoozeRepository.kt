@@ -6,6 +6,7 @@ import com.eskerra.go.core.model.NotePath
 import com.eskerra.go.core.model.NoteSummary
 import com.eskerra.go.core.model.WorkspaceConfig
 import com.eskerra.go.core.repository.InboxSnoozeRepository
+import com.eskerra.go.core.todayhub.NoteflowDatedNotes
 import com.eskerra.go.data.git.GitSyncMutex
 import com.eskerra.go.data.workspace.WorkspacePaths
 import java.io.File
@@ -17,7 +18,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-/** Reads and updates one direct inbox child under the shared sync mutex. */
+/** Reads and updates one inbox or dated note under the shared sync mutex. */
 class FileInboxSnoozeRepository(private val syncMutex: GitSyncMutex) : InboxSnoozeRepository {
     override suspend fun snooze(
         config: WorkspaceConfig,
@@ -28,7 +29,9 @@ class FileInboxSnoozeRepository(private val syncMutex: GitSyncMutex) : InboxSnoo
         syncMutex.mutex.withLock {
             runCatching {
                 val path = NotePath.fromRelativePath(note.id.value).getOrThrow().value
-                require(InboxNotePath.isInboxRelativePath(path)) { "Not an inbox note" }
+                require(
+                    InboxNotePath.isInboxRelativePath(path) || NoteflowDatedNotes.hasDatedPath(path)
+                ) { "Not an inbox or dated note" }
                 val root = WorkspacePaths.resolve(filesDir, config.relativePath).getOrThrow()
                 require(root.isDirectory) { "Workspace missing" }
                 val target = File(root, path)
@@ -54,7 +57,7 @@ class FileInboxSnoozeRepository(private val syncMutex: GitSyncMutex) : InboxSnoo
                     "Note is not valid UTF-8"
                 }
                 val updated = InboxSnoozePatch.apply(original, until).getOrThrow()
-                val parent = requireNotNull(target.parentFile) { "Missing inbox directory" }
+                val parent = requireNotNull(target.parentFile) { "Missing note directory" }
                 val temporary = Files.createTempFile(parent.toPath(), ".snooze-", ".tmp")
                 try {
                     Files.write(temporary, updated.toByteArray(Charsets.UTF_8))

@@ -7,13 +7,18 @@ data class NotificationEvent(
     val type: NotificationEventType,
     val dueAtEpochMillis: Long,
     val message: String? = null
-)
+) {
+    /** Delivered on its own, after a last look at the note. */
+    val isAboutDatedNote: Boolean get() = type == NotificationEventType.DATED_NOTE ||
+        type == NotificationEventType.DATED_SNOOZE
+}
 
 enum class NotificationEventType {
     INBOX,
     SNOOZE,
     DATED_NOTE,
     FUTURE_DATED_NOTE,
+    DATED_SNOOZE,
     REMINDER
 }
 

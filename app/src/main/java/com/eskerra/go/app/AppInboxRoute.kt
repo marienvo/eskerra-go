@@ -65,7 +65,8 @@ internal fun AppInboxRoute(ctx: AppNavGraphContext, entry: NavBackStackEntry) {
             doneActions = InboxDoneActions(
                 onToggle = host.done::toggle,
                 onClear = host.done::clear,
-                onMarkDone = host.done::markDone
+                onMarkDone = host.done::markDone,
+                onSnooze = host.done::snooze
             )
         )
     }

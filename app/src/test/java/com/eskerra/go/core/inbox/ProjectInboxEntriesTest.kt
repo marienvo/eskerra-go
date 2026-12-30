@@ -47,6 +47,19 @@ class ProjectInboxEntriesTest {
     }
 
     @Test
+    fun aSnoozedDatedNoteReturnsAtItsDeadlineWhateverTheScopeStillHolds() {
+        val listed = note("Work/Journal/2026-01-01.md", 2).copy(isInbox = false)
+        val scope = InboxScope("Work", listOf(UnreadDatedNote("Journal", listed)))
+        val source = NoteRegistry(listOf(listed.copy(snoozedUntilEpochMillis = 20)))
+            .inboxSourceNotes
+
+        fun shownAt(now: Long) = paths(ProjectInboxEntries.project(source, scope, now))
+        assertEquals(emptyList<String>(), shownAt(19))
+        assertEquals(20L, ProjectInboxEntries.nextChange(source, 19))
+        assertEquals(listOf("Work/Journal/2026-01-01.md"), shownAt(20))
+    }
+
+    @Test
     fun breaksTiesNumerically() {
         val entries = ProjectInboxEntries.project(
             notes = listOf("note10", "Note2", "note1").map { note("Inbox/$it.md", 5) },

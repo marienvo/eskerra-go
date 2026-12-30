@@ -65,6 +65,7 @@ class InboxSelectionBarTest {
                         InboxSelectionActionBar(
                             selectedCount = 1,
                             holdsNotes = true,
+                            canSnooze = true,
                             isBusy = false,
                             error = null,
                             onDelete = {},

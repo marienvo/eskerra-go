@@ -10,7 +10,6 @@ import androidx.core.app.NotificationManagerCompat
 import com.eskerra.go.MainActivity
 import com.eskerra.go.R
 import com.eskerra.go.core.notifications.NotificationEvent
-import com.eskerra.go.core.notifications.NotificationEventType
 import com.eskerra.go.core.notifications.ReminderCandidates
 import java.time.ZoneId
 
@@ -25,7 +24,7 @@ class NotificationDelivery(private val context: Context) : NotificationEventDeli
         val manager = NotificationManagerCompat.from(context)
         if (!manager.areNotificationsEnabled()) return false
         createChannel()
-        val dated = events.singleOrNull()?.type == NotificationEventType.DATED_NOTE
+        val dated = events.singleOrNull()?.isAboutDatedNote == true
         val notificationId = if (dated) {
             runCatching { DatedNotificationIdStore(context).idFor(events.single().noteId) }
                 .getOrElse { return false }
