@@ -27,7 +27,10 @@ data class ShellInputPresentation(
     val errorMessage: String?,
     val fieldSignal: ShellFieldSignal?,
     val onFieldSignalHandled: () -> Unit,
-    val notePlaceholder: String = INBOX_NOTE_PLACEHOLDER
+    val notePlaceholder: String = INBOX_NOTE_PLACEHOLDER,
+    val canUndoClear: Boolean = false,
+    val onClear: () -> Unit = {},
+    val onUndoClear: () -> Unit = {}
 )
 
 internal data class AppShellInputState(
@@ -125,6 +128,9 @@ internal fun buildShellInputPresentation(
         errorMessage = newNoteInputState.errorMessage,
         fieldSignal = newNoteInputState.fieldSignal,
         onFieldSignalHandled = newNoteInputState.onFieldSignalHandled,
-        notePlaceholder = newNoteInputState.placeholder
+        notePlaceholder = newNoteInputState.placeholder,
+        canUndoClear = newNoteInputState.canUndoClear,
+        onClear = newNoteInputState.onClear,
+        onUndoClear = newNoteInputState.onUndoClear
     )
 }

@@ -109,6 +109,33 @@ class AppShellInputStateTest {
         assertEquals(1, searchHandled)
     }
 
+    @Test
+    fun onlyNoteModeOffersClearAndUndo() {
+        var cleared = 0
+        var undone = 0
+        fun presentation(searchMode: Boolean) = buildShellInputPresentation(
+            searchMode = searchMode,
+            searchQuery = "",
+            newNoteInputState = newNoteState().copy(
+                canUndoClear = true,
+                onClear = { cleared++ },
+                onUndoClear = { undone++ }
+            ),
+            onSearchModeChange = {},
+            onSearchQueryChange = {}
+        )
+
+        listOf(presentation(searchMode = false), presentation(searchMode = true)).forEach {
+            it.onClear()
+            it.onUndoClear()
+        }
+
+        assertTrue(presentation(searchMode = false).canUndoClear)
+        assertFalse(presentation(searchMode = true).canUndoClear)
+        assertEquals(1, cleared)
+        assertEquals(1, undone)
+    }
+
     private fun newNoteState(
         draft: String = "",
         isSaving: Boolean = false,

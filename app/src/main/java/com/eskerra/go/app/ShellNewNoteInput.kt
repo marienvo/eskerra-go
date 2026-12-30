@@ -60,6 +60,9 @@ internal const val BOARD_NOTE_PLACEHOLDER = "New board note..."
  * [value]/[onValueChange] to the inbox-note draft or the search query. Search starts at
  * [ShellSearchEntry]; inside search the pill shows back and clear instead of save.
  *
+ * A multi-line draft has a clear button; [canUndoClear] offers the cleared text back while the
+ * field is still empty.
+ *
  * [fieldSignal] carries one-shot focus/caret instructions (a share prefilling the draft, a save
  * releasing the keyboard, the search button asking for the keyboard) and is handed back through
  * [onFieldSignalHandled]. The text remains owned by the caller; only the selection lives here.
@@ -77,7 +80,10 @@ fun ShellNewNoteInput(
     modifier: Modifier = Modifier,
     fieldSignal: ShellFieldSignal? = null,
     onFieldSignalHandled: () -> Unit = {},
-    notePlaceholder: String = INBOX_NOTE_PLACEHOLDER
+    notePlaceholder: String = INBOX_NOTE_PLACEHOLDER,
+    canUndoClear: Boolean = false,
+    onClear: () -> Unit = {},
+    onUndoClear: () -> Unit = {}
 ) {
     // A draft with a line break has its full height at once, instead of growing after a frame.
     var isMultiline by remember { mutableStateOf('\n' in value) }
@@ -146,6 +152,10 @@ fun ShellNewNoteInput(
     }
 
     val placeholder = if (searchMode) SEARCH_PLACEHOLDER else notePlaceholder
+    val keepTyping = {
+        focusRequester.requestFocus()
+        keyboardController?.show()
+    }
     val actionButton: @Composable () -> Unit = {
         ShellSaveNoteButton(isSaving = isSaving, enabled = submitEnabled, onClick = onSubmit)
     }
@@ -204,12 +214,19 @@ fun ShellNewNoteInput(
                     ShellSearchClearButton(
                         onClick = {
                             onValueChange("")
-                            focusRequester.requestFocus()
-                            keyboardController?.show()
+                            keepTyping()
                         }
                     )
                 }
                 if (!searchMode && !multiline) {
+                    if (canUndoClear && value.isEmpty()) {
+                        ShellUndoClearButton(
+                            onClick = {
+                                onUndoClear()
+                                keepTyping()
+                            }
+                        )
+                    }
                     actionButton()
                 }
             }
@@ -218,8 +235,15 @@ fun ShellNewNoteInput(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = PillInset, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.End
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
+                    ShellClearNoteButton(
+                        enabled = !isSaving,
+                        onClick = {
+                            onClear()
+                            keepTyping()
+                        }
+                    )
                     actionButton()
                 }
             }

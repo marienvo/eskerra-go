@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
@@ -76,6 +77,20 @@ internal fun ShellSearchCloseButton(onClick: () -> Unit) {
 internal fun ShellSearchClearButton(onClick: () -> Unit) {
     IconButton(onClick = onClick, modifier = Modifier.size(ControlSize)) {
         Icon(Icons.Filled.Close, contentDescription = "Clear search")
+    }
+}
+
+@Composable
+internal fun ShellClearNoteButton(enabled: Boolean, onClick: () -> Unit) {
+    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(ControlSize)) {
+        Icon(Icons.Filled.Close, contentDescription = "Clear note")
+    }
+}
+
+@Composable
+internal fun ShellUndoClearButton(onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(ControlSize)) {
+        Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Undo clear")
     }
 }
 

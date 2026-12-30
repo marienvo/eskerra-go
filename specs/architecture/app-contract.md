@@ -148,6 +148,10 @@ A completed inbox-note save releases the field's focus and lets the keyboard go 
 
 The pill rides on its own keyboard only. One that another field leaves behind, such as the note editor's, closes over it.
 
+While the draft takes more than one line the pill has a clear button. It empties the draft at once,
+the stored one included, and keeps the focus. The empty pill then offers undo, until other text
+arrives (typed, shared, selected or from a link). The cleared text is only held in memory.
+
 ## Search entry
 
 The compose pill only writes a note. Search starts at the search bar on More, for every workspace.

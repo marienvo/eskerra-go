@@ -33,6 +33,8 @@ sealed interface CreateInboxUiState {
         val draft: String,
         val isSaving: Boolean,
         val canSave: Boolean,
-        val errorMessage: String?
+        val errorMessage: String?,
+        /** What the last clear took away, until other text takes its place. */
+        val clearedDraft: String? = null
     ) : CreateInboxUiState
 }
