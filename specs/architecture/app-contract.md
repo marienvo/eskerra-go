@@ -24,8 +24,9 @@ out above it. The active tab is bright, with a filled icon and a bold name; the 
 | Noteflow | Home, Inbox, More |
 | Board | Home, Recent, More |
 
-- **Home** on a noteflow always shows the current week, from any screen; on a Board it returns to
-  the Board as it was left.
+- **Home** on More, search or a settings page first returns to the screen they were opened over, such
+  as a note; the next tap goes Home. From any other screen it goes Home at once. Home on a noteflow
+  always shows the current week; on a Board it returns to the Board as it was left.
 - **Inbox** opens the inbox page or returns to it. Its badge counts the rows, up to "99+"; there is
   none when the inbox is empty or not read yet. After a start straight into a note it waits for the
   first visit to Home or the inbox.

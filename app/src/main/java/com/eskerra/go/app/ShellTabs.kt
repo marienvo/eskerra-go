@@ -96,7 +96,10 @@ internal fun inboxBadgeText(count: Int?): String? = when {
 internal fun NavHostController.isInStack(route: String): Boolean =
     runCatching { getBackStackEntry(route) }.isSuccess
 
-/** Where a tab leads. Tabs never pile up: below each of them there is only Home. */
+/**
+ * Where a tab leads. Tabs never pile up: below each of them there is only Home. More is the
+ * exception: it lies over what was being read, so that Home can first lead back there.
+ */
 internal class ShellTabActions(
     private val navController: NavHostController,
     private val signals: HomeSignals,
@@ -124,15 +127,37 @@ internal class ShellTabActions(
             if (isBoard) signals.boardToTop++ else signals.noteflowReselect++
             return
         }
-        // Another week starts at its top; the current one is found as it was left.
-        if (!isBoard && resetToCurrentWeek()) signals.homeListEpoch++
+        if (leaveMorePages()) {
+            if (navController.currentDestination?.route == AppRoute.HOME) showCurrentWeek()
+            return
+        }
+        showCurrentWeek()
         returnTo(AppRoute.HOME)
     }
+
+    /** Another week starts at its top; the current one is found as it was left. */
+    private fun showCurrentWeek() {
+        if (!isBoard && resetToCurrentWeek()) signals.homeListEpoch++
+    }
+
+    /** Leaves More, search and the settings for the screen they were opened over. */
+    private fun leaveMorePages(): Boolean {
+        var left = false
+        while (isMorePage(navController.currentDestination?.route)) {
+            if (!navController.popBackStack()) break
+            left = true
+        }
+        return left
+    }
+
+    private fun isMorePage(route: String?): Boolean = route == AppRoute.MORE ||
+        AppRoute.isSearchRoute(route) ||
+        AppRoute.isBelowMore(route)
 
     private fun open(route: String) {
         if (returnTo(route)) return
         navController.navigate(route) {
-            popUpTo(AppRoute.HOME)
+            if (route != AppRoute.MORE) popUpTo(AppRoute.HOME)
             launchSingleTop = true
         }
     }
