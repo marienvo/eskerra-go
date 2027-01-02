@@ -1,3 +1,4 @@
+import java.io.File
 import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
@@ -30,6 +31,42 @@ abstract class LocalPropertySource : ValueSource<String, LocalPropertySource.Par
 fun localProperty(name: String): Provider<String> = providers.of(LocalPropertySource::class.java) {
     parameters.file.set(rootProject.layout.projectDirectory.file("local.properties"))
     parameters.key.set(name)
+}
+
+/**
+ * Reads an external release signing properties file (outside the repo, shared across worktrees)
+ * as a tracked ValueSource so Gradle configuration caching remains sound.
+ */
+abstract class ExternalPropertiesSource :
+    ValueSource<Map<String, String>, ExternalPropertiesSource.Params> {
+    interface Params : ValueSourceParameters {
+        val filePath: Property<String>
+    }
+
+    override fun obtain(): Map<String, String> {
+        val path = parameters.filePath.orNull?.takeIf { it.isNotBlank() } ?: return emptyMap()
+        val f = File(path)
+        if (!f.isFile) return emptyMap()
+        val props = Properties()
+        f.inputStream().use { props.load(it) }
+        return props.stringPropertyNames().associateWith { key -> props.getProperty(key) }
+    }
+}
+
+fun defaultReleaseSigningConfigPath(): String {
+    val xdg = System.getenv("XDG_CONFIG_HOME")?.takeIf { it.isNotBlank() }
+    val base = xdg ?: "${System.getProperty("user.home")}/.config"
+    return "$base/eskerra-go/signing/signing.properties"
+}
+
+val isCiBuild = providers.environmentVariable("CI")
+    .map { it.equals("true", ignoreCase = true) }
+    .orElse(false)
+val releaseSigningConfigPath = providers.gradleProperty("eskerraReleaseSigningConfig")
+    .orElse(providers.environmentVariable("ESKERRA_RELEASE_SIGNING_CONFIG"))
+    .orElse(defaultReleaseSigningConfigPath())
+val releaseSigningProps = providers.of(ExternalPropertiesSource::class.java) {
+    parameters.filePath.set(releaseSigningConfigPath)
 }
 
 fun stringBuildConfigField(value: String): String =
@@ -70,6 +107,27 @@ android {
         }
     }
 
+    val releaseSigning = if (!labKeystore.isPresent && !isCiBuild.get()) {
+        releaseSigningProps.get().takeIf {
+            !it["storeFile"].isNullOrBlank() &&
+                !it["storePassword"].isNullOrBlank() &&
+                !it["keyAlias"].isNullOrBlank() &&
+                !it["keyPassword"].isNullOrBlank() &&
+                file(it.getValue("storeFile")).isFile
+        }
+    } else {
+        null
+    }
+
+    if (releaseSigning != null) {
+        signingConfigs.create("eskerraRelease") {
+            storeFile = file(releaseSigning.getValue("storeFile"))
+            storePassword = releaseSigning.getValue("storePassword")
+            keyAlias = releaseSigning.getValue("keyAlias")
+            keyPassword = releaseSigning.getValue("keyPassword")
+        }
+    }
+
     buildTypes {
         if (labKeystore.isPresent) {
             debug {
@@ -82,6 +140,9 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            if (releaseSigning != null) {
+                signingConfig = signingConfigs.getByName("eskerraRelease")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

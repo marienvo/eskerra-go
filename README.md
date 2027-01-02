@@ -107,6 +107,14 @@ Build the debug APK:
 ./scripts/gradle.sh :app:assembleDebug
 ```
 
+Build and install the permanently signed release APK on your phone (see
+[release-signing.md](specs/architecture/release-signing.md) for one-time setup,
+backup/restore, and migration):
+
+```bash
+./scripts/install-release.sh
+```
+
 For Android development and device testing, use the [Android Lab](lab/android/README.md).
 Its dedicated emulator, signing key, and app data persist across sessions.
 
