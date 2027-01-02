@@ -21,6 +21,7 @@ import coil.ImageLoader
 import coil.disk.DiskCache
 import coil.memory.MemoryCache
 import com.eskerra.go.app.AppRoot
+import com.eskerra.go.app.DeepLinkOpenState
 import com.eskerra.go.app.InboxWrites
 import com.eskerra.go.app.LocalBoardUseCases
 import com.eskerra.go.app.LocalSyncObservers
@@ -94,6 +95,7 @@ class MainActivity : ComponentActivity() {
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     }
     private lateinit var notificationOpen: NotificationOpenState
+    private lateinit var deepLinkOpen: DeepLinkOpenState
     private var notificationsEnabled by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -111,6 +113,7 @@ class MainActivity : ComponentActivity() {
         val syncRuntime = (applicationContext as SyncRuntimeProvider).syncRuntime
         notificationsEnabled = PostSyncNotificationRefresh.enabled(this)
         notificationOpen = NotificationOpenState.create(savedInstanceState, intent)
+        deepLinkOpen = DeepLinkOpenState.create(savedInstanceState, intent)
         val workspaceStore = syncRuntime.workspaceStore
         val bootCacheStore = syncRuntime.bootCacheStore
         val credentialStore = syncRuntime.credentialStore
@@ -318,6 +321,7 @@ class MainActivity : ComponentActivity() {
                         onShareHandled = shareConsumer::handled
                     ),
                     notificationOpen = notificationOpen,
+                    deepLinkOpen = deepLinkOpen,
                     notificationsEnabled = notificationsEnabled,
                     onNotificationsEnabledChange = { value ->
                         lifecycleScope.launch {
@@ -354,12 +358,14 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         notificationOpen.receive(intent)
+        deepLinkOpen.receive(intent)
         shareConsumer.consume(intent)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         notificationOpen.save(outState)
+        deepLinkOpen.save(outState)
     }
 
     private fun installImageLoader(okHttpClient: OkHttpClient) {
