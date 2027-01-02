@@ -111,6 +111,7 @@ fun AppRoot(
     touchVaultSearchPaths: TouchVaultSearchPaths,
     shareIntake: ShareIntake,
     notificationOpen: NotificationOpenState,
+    deepLinkOpen: DeepLinkOpenState = remember { DeepLinkOpenState(DeepLinkOpenRequest()) },
     notificationsEnabled: Boolean,
     onNotificationsEnabledChange: (Boolean) -> Unit,
     onLaunchSettled: () -> Unit = {}
@@ -167,6 +168,7 @@ fun AppRoot(
                             todayHubUiState = null
                         }
                         ExitWarningBackHandler()
+                        DeepLinkNeedsSetupEffect(deepLinkOpen)
 
                         AppSetupRoute(repositories, gateViewModel, filesDir, gate.recoveryMessage)
                     }
@@ -228,6 +230,7 @@ fun AppRoot(
                             // simply waits in the Activity and arrives when App mounts.
                             shareIntake = shareIntake,
                             notificationOpen = notificationOpen,
+                            deepLinkOpen = deepLinkOpen,
                             notificationsEnabled = notificationsEnabled,
                             onNotificationsEnabledChange = onNotificationsEnabledChange,
                             readConfig = workspaceStore::read,

@@ -48,6 +48,20 @@
                 <data android:mimeType="text/plain" />
                 <data android:mimeType="image/*" />
             </intent-filter>
+            <!-- Verified Android App Link for Eskerra note deep links (https://eskerra.com/open/#...). -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="https"
+                    android:host="eskerra.com"
+                    android:path="/open" />
+                <data
+                    android:scheme="https"
+                    android:host="eskerra.com"
+                    android:path="/open/" />
+            </intent-filter>
         </activity>
 
         <receiver

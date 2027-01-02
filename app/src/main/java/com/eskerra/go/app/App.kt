@@ -109,6 +109,7 @@ fun App(
     touchVaultSearchPaths: TouchVaultSearchPaths,
     shareIntake: ShareIntake,
     notificationOpen: NotificationOpenState,
+    deepLinkOpen: DeepLinkOpenState = remember { DeepLinkOpenState(DeepLinkOpenRequest()) },
     notificationsEnabled: Boolean,
     onNotificationsEnabledChange: (Boolean) -> Unit,
     readConfig: suspend () -> WorkspaceConfig? = { null },
@@ -325,6 +326,7 @@ fun App(
                 sharedDestinations(navGraphContext)
             }
         }
+        DeepLinkOpenEffect(deepLinkOpen, navGraphContext, leaveGuard)
     }
 
     OtherRouteReadyEffect(currentRoute, onStartSurfaceReady)
